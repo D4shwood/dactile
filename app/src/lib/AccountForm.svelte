@@ -11,7 +11,9 @@
   /// The desktops the site hands out (deploy.sh puts them in /indir/), as
   /// its list of them says: file, and its name in each language.
   const DESKTOPS: Record<string, [string, string, string]> = {
-    "windows-x86_64": ["Dactile-kurulum.exe", "Windows için indir", "Download for Windows"],
+    // Windows's portable copy, not the installer: nothing to install, so no
+    // shortcut for an antivirus to leave pointing at nothing.
+    "windows-x86_64": ["Dactile-tasinabilir.zip", "Windows için indir (.zip)", "Download for Windows (.zip)"],
     "linux-x86_64": ["Dactile.AppImage", "Linux (AppImage)", "Linux (AppImage)"],
   };
   let handed = $state<[string, string, string][]>([]);

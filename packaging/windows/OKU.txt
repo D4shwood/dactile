@@ -1,0 +1,16 @@
+Dactile — Windows, taşınabilir
+
+Kurulum yok: bu klasörü istediğin yere koy, Dactile.exe'yi çalıştır.
+
+- Windows "bilgisayarınızı korudu" derse: "Ek bilgi" > "Yine de çalıştır".
+  Kod imzası sertifikamız yok, bu yüzden uyarı çıkıyor.
+- Dosya açılmıyor ya da 0 KB'a düşüyorsa antivirüs karantinaya almıştır:
+  Windows Güvenliği > Virüs ve tehdit koruması > Koruma geçmişi >
+  Dactile kaydı > "İzin ver" ve "Geri yükle".
+- Windows'ta Dactile bir sitenin oyunlarını açar: "Sitede" bölümünden
+  sitenin adresiyle bağlan. PDF'i site yapar.
+- WebView2 gerekir; Windows 10 ve 11'de zaten vardır.
+
+Ayarların ve bağlantın %APPDATA% altında durur; klasörü silmek onları silmez.
+Bağlı olduğun siteden kendini günceller: yeni Dactile.exe bu klasördekinin
+yerine geçer.

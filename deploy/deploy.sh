@@ -136,6 +136,21 @@ if [ -n "$desktop" ]; then
       --config '{"bundle":{"createUpdaterArtifacts":true}}' >/dev/null)
     setup=$(ls -t "$repo"/target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe | head -1)
     platforms+=$(printf ',"windows-x86_64":{"url":"https://%s/indir/Dactile-kurulum.exe","signature":"%s"}' "$domain" "$(cat "$setup.sig")")
+    # The portable copy the site hands out: the same exe in a folder, in a
+    # zip. It updates itself to the exe alone, signed here
+    # (app/src-tauri/src/site.rs, "portable").
+    portable=$(mktemp -d /tmp/dactile-portable.XXXXXX)
+    mkdir "$portable/Dactile"
+    cp "$repo/target/x86_64-pc-windows-msvc/release/dactile.exe" "$portable/Dactile.exe"
+    (cd "$repo/app" && TAURI_SIGNING_PRIVATE_KEY="$(cat "$key")" TAURI_SIGNING_PRIVATE_KEY_PASSWORD="" \
+      npx --no-install tauri signer sign "$portable/Dactile.exe" >/dev/null)
+    cp "$portable/Dactile.exe" "$repo/packaging/windows/OKU.txt" "$portable/Dactile/"
+    python3 -c 'import sys, zipfile, pathlib
+d = pathlib.Path(sys.argv[1])
+with zipfile.ZipFile(d / "Dactile-tasinabilir.zip", "w", zipfile.ZIP_DEFLATED) as z:
+    for f in ("Dactile/Dactile.exe", "Dactile/OKU.txt"):
+        z.write(d / f, f)' "$portable"
+    platforms+=$(printf ',"windows-x86_64-portable":{"url":"https://%s/indir/Dactile.exe","signature":"%s"}' "$domain" "$(cat "$portable/Dactile.exe.sig")")
   fi
   # Its version carries the commit's time: a desktop takes it when its own
   # is older (build.rs stamps each the same way).
@@ -147,7 +162,11 @@ if [ -n "$desktop" ]; then
   run "mkdir -p $home/web/indir"
   # The image first: the list never names one that isn't there yet.
   put "$image" "$to:$home/web/indir/Dactile.AppImage"
-  [ -z "$windows" ] || put "$setup" "$to:$home/web/indir/Dactile-kurulum.exe"
+  if [ -n "$windows" ]; then
+    put "$setup" "$to:$home/web/indir/Dactile-kurulum.exe"
+    put "$portable/Dactile.exe" "$portable/Dactile-tasinabilir.zip" "$to:$home/web/indir/"
+    case $portable in /tmp/dactile-portable.*) rm -r -- "$portable" ;; esac
+  fi
   put "$latest" "$to:$home/web/indir/latest.json"
   case $latest in /tmp/dactile-latest.*) rm -- "$latest" ;; esac
 fi

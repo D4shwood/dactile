@@ -219,6 +219,7 @@ pub fn run() {
         .setup(|app| {
             dactile_backend::spell::load(app.state::<Ctx>().spell.clone());
             dev_eval(app.handle().clone());
+            site::tidy();
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

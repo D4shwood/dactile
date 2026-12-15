@@ -435,10 +435,34 @@ fn stamp_of(v: &semver::Version) -> u64 {
     v.build.as_str().parse().unwrap_or(0)
 }
 
+/// Windows's portable copy (the site's Dactile-tasinabilir.zip): a
+/// Dactile.exe with no installer's uninstall.exe beside it. It updates by
+/// putting the site's newer exe in its own place, not by running the
+/// installer, which would install a second copy and leave this one old.
+fn portable() -> Option<PathBuf> {
+    if !cfg!(windows) {
+        return None;
+    }
+    let exe = std::env::current_exe().ok()?;
+    (!exe.parent()?.join("uninstall.exe").exists()).then_some(exe)
+}
+
+/// The exe a portable copy's update set aside, as it was running then.
+fn set_aside(exe: &std::path::Path) -> PathBuf {
+    exe.with_extension("exe.eski")
+}
+
+/// At start: the portable copy's old exe, if its update left one.
+pub fn tidy() {
+    if let Some(exe) = portable() {
+        let _ = std::fs::remove_file(set_aside(&exe));
+    }
+}
+
 fn updater(app: &tauri::AppHandle) -> Result<Option<tauri_plugin_updater::Updater>, String> {
     use tauri_plugin_updater::UpdaterExt;
     // Only an AppImage can put a new one in its own place on Linux; on
-    // Windows the installer does it.
+    // Windows the installer does it, or the portable copy itself.
     if !cfg!(windows) && std::env::var_os("APPIMAGE").is_none() {
         return Ok(None);
     }
@@ -448,13 +472,15 @@ fn updater(app: &tauri::AppHandle) -> Result<Option<tauri_plugin_updater::Update
     let url =
         tauri::Url::parse(&format!("{}/indir/latest.json", link.url)).map_err(|e| e.to_string())?;
     let mine: u64 = STAMP.parse().unwrap_or(0);
-    app.updater_builder()
+    let mut builder = app
+        .updater_builder()
         .endpoints(vec![url])
         .map_err(|e| e.to_string())?
-        .version_comparator(move |_, release| stamp_of(&release.version) > mine)
-        .build()
-        .map(Some)
-        .map_err(|e| e.to_string())
+        .version_comparator(move |_, release| stamp_of(&release.version) > mine);
+    if portable().is_some() {
+        builder = builder.target("windows-x86_64-portable");
+    }
+    builder.build().map(Some).map_err(|e| e.to_string())
 }
 
 /// The site's desktop, if it is newer than this one: its version.
@@ -480,6 +506,24 @@ pub async fn site_update_install(app: tauri::AppHandle) -> Res<()> {
     let Some(release) = u.check().await.map_err(|e| e.to_string())? else {
         return Ok(());
     };
+    if let Some(exe) = portable() {
+        // The new exe, its signature checked, in the running one's place:
+        // Windows lets a running exe be renamed, not written over.
+        let bytes = release
+            .download(|_, _| {}, || {})
+            .await
+            .map_err(|e| e.to_string())?;
+        let new = exe.with_extension("exe.yeni");
+        std::fs::write(&new, bytes).map_err(|e| e.to_string())?;
+        let old = set_aside(&exe);
+        let _ = std::fs::remove_file(&old);
+        std::fs::rename(&exe, &old).map_err(|e| e.to_string())?;
+        if let Err(e) = std::fs::rename(&new, &exe) {
+            let _ = std::fs::rename(&old, &exe);
+            return Err(e.to_string());
+        }
+        app.restart()
+    }
     release
         .download_and_install(|_, _| {}, || {})
         .await
