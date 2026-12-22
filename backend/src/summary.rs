@@ -11,7 +11,8 @@ use dactile::structure;
 use serde::Serialize;
 use std::path::Path;
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
+#[ts(export)]
 pub struct Summary {
     /// Where the scene's heading starts and its first line ends.
     pub at: usize,

@@ -372,7 +372,8 @@ impl Note {
 }
 
 /// What a merge did.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, ts_rs::TS)]
+#[ts(export)]
 pub struct Merged {
     pub added: usize,
     pub replies: usize,

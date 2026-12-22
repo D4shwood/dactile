@@ -184,7 +184,8 @@ pub fn set_cast_own_page(text: &str, own: bool) -> Option<Edit> {
 
 /// How a part of the cover or the cast page looks, as `\coverstyle` or
 /// `\caststyle` says; what is empty is the class's own.
-#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, ts_rs::TS)]
+#[ts(export)]
 pub struct PartLook {
     pub align: String,
     pub size: String,

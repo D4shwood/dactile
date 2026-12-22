@@ -8,13 +8,16 @@ use dactile::render::Doc;
 use dactile::{info, source, tex};
 use serde::Serialize;
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
+#[ts(export)]
 pub struct Item {
     pub key: String,
     pub label: String,
     /// "scene" (characters in this scene), "character", "command", "macro".
+    #[ts(type = "\"scene\" | \"character\" | \"command\" | \"macro\"")]
     pub group: &'static str,
     /// "insert", or a form to open: "scene", "act", "character".
+    #[ts(type = "\"insert\" | \"scene\" | \"act\" | \"character\"")]
     pub action: &'static str,
     pub text: String,
     /// Where the cursor goes in `text`.

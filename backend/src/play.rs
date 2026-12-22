@@ -16,7 +16,8 @@ use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
+#[ts(export)]
 pub struct PlayCard {
     pub path: String,
     pub title: String,
@@ -56,19 +57,23 @@ fn lead(firsts: &[bool]) -> Vec<&'static str> {
         .collect()
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
+#[ts(export)]
 pub struct TemplateCard {
     pub index: usize,
     pub name: String,
     pub about: String,
     /// "blank", "built-in" or "own".
+    #[ts(type = "\"blank\" | \"built-in\" | \"own\"")]
     pub kind: &'static str,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
+#[ts(export)]
 pub struct Settings {
     pub plays_dir: String,
     pub author: String,
+    #[ts(type = "\"tr\" | \"en\"")]
     pub lang: &'static str,
     pub theme: String,
     pub surprise: String,
@@ -83,6 +88,7 @@ pub struct Settings {
     pub page_zoom: u16,
     pub ribbon_folded: bool,
     pub ribbon_height: u16,
+    #[ts(type = "\"ribbon\" | \"slim\"")]
     pub toolbar: String,
     pub scene_list: bool,
     pub scene_list_width: u16,
@@ -94,7 +100,8 @@ pub struct Settings {
     pub recent: Vec<String>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
+#[ts(export)]
 pub struct Home {
     pub plays: Vec<PlayCard>,
     pub templates: Vec<TemplateCard>,
@@ -212,7 +219,8 @@ fn notice(cfg: &Config) -> Option<String> {
     })
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
+#[ts(export)]
 pub struct Preview {
     pub title: String,
     pub author: String,
@@ -304,7 +312,8 @@ pub struct Open {
     pub live: bool,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
+#[ts(export)]
 pub struct Opened {
     pub path: String,
     pub name: String,
@@ -384,7 +393,8 @@ fn open_at(
     Ok((open, opened))
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
+#[ts(export)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum Saved {
     Saved,
@@ -421,7 +431,8 @@ impl Open {
     }
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
+#[ts(export)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum BuildResult {
     Built {
@@ -450,7 +461,8 @@ pub fn build_pdf(path: &Path) -> BuildResult {
     }
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
+#[ts(export)]
 pub struct Card {
     pub act: bool,
     pub hidden: bool,
@@ -486,7 +498,8 @@ pub fn board(text: &str) -> Vec<Card> {
         .collect()
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, ts_rs::TS)]
+#[ts(export)]
 pub struct Change {
     pub from: usize,
     pub to: usize,

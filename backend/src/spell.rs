@@ -42,7 +42,8 @@ impl Known {
     }
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
+#[ts(export)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum Checked {
     Loading,

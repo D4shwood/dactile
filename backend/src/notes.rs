@@ -7,11 +7,13 @@ use dactile::lang;
 use dactile::notes::{self, Index, Note, Notes, Refused, Reply, State};
 use serde::Serialize;
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
+#[ts(export)]
 pub struct NoteCard {
     pub i: usize,
     pub id: String,
     /// "open", "done" or "hidden".
+    #[ts(type = "\"open\" | \"done\" | \"hidden\"")]
     pub state: &'static str,
     pub archived: bool,
     pub author: String,

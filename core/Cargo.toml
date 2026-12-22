@@ -9,6 +9,9 @@ readme = "../README.md"
 
 [dependencies]
 anyhow = "1"
+# The types the screen gets, written out for it as TypeScript (`cargo test`
+# writes them into app/src/lib/bindings).
+ts-rs = "12"
 chrono = "0.4.45"
 dirs = "7.0.0"
 serde = { version = "1", features = ["derive"] }

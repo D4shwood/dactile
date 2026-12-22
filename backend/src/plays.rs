@@ -12,7 +12,8 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 /// A file or a folder, as the window shows it.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
+#[ts(export)]
 pub struct Spot {
     pub path: String,
     /// `~/…`.
@@ -29,14 +30,14 @@ fn spot(path: &Path, modified: Option<SystemTime>) -> Spot {
     }
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
 pub struct CopiesSpot {
     #[serde(flatten)]
     pub at: Spot,
     pub pdfs: usize,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
 pub struct DraftSpot {
     #[serde(flatten)]
     pub at: Spot,
@@ -45,7 +46,8 @@ pub struct DraftSpot {
 }
 
 /// Where a play's things are, and whether it is somewhere temporary.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
+#[ts(export)]
 pub struct Files {
     pub folder: Spot,
     pub pdf: Option<Spot>,
@@ -80,7 +82,8 @@ pub fn files(play: &Path) -> Files {
 }
 
 /// The plays folder, as the start screen shows it.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
+#[ts(export)]
 pub struct Folder {
     pub path: String,
     pub shown: String,

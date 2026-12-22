@@ -18,6 +18,12 @@ jobs:
       # a job of its own.
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test
+      # `cargo test` writes the types the screen gets (ts-rs): what is in the
+      # repository must be what Rust says.
+      - name: TypeScript types match Rust
+        run: |
+          git diff --exit-code app/src/lib/bindings
+          test -z "$(git status --porcelain app/src/lib/bindings)"
       # The core alone, as the desktop app uses it.
       - run: cargo test -p dactile
       # What the browser runs: the core and the backend must build for it.
@@ -49,6 +55,9 @@ jobs:
       - run: npm ci
         working-directory: app
       - run: npm run check
+        working-directory: app
+      # The themes' contrast, the viewer's sums, what the search finds.
+      - run: npm test
         working-directory: app
       - run: npm run build
         working-directory: app

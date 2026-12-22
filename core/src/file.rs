@@ -394,7 +394,10 @@ mod tests {
         assert!(lock_path(&p).exists());
         // Another living Dactile's lock is respected: a program of that name.
         let other = d.join("dactile-other");
-        fs::copy("/bin/sleep", &other).unwrap();
+        // A link, not a copy: a copy still open for writing when another
+        // test's thread forks can't be run ("text file busy"); the name
+        // run is what the process is called.
+        std::os::unix::fs::symlink("/bin/sleep", &other).unwrap();
         let mut child = std::process::Command::new(&other)
             .arg("30")
             .spawn()

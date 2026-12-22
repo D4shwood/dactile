@@ -10,7 +10,8 @@ use dactile::{build, lang, memorize, outline, timing};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
+#[ts(export, rename = "RoleRow")]
 pub struct Role {
     pub alias: String,
     pub name: String,
@@ -24,7 +25,8 @@ pub struct Role {
     pub share: usize,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
+#[ts(rename = "SceneRow")]
 pub struct Scene {
     /// "I-2".
     pub name: String,
@@ -39,7 +41,8 @@ pub struct Scene {
     pub act: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
+#[ts(export)]
 pub struct Roles {
     pub castings: Vec<String>,
     pub casting: usize,
@@ -301,7 +304,8 @@ pub fn copies(
     Ok((dir, all.len()))
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
+#[ts(export)]
 pub struct Cue {
     /// The speaker's name; none for directions and headings.
     pub who: Option<String>,
@@ -312,7 +316,8 @@ pub struct Cue {
     pub heading: bool,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
+#[ts(export)]
 pub struct Memo {
     /// "SELİN (Deniz Kaya)", or the name alone.
     pub who: String,

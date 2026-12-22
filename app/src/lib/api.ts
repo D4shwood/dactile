@@ -5,6 +5,47 @@ import { invoke as tauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { onSiteInvoke } from "./site/desk";
+// The types the Rust side sends, written from it by `cargo test` (ts-rs).
+import type { PlayCard } from "./bindings/PlayCard";
+import type { TemplateCard } from "./bindings/TemplateCard";
+import type { PartLook } from "./bindings/PartLook";
+import type { CoverForm } from "./bindings/CoverForm";
+import type { Settings } from "./bindings/Settings";
+import type { Viewer } from "./bindings/Viewer";
+import type { Folder } from "./bindings/Folder";
+import type { Spot } from "./bindings/Spot";
+import type { Files } from "./bindings/Files";
+import type { Preview } from "./bindings/Preview";
+import type { Opened } from "./bindings/Opened";
+import type { Saved } from "./bindings/Saved";
+import type { Mark } from "./bindings/Mark";
+import type { Block } from "./bindings/Block";
+import type { CastRow } from "./bindings/CastRow";
+import type { Cover } from "./bindings/Cover";
+import type { Head } from "./bindings/Head";
+import type { View } from "./bindings/View";
+import type { Card } from "./bindings/Card";
+import type { Change } from "./bindings/Change";
+import type { Merged } from "./bindings/Merged";
+import type { NoteCard } from "./bindings/NoteCard";
+import type { BuildResult } from "./bindings/BuildResult";
+import type { KeyView } from "./bindings/KeyView";
+import type { KeysView } from "./bindings/KeysView";
+import type { GuideGroup } from "./bindings/GuideGroup";
+import type { Roles } from "./bindings/Roles";
+import type { Cue } from "./bindings/Cue";
+import type { Memo } from "./bindings/Memo";
+import type { Shown } from "./bindings/Shown";
+import type { PlayLine } from "./bindings/PlayLine";
+import type { Written } from "./bindings/Written";
+import type { PlaySettings } from "./bindings/PlaySettings";
+import type { Summary } from "./bindings/Summary";
+import type { Made } from "./bindings/Made";
+import type { Item } from "./bindings/Item";
+import type { Checked } from "./bindings/Checked";
+import type { RoleRow } from "./bindings/RoleRow";
+import type { SceneRow } from "./bindings/SceneRow";
+export type { PlayCard, TemplateCard, PartLook, CoverForm, Settings, Viewer, Folder, Spot, Files, Preview, Opened, Saved, Mark, Block, CastRow, Cover, Head, View, Card, Change, Merged, NoteCard, BuildResult, KeyView, KeysView, GuideGroup, Roles, Cue, Memo, Shown, PlayLine, Written, PlaySettings, Summary, Made, Item, Checked, RoleRow, SceneRow };
 
 const DESKTOP = new Set([
   "import_read",
@@ -51,30 +92,7 @@ function invoke<T>(name: string, args?: Record<string, unknown>): Promise<T> {
   return desktop ? tauri<T>(name, args) : tauri<T>("call", { name, args: args ?? {} });
 }
 
-export interface PlayCard {
-  path: string;
-  title: string;
-  author: string;
-  acts: number;
-  scenes: number;
-  minutes: number;
-  characters: number;
-  words: number;
-  draft: string | null;
-  modified: number | null;
-  elsewhere: boolean;
-  depth: number;
-  book: boolean;
-  imported: boolean;
-  lead: string[];
-}
 
-export interface TemplateCard {
-  index: number;
-  name: string;
-  about: string;
-  kind: "blank" | "built-in" | "own";
-}
 
 /// How the app and its page look.
 export interface Look {
@@ -93,40 +111,8 @@ export interface Look {
   character_colors: boolean;
 }
 
-export interface PartLook {
-  align: string;
-  size: string;
-  style: string;
-  before: string;
-  after: string;
-}
 
-export interface CoverForm {
-  fields: Record<string, string>;
-  final_copy: boolean;
-  side: string;
-  own_page: boolean;
-  latin: boolean;
-  contents: boolean;
-  parts: { command: string; part: string; look: PartLook }[];
-}
 
-export interface Settings extends Look {
-  plays_dir: string;
-  author: string;
-  lang: "tr" | "en";
-  ribbon_folded: boolean;
-  ribbon_height: number;
-  toolbar: "ribbon" | "slim";
-  scene_list: boolean;
-  scene_list_width: number;
-  line_numbers: boolean;
-  pdf_width: number;
-  cover_last: Record<string, string>;
-  viewer: Viewer;
-  /// Plays opened lately, newest first.
-  recent: string[];
-}
 
 /// A box of the PDF for a line: points from the page's top left.
 export interface SyncPlace {
@@ -137,34 +123,7 @@ export interface SyncPlace {
   height: number;
 }
 
-/// What the PDF viewer remembers (core's `config::Viewer`).
-export interface Viewer {
-  fit: "" | "width" | "text" | "window";
-  zoom: number;
-  continuous: boolean;
-  columns: number;
-  rows: number;
-  single_step: boolean;
-  offset: number;
-  left: string;
-  right: string;
-  toolbar: boolean;
-  invert: boolean;
-  gray: boolean;
-  lens_round: boolean;
-  lens_size: number;
-  lens_shadow: boolean;
-  lens_border: boolean;
-  follow_cursor: boolean;
-  follow_scroll: boolean;
-}
 
-export interface Folder {
-  path: string;
-  shown: string;
-  exists: boolean;
-  temporary: boolean;
-}
 
 /// A project the person is in, on the start screen: its plays.
 export interface ProjectHome {
@@ -200,167 +159,30 @@ export interface Home {
   notice: string | null;
 }
 
-export interface Spot {
-  path: string;
-  /// `~/…`.
-  shown: string;
-  modified: number | null;
-}
 
-export interface Files {
-  folder: Spot;
-  pdf: Spot | null;
-  copies: (Spot & { pdfs: number }) | null;
-  table: Spot | null;
-  drafts: (Spot & { title: string; draft: string | null })[];
-  temporary: boolean;
-}
 
-export interface Preview {
-  title: string;
-  author: string;
-  cast: string[];
-  acts: [string, string[]][];
-}
 
-export interface Opened {
-  path: string;
-  name: string;
-  text: string;
-  read_only: boolean;
-  holder: string | null;
-  /// Who writes it, where their lock says.
-  writer: string | null;
-  /// Opened to read only: the person is a reader of its project.
-  reader: boolean;
-  /// A shared project's play, written live through its room (`live.ts`).
-  live?: boolean;
-  /// On a site, the person signed in: the author of their notes.
-  who?: string | null;
-}
 
-export type Saved =
-  | { kind: "saved" }
-  | { kind: "read-only" }
-  | { kind: "changed-elsewhere"; text: string };
 
-export interface Mark {
-  from: number;
-  to: number;
-  cls: string;
-  label: string | null;
-}
 
-export interface Block {
-  from: number;
-  to: number;
-  cls: string;
-  marks: Mark[];
-  alias: string | null;
-  /// The draft line number the PDF prints beside it.
-  number: number | null;
-}
+
 
 export interface Person {
   alias: string;
   name: string;
 }
 
-export type CastRow =
-  | { kind: "person"; name: string }
-  | { kind: "group"; name: string; members: string[] };
 
-export interface Cover {
-  from: number;
-  to: number;
-  title: string;
-  author: string;
-  cast: CastRow[];
-}
 
-export interface Head {
-  from: number;
-  depth: number;
-  label: string;
-  hidden: boolean;
-}
 
-export interface View {
-  heads: Head[];
-  cover: Cover | null;
-  cast: Person[];
-  blocks: Block[];
-  tail: { start: number; end: number } | null;
-  scene_align: string;
-  play_font: string;
-  play_font_size: string;
-}
 
-export interface Card {
-  act: boolean;
-  hidden: boolean;
-  label: string;
-  title: string;
-  lines: number;
-  at: number;
-  end: number;
-  places: number[];
-}
 
-export interface Change {
-  from: number;
-  to: number;
-  insert: string;
-  at: number;
-}
 
 export type NoteRef = { i: number; id: string };
 
-/// What taking in a file or a pasted reply did.
-export interface Merged {
-  added: number;
-  replies: number;
-  same: number;
-}
 
-export interface NoteCard {
-  i: number;
-  /// Its name for good: what the commands find it by.
-  id: string;
-  state: "open" | "done" | "hidden";
-  archived: boolean;
-  author: string;
-  text: string;
-  group: string;
-  line: number | null;
-  replies: [string, string][];
-  from: number | null;
-  to: number | null;
-  gone: boolean;
-  fixable: boolean;
-}
 
-export type BuildResult =
-  | { kind: "built"; pdf: string; pages: number | null; seconds: number }
-  | { kind: "failed"; line: number | null; message: string };
 
-export interface KeyView {
-  cap: string;
-  ctrl: boolean;
-  alt: boolean;
-  cat: string;
-  combo: string;
-  what: string;
-}
-export interface KeysView {
-  rows: string[][];
-  binds: KeyView[];
-  cats: [string, string][];
-}
-export interface GuideGroup {
-  name: string;
-  entries: { name: string; what: string; example: string }[];
-}
 
 /// Who is signed in, where one signs in at all: in the browser. Their name,
 /// if the site knows people by name.
@@ -558,37 +380,8 @@ export const api = {
   files: (path: string) => invoke<Files>("files", { path }),
 };
 
-export interface RoleRow {
-  alias: string;
-  name: string;
-  actor: string | null;
-  lines: number;
-  words: number;
-  time: string;
-  scenes: number;
-  share: number;
-}
 
-export interface SceneRow {
-  name: string;
-  place: string;
-  at: number;
-  time: string;
-  lines: number;
-  /// By role: 0 absent, 1 on stage, 2 speaks.
-  here: number[];
-  act: string | null;
-}
 
-export interface Roles {
-  castings: string[];
-  casting: number;
-  wpm: number;
-  roles: RoleRow[];
-  scenes: SceneRow[];
-  play: string;
-  known: string[];
-}
 
 export type CastingEdit =
   | { kind: "actor"; alias: string; actor: string }
@@ -598,54 +391,10 @@ export type CastingEdit =
   | { kind: "pick"; casting: number }
   | { kind: "wpm"; wpm: number };
 
-export interface Cue {
-  who: string | null;
-  text: string;
-  hint: string;
-  ours: boolean;
-  heading: boolean;
-}
 
-export interface Memo {
-  who: string;
-  cues: Cue[];
-  at: number;
-}
 
-export interface Shown {
-  file: string;
-  title: string;
-  author: string;
-  people: { name: string; alias: string; lines: number; sample: string; not_character: boolean; merged: string | null }[];
-  labels: string[];
-  lines: number;
-  directions: number;
-  acts: number;
-  scenes: number;
-  plain: number;
-  play: { kind: string; who: string | null; text: string }[];
-  more: number;
-  ocr: boolean;
-  cast_text: string;
-  silent: string[];
-  missing: string[];
-  plays: string[];
-  picked: number | null;
-}
 
-export interface PlayLine {
-  title: string;
-  pages: [string, string] | null;
-  lines: number;
-  people: number;
-  guess: boolean;
-}
 
-export interface Written {
-  title: string;
-  path: string | null;
-  error: string | null;
-}
 
 export type ImportEdit =
   | { kind: "play"; i: number }
@@ -670,21 +419,9 @@ export interface FormStart {
   file: string;
 }
 
-export interface PlaySettings {
-  wpm: number | null;
-  default_wpm: number;
-  words: string[];
-  parent: string | null;
-}
 
 export type CopyKind = "full" | "rehearsal" | "light";
 
-/// A scene's summary, under its heading (from `at` to the line's `end`).
-export interface Summary {
-  at: number;
-  end: number;
-  text: string;
-}
 
 /// A row of the cast panel (app/src-tauri/src/people.rs).
 export interface CastEntry {
@@ -709,27 +446,8 @@ export interface CharacterForm {
   hidden: boolean;
 }
 
-/// A change to the play from the cast panel: one undo step.
-export interface Made {
-  change: Change;
-  cursor: number | null;
-  message: string;
-}
 
-/// A suggestion after a backslash (app/src-tauri/src/complete.rs).
-export interface Item {
-  key: string;
-  label: string;
-  group: "scene" | "character" | "command" | "macro";
-  action: "insert" | "scene" | "act" | "character";
-  text: string;
-  cursor: number;
-}
 
-export type Checked =
-  | { kind: "loading" }
-  | { kind: "missing"; why: string }
-  | { kind: "words"; ranges: [number, number][] };
 
 /// Before the window closes, `ready` runs to its end (a save still waiting):
 /// the window stays if it answers false. The answer undoes the asking.

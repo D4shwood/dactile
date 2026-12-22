@@ -6,7 +6,7 @@ use dactile::{lang, tex};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ts_rs::TS)]
 pub struct Part {
     /// `coverstyle` or `caststyle`.
     pub command: String,
@@ -14,7 +14,8 @@ pub struct Part {
     pub look: PartLook,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ts_rs::TS)]
+#[ts(export)]
 pub struct CoverForm {
     /// By command: `title`, `author` and the rest.
     pub fields: BTreeMap<String, String>,

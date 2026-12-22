@@ -190,7 +190,8 @@ pub fn diff(old: &str, new: &str) -> Change {
     }
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
+#[ts(export)]
 pub struct Made {
     pub change: Change,
     /// Where the cursor goes, in the new text, when it should move.

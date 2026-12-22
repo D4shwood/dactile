@@ -17,7 +17,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 /// As many of the play's lines as the preview shows.
 const SHOWN: usize = 400;
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
+#[ts(export, rename = "ImportPerson")]
 pub struct Person {
     pub name: String,
     pub alias: String,
@@ -28,7 +29,7 @@ pub struct Person {
     pub merged: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
 pub struct Line {
     /// "act", "scene", "section", "speech", "direction" or "plain".
     pub kind: &'static str,
@@ -43,7 +44,8 @@ pub struct Para {
     pub page: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
+#[ts(export)]
 pub struct Shown {
     pub file: String,
     pub title: String,
@@ -72,7 +74,8 @@ pub struct Shown {
 }
 
 /// A play of a volume, in a line of the volume's list.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
+#[ts(export)]
 pub struct PlayLine {
     pub title: String,
     pub pages: Option<(String, String)>,
@@ -83,7 +86,8 @@ pub struct PlayLine {
 }
 
 /// What became of one play of those written together.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
+#[ts(export)]
 pub struct Written {
     pub title: String,
     pub path: Option<String>,

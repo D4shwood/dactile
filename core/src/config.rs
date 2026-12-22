@@ -97,10 +97,12 @@ pub struct Unread {
 }
 
 /// What the PDF viewer remembers between plays.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ts_rs::TS)]
+#[ts(export)]
 #[serde(default)]
 pub struct Viewer {
     /// "width", "text", "window", or "" for `zoom`.
+    #[ts(type = "\"\" | \"width\" | \"text\" | \"window\"")]
     pub fit: String,
     /// In percent, when `fit` is empty.
     pub zoom: f32,

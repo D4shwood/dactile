@@ -733,7 +733,8 @@ pub fn play_restore(app: &Shared) -> Res<String> {
 }
 
 /// The open play's own settings.
-#[derive(serde::Serialize)]
+#[derive(serde::Serialize, ts_rs::TS)]
+#[ts(export)]
 pub struct PlaySettings {
     /// Its pace, if it has one of its own.
     wpm: Option<u32>,
@@ -835,14 +836,16 @@ pub fn keys_view(_app: &Shared) -> KeysView {
     }
 }
 
-#[derive(serde::Serialize)]
+#[derive(serde::Serialize, ts_rs::TS)]
+#[ts(export)]
 pub struct KeysView {
     rows: Vec<Vec<&'static str>>,
     binds: Vec<KeyView>,
     cats: Vec<(&'static str, &'static str)>,
 }
 
-#[derive(serde::Serialize)]
+#[derive(serde::Serialize, ts_rs::TS)]
+#[ts(export)]
 pub struct KeyView {
     cap: &'static str,
     ctrl: bool,
@@ -872,13 +875,14 @@ pub fn guide_view(_app: &Shared) -> Vec<GuideGroup> {
         .collect()
 }
 
-#[derive(serde::Serialize)]
+#[derive(serde::Serialize, ts_rs::TS)]
+#[ts(export)]
 pub struct GuideGroup {
     name: &'static str,
     entries: Vec<GuideEntry>,
 }
 
-#[derive(serde::Serialize)]
+#[derive(serde::Serialize, ts_rs::TS)]
 pub struct GuideEntry {
     name: &'static str,
     what: &'static str,

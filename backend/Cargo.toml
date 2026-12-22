@@ -9,5 +9,8 @@ license.workspace = true
 [dependencies]
 dactile = { path = "../core" }
 anyhow = "1"
+# The types the screen gets, written out for it as TypeScript (`cargo test`
+# writes them into app/src/lib/bindings).
+ts-rs = "12"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

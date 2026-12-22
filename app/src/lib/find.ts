@@ -1,10 +1,12 @@
 // Ctrl+F: a small box in the corner, as a word processor has, instead of the
 // editor's own panel. Gelişmiş opens the rest.
 
-import { SearchQuery } from "@codemirror/search";
+import type { SearchQuery } from "@codemirror/search";
 import type { EditorView, Panel } from "@codemirror/view";
 import { mount, unmount } from "svelte";
 import FindBar from "./FindBar.svelte";
+
+export { queryOf, type FindOptions } from "./query";
 
 /// The interface's language, set by the writer.
 export const findLang = { tr: true };
@@ -36,37 +38,6 @@ export function hitsOf(view: EditorView, q: SearchQuery, most = 200): Hit[] {
     });
   }
   return hits;
-}
-
-export interface FindOptions {
-  text: string;
-  replace: string;
-  caseSensitive: boolean;
-  wholeWord: boolean;
-  regexp: boolean;
-}
-
-const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-/// The query. Plain text ignoring case goes through a pattern of its own:
-/// the editor folds case as English does, so "ı" wouldn't find "I".
-export function queryOf(o: FindOptions): SearchQuery {
-  if (o.regexp || o.caseSensitive) {
-    return new SearchQuery({
-      search: o.text,
-      replace: o.replace,
-      caseSensitive: o.caseSensitive,
-      wholeWord: o.wholeWord,
-      regexp: o.regexp,
-      literal: !o.regexp,
-    });
-  }
-  return new SearchQuery({
-    search: escapeRegex(o.text).replace(/[iıIİ]/g, "[iıIİ]"),
-    replace: o.replace.replace(/\$/g, "$$$$"),
-    wholeWord: o.wholeWord,
-    regexp: true,
-  });
 }
 
 /// How many matches there are, and which the selection is on (from 1).

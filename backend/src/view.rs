@@ -13,7 +13,8 @@ use dactile::render::Doc;
 use serde::Serialize;
 use std::ops::Range;
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, ts_rs::TS)]
+#[ts(export)]
 pub struct Mark {
     pub from: usize,
     pub to: usize,
@@ -22,7 +23,8 @@ pub struct Mark {
     pub label: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, ts_rs::TS)]
+#[ts(export)]
 pub struct Block {
     pub from: usize,
     pub to: usize,
@@ -35,7 +37,8 @@ pub struct Block {
     pub number: Option<usize>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, ts_rs::TS)]
+#[ts(export)]
 pub struct Person {
     pub alias: String,
     /// As a line of dialogue shows it.
@@ -43,7 +46,8 @@ pub struct Person {
 }
 
 /// The cover: everything before `\begin{document}`, shown as a card.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, ts_rs::TS)]
+#[ts(export)]
 pub struct Cover {
     pub from: usize,
     pub to: usize,
@@ -54,7 +58,8 @@ pub struct Cover {
 }
 
 /// A row of the cover's cast list.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, ts_rs::TS)]
+#[ts(export)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum CastRow {
     /// "SELİN — Ada'nın kızı".
@@ -81,7 +86,8 @@ fn cast_entry(c: &cast::Character) -> String {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, ts_rs::TS)]
+#[ts(export)]
 pub struct View {
     pub cover: Option<Cover>,
     /// Who can speak: the characters, in the cast's order.
@@ -99,7 +105,8 @@ pub struct View {
     pub heads: Vec<Head>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, ts_rs::TS)]
+#[ts(export)]
 pub struct Head {
     pub from: usize,
     pub depth: u8,
