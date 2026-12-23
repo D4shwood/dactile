@@ -9,10 +9,10 @@
   import { Live, type Link, type RoomInfo } from "./live";
   import { redo, selectAll, undo } from "@codemirror/commands";
   import { openSearchPanel } from "@codemirror/search";
-  import { beforeClose, type Head, api, type BuildResult, type Card, type CastEntry, type CharacterForm, type Files, type Look, type Made, type Memo, type Summary, type NoteCard, type NoteRef, type Merged, type Opened, type PlaySettings, type Preview, type Settings } from "./api";
+  import { beforeClose, type Head, api, type BuildResult, type Card, type CastEntry, type CharacterForm, type Files, type Look, type Made, type Memo, type Summary, type NoteCard, type NoteRef, type Merged, type Opened, type Settings } from "./api";
   import { focus, setCards, setDim, setFocus } from "./focus";
   import { blockAt, currentView, extensions, insertSnippet, typeBackslash, coverClicked, openCover, pickNote, setNoteDots, setCoverLook, wrapSelection, unwrapSelection, setNotes, setNumbers, setSource, setView } from "./editor";
-  import { BACKSTAGE, type Act } from "./ribbon";
+  import type { Act } from "./ribbon";
   import { closeMenu, nextWord, recheck, showMenu, spelling } from "./spelling";
   import { completion, openMenu } from "./completion";
   import { kept } from "./session";
@@ -39,6 +39,9 @@
   import LookForm from "./LookForm.svelte";
   import { applyLook, installedFonts, pickLook } from "./look";
   import Temporary from "./Temporary.svelte";
+  import Page from "./Page.svelte";
+  import Backstage from "./Backstage.svelte";
+  import StatusBar from "./StatusBar.svelte";
 
   let {
     opened,
@@ -50,7 +53,7 @@
   /// What the theme key cycles through: the ready themes.
   const THEMES = PRESETS.map(([name]) => name);
 
-  let host: HTMLDivElement;
+  let host = $state<HTMLDivElement>();
   let view: EditorView;
   let ribbon: Ribbon | undefined = $state();
   let version = $state("");
@@ -249,8 +252,6 @@
   const listed = $derived(heads.length > 0 && !board && !casting && !memo);
   let backstage = $state(false);
   let page = $state("info");
-  let info = $state<Preview | null>(null);
-  let templateName = $state("");
   let message = $state<{ text: string; warn: boolean } | null>(null);
   let help = $state<"" | "keys" | "about">("");
   /// A new scene's or act's form, from the menu: where it goes.
@@ -1054,7 +1055,7 @@
         openBackstage("template");
         break;
       case "play-settings":
-        void openBackstage("settings").then(openPlaySettings);
+        openBackstage("settings");
         break;
       case "close":
       case "home":
@@ -1092,44 +1093,9 @@
     }
   }
 
-  async function openBackstage(p = "info") {
+  function openBackstage(p = "info") {
     backstage = true;
     page = p;
-    info = await api.preview(opened.path).catch(() => null);
-  }
-
-  // The play's own settings, kept beside it.
-  let playSettings = $state<PlaySettings | null>(null);
-
-  async function openPlaySettings() {
-    page = "settings";
-    playSettings = await api.playSettings();
-  }
-
-  async function setWpm(wpm: number | null) {
-    try {
-      await api.playWpm(wpm);
-    } catch (e) {
-      say(String(e), true);
-    }
-    playSettings = await api.playSettings();
-  }
-
-  async function unlearn(word: string) {
-    await api.playUnlearn(word);
-    playSettings = await api.playSettings();
-    recheck(view);
-  }
-
-  async function saveTemplate() {
-    try {
-      const path = await api.saveTemplate(view.state.doc.toString(), templateName);
-      say(l(`Şablon kaydedildi: ${path}`, `Template saved: ${path}`));
-      backstage = false;
-      templateName = "";
-    } catch (e) {
-      say(String(e), true);
-    }
   }
 
   /// What is still unsaved gets saved; false if it couldn't be and the
@@ -1204,6 +1170,20 @@
       e.preventDefault();
       key(id);
     }
+  }
+
+  /// A click on the page: a note's dot opens the notes at it; with the notes
+  /// open, a note's text picks its card.
+  async function pageClick(e: MouseEvent) {
+    const dot = (e.target as HTMLElement).closest("[data-note-dot]") as HTMLElement | null;
+    if (dot) {
+      if (side !== "notes") await openNotes(true);
+      pickCard(Number(dot.dataset.noteDot));
+      return;
+    }
+    const n = (e.target as HTMLElement).closest("[data-note]") as HTMLElement | null;
+    if (n && side === "notes") picked = Number(n.dataset.note);
+    if (n && side === "notes") view.dispatch({ effects: pickNote.of(picked) });
   }
 
   function onwheel(e: WheelEvent) {
@@ -1303,7 +1283,7 @@
     applyLook(shownLook());
     void loadFiles();
     view = new EditorView({
-      parent: host,
+      parent: host!,
       state: EditorState.create({
         doc: opened.live ? opened.text : (kept.get(opened) ?? opened.text),
         extensions: [
@@ -1456,25 +1436,18 @@
           }}
         />
       {/if}
-      <div class={["desk", { gone: board || casting || memo, plain: !sheet }]} {onwheel}>
-        <div class={["page", { source, nonums: !numbers, typewriter }]} data-scene-align={sceneAlign} style={`--z: ${zoom / 100}`}>
-          <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-          <div
-            bind:this={host}
-            onclick={async (e) => {
-              const dot = (e.target as HTMLElement).closest("[data-note-dot]") as HTMLElement | null;
-              if (dot) {
-                if (side !== "notes") await openNotes(true);
-                pickCard(Number(dot.dataset.noteDot));
-                return;
-              }
-              const n = (e.target as HTMLElement).closest("[data-note]") as HTMLElement | null;
-              if (n && side === "notes") picked = Number(n.dataset.note);
-              if (n && side === "notes") view.dispatch({ effects: pickNote.of(picked) });
-            }}
-          ></div>
-        </div>
-      </div>
+      <Page
+        bind:host
+        gone={!!(board || casting || memo)}
+        plain={!sheet}
+        {source}
+        {numbers}
+        {typewriter}
+        {sceneAlign}
+        {zoom}
+        {onwheel}
+        onclick={pageClick}
+      />
       {#if board}
         <Board {tr} {cards} {move} open={at} close={() => (board = false)} summaries={Object.fromEntries(sums.map((s) => [s.at, s.text]))} />
       {:else if memo}
@@ -1593,126 +1566,26 @@
     </div>
   {/if}
 
-  <footer class="status">
-    <span>{where}</span>
-    <span class="grow"></span>
-    {#if message}<span class={{ warn: message.warn }}>{message.text}</span>{/if}
-    {#if opened.live}
-      {#if locked}<span class="warn">{held()}</span>{/if}
-      {#if room?.take}
-        <button class="zoom" onclick={() => live?.takePen()}>{l("Kalemi al", "Take the pen")}</button>
-      {/if}
-      {#if room?.mine && room.mode === "turns" && room.people.length > 1}
-        <button class="zoom" onclick={() => live?.dropPen()}>{l("Kalemi bırak", "Give up the pen")}</button>
-      {/if}
-      <span class="muted">
-        {link === "live"
-          ? `${l("canlı", "live")} · ${room?.people.join(", ") ?? ""}`
-          : link === "offline"
-            ? l("bağlantı koptu · yazdıkların bekliyor", "cut off · your writing waits")
-            : l("bağlanıyor", "connecting")}
-      </span>
-    {:else if locked}
-      <span class="warn">{held()}</span>
-      {#if !opened.reader}
-        <!-- Opened again: theirs, once they have closed it. -->
-        <button class="zoom" onclick={() => close(opened.path)}>{l("Yeniden dene", "Try again")}</button>
-      {/if}
-    {:else}
-      <span class="muted">{dirty ? l("kaydedilmedi", "unsaved") : l("kaydedildi", "saved")}</span>
-    {/if}
-    <button class="zoom" title="Ctrl+0" onclick={() => setZoom(100)}>{zoom}%</button>
-    <span class="muted">{theme}</span>
-    <span class="muted">Alt: {l("şerit harfleri", "ribbon letters")}</span>
-  </footer>
+  <StatusBar
+    {tr}
+    {opened}
+    {where}
+    {message}
+    {locked}
+    held={held()}
+    {room}
+    {link}
+    {dirty}
+    {zoom}
+    {theme}
+    takePen={() => live?.takePen()}
+    dropPen={() => live?.dropPen()}
+    again={() => close(opened.path)}
+    resetZoom={() => setZoom(100)}
+  />
 
   {#if backstage}
-    <div class="backstage">
-      <nav>
-        <button class="back" onclick={() => (backstage = false)}>← {l("Geri", "Back")}</button>
-        {#each BACKSTAGE as e}
-          <button
-            class={{ on: (e.act.do === "key" && e.act.id === "info" && page === "info") ||
-              (e.act.do === "key" && e.act.id === "play-settings" && page === "settings") ||
-              (e.act.do === "key" && e.act.id === "save-template" && page === "template") }}
-            disabled={e.act.do === "soon"}
-            onclick={() => {
-              if (e.act.do !== "key") return;
-              if (e.act.id === "info") page = "info";
-              else if (e.act.id === "save-template") page = "template";
-              else if (e.act.id === "play-settings") void openPlaySettings();
-              else {
-                backstage = false;
-                key(e.act.id);
-              }
-            }}
-          >
-            {tr ? e.tr : e.en}
-            {#if e.key}<small>{e.key}</small>{/if}
-          </button>
-        {/each}
-      </nav>
-      <section>
-        {#if page === "info"}
-          <h1>{info?.title ?? opened.name}</h1>
-          <p class="muted">{info?.author}</p>
-          <dl>
-            <dt>{l("Dosya", "File")}</dt>
-            <dd>{opened.path}</dd>
-            <dt>{l("Kişiler", "Cast")}</dt>
-            <dd>{info?.cast.join(" · ")}</dd>
-          </dl>
-          {#each info?.acts ?? [] as [act, scenes]}
-            <h3>{act}</h3>
-            <ul>
-              {#each scenes as s}<li>{s}</li>{/each}
-            </ul>
-          {/each}
-        {:else if page === "settings"}
-          <h1>{l("Oyun ayarları", "Play settings")}</h1>
-          <p class="muted">{l("Yalnız bu oyuna ait; oyunun yanında saklanır, PDF'e girmez.", "This play's alone; kept beside it, never printed.")}</p>
-          {#if playSettings}
-            <h3>{l("Konuşma hızı", "Pace")}</h3>
-            <p>
-              <input
-                type="number"
-                min="30"
-                max="400"
-                value={playSettings.wpm ?? playSettings.default_wpm}
-                onchange={(e) => setWpm(Number(e.currentTarget.value))}
-              />
-              {l("dakikada kelime; süreler buna göre", "words a minute; the times follow it")}
-              {#if playSettings.wpm !== null}
-                <button onclick={() => setWpm(null)}>{l(`Varsayılana dön (${playSettings?.default_wpm})`, `Back to the default (${playSettings?.default_wpm})`)}</button>
-              {/if}
-            </p>
-            {#if playSettings.parent}
-              <h3>{l("Taslağı olduğu oyun", "A draft of")}</h3>
-              <p>{playSettings.parent}</p>
-            {/if}
-            <h3>{l("Oyunun sözlüğü", "The play's dictionary")}</h3>
-            {#if playSettings.words.length === 0}
-              <p class="muted">{l("Henüz kelime yok: yazım menüsünden eklenir.", "No words yet: the spelling menu adds them.")}</p>
-            {/if}
-            <p class="words">
-              {#each playSettings.words as w (w)}
-                <button title={l("Sözlükten çıkar", "Take it out")} onclick={() => unlearn(w)}>{w} ×</button>
-              {/each}
-            </p>
-          {/if}
-        {:else}
-          <h1>{l("Şablon olarak kaydet", "Save as a template")}</h1>
-          <p>
-            {l(
-              "Oyunun kapağı, kişileri, perdeleri ve sahneleri kalır; replikleri kalmaz. Yeni oyun açarken şablonlar arasında görünür.",
-              "The play's cover, cast, acts and scenes stay; its lines don't. It shows among the templates for a new play.",
-            )}
-          </p>
-          <input bind:value={templateName} placeholder={l("Şablon adı", "Template name")} />
-          <button class="primary" disabled={!templateName.trim()} onclick={saveTemplate}>{l("Kaydet", "Save")}</button>
-        {/if}
-      </section>
-    </div>
+    <Backstage {tr} {opened} bind:page text={() => view.state.doc.toString()} {say} recheck={() => recheck(view)} {key} close={() => (backstage = false)} />
   {/if}
 
   {#if characterForm}
@@ -1822,11 +1695,6 @@
   .pdf-edge:hover {
     background: var(--chrome-line);
   }
-  :global(.cm-panels.cm-panels-top) {
-    position: relative;
-    border: 0 !important;
-    background: transparent !important;
-  }
   .files {
     display: flex;
     flex-direction: column;
@@ -1864,15 +1732,15 @@
     min-height: 0;
     container-type: inline-size;
   }
-  .left.listed .desk {
+  .left.listed > :global(.desk) {
     left: var(--list-w);
   }
-  .left.railed .desk {
+  .left.railed > :global(.desk) {
     left: 18px;
   }
   @container (max-width: 620px) {
-    .left.listed .desk,
-    .left.railed .desk {
+    .left.listed > :global(.desk),
+    .left.railed > :global(.desk) {
       left: 0;
     }
     .left > :global(.scene-list),
@@ -1880,597 +1748,11 @@
       display: none;
     }
   }
-  .desk {
-    position: absolute;
-    inset: 0;
-    overflow: auto;
-    background: var(--desk);
-    padding: 28px 0 80px;
-  }
-  .desk.gone {
-    visibility: hidden;
-  }
-  .desk.plain {
-    background: var(--page);
-    padding-top: 0;
-  }
-  .desk.plain .page {
-    box-shadow: none;
-    width: auto;
-    max-width: calc((var(--page-width) + 8) * 1em * var(--z));
-    min-height: 0;
-  }
   .left > :global(.board),
   .left > :global(.casting),
   .left > :global(.memo) {
     position: absolute;
     inset: 0;
-  }
-  .page {
-    --z: 1;
-    width: calc(var(--page-width) * 1em * var(--z));
-    max-width: calc(100% - 32px);
-    margin: 0 auto;
-    background: var(--page);
-    color: var(--fg);
-    box-shadow:
-      0 1px 2px rgba(0, 0, 0, 0.12),
-      0 6px 24px rgba(0, 0, 0, 0.14);
-    padding: calc(3.2em * var(--z)) calc(3.6em * var(--z));
-    font-size: calc(var(--page-size) * var(--z));
-    min-height: calc(62em * var(--z));
-    user-select: text;
-  }
-  .status {
-    display: flex;
-    gap: 14px;
-    align-items: center;
-    height: 26px;
-    padding: 0 12px;
-    font-size: 12px;
-    background: var(--chrome);
-    border-top: 1px solid var(--chrome-line);
-  }
-  .status .grow {
-    flex: 1;
-  }
-  .status .muted {
-    color: var(--chrome-muted);
-  }
-  .status .warn {
-    color: var(--accent-ink);
-    font-weight: 600;
-  }
-  .zoom {
-    border: 0;
-    background: none;
-    cursor: pointer;
-    color: var(--chrome-muted);
-  }
-
-  /* ---- the page's text ---- */
-  .page :global(.cm-editor) {
-    background: transparent;
-    font-family: var(--page-font);
-    font-size: 1em;
-    line-height: var(--line-spacing);
-  }
-  .page :global(.cm-scroller) {
-    font-family: var(--page-font);
-    line-height: var(--line-spacing);
-  }
-  .page :global(.cm-editor.cm-focused) {
-    outline: none;
-  }
-  .page :global(.cm-content) {
-    padding: 0;
-  }
-  /* `drawSelection` blinks the layer around it. */
-  .page :global(.cm-cursor) {
-    border-left: 2px solid var(--accent-ink);
-  }
-  .page :global(.cm-selectionBackground),
-  .page :global(.cm-focused .cm-selectionBackground) {
-    background: var(--selection) !important;
-  }
-  .page :global(.cm-line) {
-    padding: 0;
-  }
-  /* The PDF's draft line number, in the page's margin as the class sets it. */
-  .page :global(.cm-line[data-n]) {
-    position: relative;
-  }
-  /* The scroller reaches into the page's margin, so the numbers there show;
-     the text stays where it was. */
-  .page:not(.source) :global(.cm-scroller) {
-    margin-left: -3em;
-    padding-left: 3em;
-  }
-  .page :global(.cm-line[data-n])::before {
-    content: attr(data-n);
-    position: absolute;
-    right: calc(100% + 1em);
-    top: 0.5em;
-    font-family: var(--mono);
-    font-size: 0.62em;
-    font-style: normal;
-    font-weight: normal;
-    letter-spacing: 0;
-    line-height: 1;
-    text-indent: 0;
-    color: var(--muted);
-    white-space: nowrap;
-  }
-  .page :global(.cm-gutters) {
-    background: transparent;
-    border: 0;
-    color: var(--muted);
-  }
-  .page :global(.cm-nums .cm-gutterElement) {
-    font-family: var(--mono);
-    font-size: 0.7em;
-    padding: 0.25em 1em 0 0;
-    text-align: right;
-  }
-  .page:not(.source) :global(.cm-gutters),
-  .page.nonums :global(.cm-gutters) {
-    display: none;
-  }
-  .page :global(.cm-b-line) {
-    padding-left: 8.5em;
-    text-indent: -8.5em;
-    margin-bottom: 0.15em;
-  }
-  .page :global(.cm-c-name) {
-    display: inline-block;
-    width: 8.5em;
-    text-indent: 0;
-    font-family: var(--sans);
-    font-size: 0.82em;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    color: var(--name-ref);
-    vertical-align: baseline;
-  }
-  .page :global(.cm-c-star) {
-    color: var(--star);
-    font-weight: 800;
-  }
-  /* Each character in their own colour, when the settings say so. */
-  :global(:root[data-who="on"]) .page :global(.cm-b-line .cm-c-name) {
-    color: var(--who, var(--name-ref));
-  }
-  .page :global(.cm-c-ref) {
-    font-variant: small-caps;
-    color: var(--name-ref);
-  }
-  .page :global(.cm-b-direction),
-  .page :global(.cm-m-dir),
-  .page :global(.cm-c-dir) {
-    font-style: italic;
-    color: var(--muted);
-  }
-  .page :global(.cm-b-stage) {
-    text-align: center;
-    font-style: italic;
-    padding: 0 3em;
-  }
-  .page :global(.cm-b-middir) {
-    text-align: right;
-    font-style: italic;
-    color: var(--muted);
-  }
-  .page :global(.cm-b-act),
-  .page :global(.cm-b-scene),
-  .page :global(.cm-b-section),
-  .page :global(.cm-b-page) {
-    text-align: center;
-  }
-  .page :global(.cm-c-act) {
-    display: inline-block;
-    white-space: pre-line;
-    margin: 1.6em 0 0.8em;
-    font-family: var(--sans);
-    font-weight: 700;
-    letter-spacing: 0.16em;
-    color: var(--heading);
-    font-size: 1.15em;
-  }
-  .page :global(.cm-c-scene) {
-    display: inline-block;
-    white-space: pre-line;
-    margin: 1.1em 0 0.5em;
-    font-family: var(--sans);
-    font-weight: 600;
-    color: var(--heading);
-    font-size: 0.95em;
-    line-height: 1.6;
-  }
-  .page :global(.cm-c-section) {
-    display: inline-block;
-    margin: 1.2em 0 0.4em;
-    font-family: var(--sans);
-    font-weight: 700;
-    letter-spacing: 0.15em;
-    color: var(--heading);
-  }
-  .page :global(.cm-c-faint),
-  .page :global(.cm-b-comment),
-  .page :global(.cm-m-raw) {
-    color: var(--faint);
-  }
-  .page :global(.cm-b-comment) {
-    font-family: var(--mono);
-    font-size: 0.8em;
-  }
-  .page :global(.cm-m-under) {
-    text-decoration: underline;
-  }
-  .page :global(.cm-m-em) {
-    font-style: italic;
-  }
-  .page :global(.cm-m-strong) {
-    font-weight: 700;
-  }
-  .page :global(.cm-c-verse) {
-    color: var(--faint);
-    font-size: 0.8em;
-  }
-  .page :global(.cm-b-unknown) {
-    color: var(--warn);
-  }
-  .page :global(.cm-b-raw),
-  .page :global(.cm-raw),
-  .page.source :global(.cm-line) {
-    font-family: var(--mono);
-    font-size: 0.82em;
-    text-indent: 0;
-    padding-left: 0;
-    text-align: left;
-    font-style: normal;
-    color: var(--fg);
-  }
-  .page :global(.cm-raw) {
-    background: color-mix(in srgb, var(--selection) 35%, transparent);
-    border-radius: 3px;
-  }
-  .page :global(.cm-note) {
-    text-decoration: underline wavy color-mix(in srgb, var(--claret) 70%, transparent);
-    text-underline-offset: 3px;
-    cursor: pointer;
-  }
-  .page :global(.cm-note-dot) {
-    position: relative;
-    display: inline-block;
-    width: 0;
-    height: 1em;
-    vertical-align: top;
-  }
-  .page :global(.cm-note-dot)::before {
-    content: "";
-    position: absolute;
-    top: 0.55em;
-    left: -1.3em;
-    width: 0.55em;
-    height: 0.55em;
-    border-radius: 50%;
-    background: var(--claret);
-    cursor: pointer;
-  }
-  .page :global(.cm-note-dot.done)::before {
-    background: var(--faint);
-    opacity: 0.6;
-  }
-  .page :global(.cm-note-done) {
-    text-decoration-style: dotted;
-    text-decoration-color: var(--faint);
-  }
-  .page :global(.cm-note-picked) {
-    background: color-mix(in srgb, var(--claret) 18%, transparent);
-  }
-  .page :global(.cm-folded) {
-    margin: 0.4em 0;
-    padding: 0.2em 0.6em;
-    border-left: 2px solid var(--accent-ink);
-    color: var(--faint);
-    font-style: italic;
-    cursor: pointer;
-  }
-  .page :global(.cm-folded:hover) {
-    color: var(--accent-ink);
-  }
-  .page :global(.cm-dimmed .cm-line:not(.cm-here)),
-  .page :global(.cm-dimmed .cm-cover) {
-    opacity: 0.32;
-    transition: opacity 0.15s;
-  }
-  .page[data-scene-align="left"] :global(.cm-b-scene) {
-    text-align: left;
-  }
-  .page[data-scene-align="right"] :global(.cm-b-scene) {
-    text-align: right;
-  }
-  .page :global(.cm-summary) {
-    margin: -0.4em auto 0.8em;
-    max-width: 80%;
-    text-align: center;
-    font-style: italic;
-    font-size: 0.9em;
-    color: var(--faint);
-  }
-  .page :global(.cm-misspelt) {
-    text-decoration: underline wavy var(--danger);
-    text-decoration-skip-ink: none;
-    text-underline-offset: 3px;
-  }
-  :global(.dactile-menu.cm-tooltip) {
-    background: var(--chrome);
-    color: var(--chrome-fg);
-    border: 1px solid var(--chrome-line);
-    border-radius: 6px;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
-    overflow: hidden;
-    font-family: var(--sans, system-ui);
-  }
-  :global(.dactile-menu.cm-tooltip-autocomplete > ul) {
-    max-height: 18em;
-    min-width: 320px;
-    font-family: inherit;
-  }
-  :global(.dactile-menu.cm-tooltip-autocomplete > ul > li) {
-    padding: 3px 10px;
-    line-height: 1.5;
-  }
-  :global(.dactile-menu.cm-tooltip-autocomplete > ul > li[aria-selected]) {
-    background: var(--claret);
-    color: var(--on-claret);
-  }
-  :global(.dactile-menu .cm-completionLabel) {
-    font-family: var(--mono);
-    font-size: 13px;
-    font-weight: 600;
-  }
-  :global(.dactile-menu .cm-completionDetail) {
-    margin-left: 1em;
-    font-family: system-ui, sans-serif;
-    font-style: normal;
-    font-size: 12.5px;
-    opacity: 0.75;
-  }
-  :global(.dactile-menu completion-section) {
-    display: block;
-    padding: 4px 10px 2px;
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--chrome-muted);
-    border-bottom: 0;
-  }
-  :global(.spell-menu) {
-    position: fixed;
-    z-index: 50;
-    min-width: 180px;
-    padding: 4px;
-    display: flex;
-    flex-direction: column;
-    background: var(--chrome);
-    color: var(--chrome-fg);
-    border: 1px solid var(--chrome-line);
-    border-radius: 6px;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
-    font-size: 13px;
-  }
-  :global(.spell-menu button) {
-    text-align: left;
-    background: none;
-    border: 0;
-    padding: 5px 10px;
-    border-radius: 4px;
-    cursor: pointer;
-    color: inherit;
-  }
-  :global(.spell-menu button:hover),
-  :global(.spell-menu button:focus) {
-    background: var(--chrome-2);
-    outline: none;
-  }
-  :global(.spell-menu .spell-sugg) {
-    font-family: var(--serif);
-    font-size: 14px;
-    font-weight: 600;
-  }
-  :global(.spell-menu .spell-learn) {
-    color: var(--accent-ink);
-  }
-  :global(.spell-menu hr) {
-    border: 0;
-    border-top: 1px solid var(--chrome-line);
-    margin: 3px 0;
-  }
-  :global(.spell-quiet) {
-    padding: 5px 10px;
-    color: var(--chrome-muted);
-  }
-  .page :global(.cm-chip) {
-    cursor: pointer;
-  }
-  .page :global(.cm-cover) {
-    padding: 1.5em 0 2em;
-    margin-bottom: 1.5em;
-    border-bottom: 1px solid var(--faint);
-    cursor: pointer;
-  }
-  /* The cover's sheet, as the class prints it: A4, a share of the page. */
-  .page :global(.cm-cover-box) {
-    width: min(100%, 26em);
-    margin: 0 auto 1.5em;
-    container-type: inline-size;
-  }
-  .page :global(.cm-cover-sheet) {
-    display: flex;
-    flex-direction: column;
-    aspect-ratio: 210 / 297;
-    padding: calc(100cqw * 0.16) calc(100cqw * 0.15) calc(100cqw * 0.12);
-    font-size: calc(100cqw * 12 / 595.3);
-    line-height: 1.2;
-    background: var(--page);
-    border: 1px solid var(--faint);
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
-  }
-  /* The class's \vspace*{\fill} and \vfill: the middle stands mid-sheet. */
-  .page :global(.cm-cover-middle) {
-    margin: auto 0;
-  }
-  .page :global(.cm-cover-part) {
-    border-radius: 2px;
-    outline: 1px dashed transparent;
-    outline-offset: 2px;
-  }
-  .page :global(.cm-cover-part:hover),
-  .page :global(.cm-cover-cast:hover) {
-    outline-color: var(--faint);
-  }
-  .page :global(.cm-cover-part.picked),
-  .page :global(.cm-cover-cast.picked) {
-    outline: 1.5px solid var(--accent-ink);
-  }
-  .page :global(.cm-cover-part.empty) {
-    opacity: 0.4;
-  }
-  .page :global(.cm-cover-cast) {
-    border-radius: 2px;
-    outline: 1px dashed transparent;
-    outline-offset: 4px;
-    list-style: none;
-    padding: 0 2em;
-    text-align: left;
-    margin: 0;
-    font-size: 0.9em;
-    line-height: 1.6;
-  }
-  .page :global(.cm-cover-group) {
-    display: flex;
-    justify-content: flex-start;
-    align-items: stretch;
-    gap: 0.4em;
-    margin: 0.3em 0;
-  }
-  .page :global(.cm-cover-members) {
-    text-align: left;
-  }
-  .page :global(.cm-cover-brace-box) {
-    position: relative;
-    width: 0.6em;
-    flex: none;
-  }
-  .page :global(.cm-cover-brace) {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.2;
-  }
-  .page :global(.cm-cover-group-name) {
-    align-self: center;
-    padding-left: 0.4em;
-  }
-  .page :global(.cm-cover-hint) {
-    margin-top: 1em;
-    text-align: center;
-    font: 11px var(--sans);
-    color: var(--faint);
-  }
-  .page :global(.cm-panels) {
-    background: var(--chrome);
-    color: var(--chrome-fg);
-    font-family: var(--sans);
-  }
-
-  .words {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-  /* ---- File: the backstage ---- */
-  .backstage {
-    position: fixed;
-    inset: 0;
-    z-index: 20;
-    display: grid;
-    grid-template-columns: 260px 1fr;
-    background: var(--chrome);
-  }
-  .backstage nav {
-    display: flex;
-    flex-direction: column;
-    background: var(--claret);
-    padding: 16px 0;
-  }
-  .backstage nav button {
-    display: flex;
-    justify-content: space-between;
-    text-align: left;
-    background: none;
-    border: 0;
-    color: var(--on-claret);
-    padding: 10px 22px;
-    cursor: pointer;
-    font-size: 15px;
-  }
-  .backstage nav button:hover:not(:disabled),
-  .backstage nav button.on {
-    background: var(--claret-deep);
-  }
-  .backstage nav button:disabled {
-    opacity: 0.45;
-    cursor: default;
-  }
-  .backstage nav small {
-    opacity: 0.7;
-  }
-  .backstage nav .back {
-    font-size: 18px;
-    margin-bottom: 14px;
-  }
-  .backstage section {
-    padding: 40px 56px;
-    overflow: auto;
-    user-select: text;
-  }
-  .backstage h1 {
-    font-family: var(--serif);
-    font-weight: 500;
-    font-size: 30px;
-    margin: 0 0 4px;
-  }
-  .backstage dl {
-    display: grid;
-    grid-template-columns: 110px 1fr;
-    gap: 6px 12px;
-  }
-  .backstage dt {
-    color: var(--chrome-muted);
-  }
-  .backstage dd {
-    margin: 0;
-  }
-  .backstage h3 {
-    margin: 18px 0 4px;
-    color: var(--accent-ink);
-    font-size: 14px;
-  }
-  .backstage ul {
-    margin: 0;
-    padding-left: 18px;
-  }
-  .backstage input {
-    width: 320px;
-    padding: 6px 10px;
-    border: 1px solid var(--chrome-line);
-    border-radius: 4px;
-    margin-right: 8px;
   }
   .primary {
     background: var(--claret);

@@ -1,0 +1,516 @@
+<script lang="ts">
+  // The page the play is written on: the editor's place, a sheet on a desk
+  // (or the text across the window), and how the play's text looks there.
+  let {
+    host = $bindable(),
+    gone,
+    plain,
+    source,
+    numbers,
+    typewriter,
+    sceneAlign,
+    zoom,
+    onwheel,
+    onclick,
+  }: {
+    host?: HTMLDivElement;
+    gone: boolean;
+    plain: boolean;
+    source: boolean;
+    numbers: boolean;
+    typewriter: boolean;
+    sceneAlign: string;
+    zoom: number;
+    onwheel: (e: WheelEvent) => void;
+    onclick: (e: MouseEvent) => void;
+  } = $props();
+</script>
+
+<div class={["desk", { gone, plain }]} {onwheel}>
+  <div class={["page", { source, nonums: !numbers, typewriter }]} data-scene-align={sceneAlign} style={`--z: ${zoom / 100}`}>
+    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+    <div bind:this={host} {onclick}></div>
+  </div>
+</div>
+
+<style>
+  :global(.cm-panels.cm-panels-top) {
+    position: relative;
+    border: 0 !important;
+    background: transparent !important;
+  }
+  .desk {
+    position: absolute;
+    inset: 0;
+    overflow: auto;
+    background: var(--desk);
+    padding: 28px 0 80px;
+  }
+  .desk.gone {
+    visibility: hidden;
+  }
+  .desk.plain {
+    background: var(--page);
+    padding-top: 0;
+  }
+  .desk.plain .page {
+    box-shadow: none;
+    width: auto;
+    max-width: calc((var(--page-width) + 8) * 1em * var(--z));
+    min-height: 0;
+  }
+  .page {
+    --z: 1;
+    width: calc(var(--page-width) * 1em * var(--z));
+    max-width: calc(100% - 32px);
+    margin: 0 auto;
+    background: var(--page);
+    color: var(--fg);
+    box-shadow:
+      0 1px 2px rgba(0, 0, 0, 0.12),
+      0 6px 24px rgba(0, 0, 0, 0.14);
+    padding: calc(3.2em * var(--z)) calc(3.6em * var(--z));
+    font-size: calc(var(--page-size) * var(--z));
+    min-height: calc(62em * var(--z));
+    user-select: text;
+  }
+  /* ---- the page's text ---- */
+  .page :global(.cm-editor) {
+    background: transparent;
+    font-family: var(--page-font);
+    font-size: 1em;
+    line-height: var(--line-spacing);
+  }
+  .page :global(.cm-scroller) {
+    font-family: var(--page-font);
+    line-height: var(--line-spacing);
+  }
+  .page :global(.cm-editor.cm-focused) {
+    outline: none;
+  }
+  .page :global(.cm-content) {
+    padding: 0;
+  }
+  /* `drawSelection` blinks the layer around it. */
+  .page :global(.cm-cursor) {
+    border-left: 2px solid var(--accent-ink);
+  }
+  .page :global(.cm-selectionBackground),
+  .page :global(.cm-focused .cm-selectionBackground) {
+    background: var(--selection) !important;
+  }
+  .page :global(.cm-line) {
+    padding: 0;
+  }
+  /* The PDF's draft line number, in the page's margin as the class sets it. */
+  .page :global(.cm-line[data-n]) {
+    position: relative;
+  }
+  /* The scroller reaches into the page's margin, so the numbers there show;
+     the text stays where it was. */
+  .page:not(.source) :global(.cm-scroller) {
+    margin-left: -3em;
+    padding-left: 3em;
+  }
+  .page :global(.cm-line[data-n])::before {
+    content: attr(data-n);
+    position: absolute;
+    right: calc(100% + 1em);
+    top: 0.5em;
+    font-family: var(--mono);
+    font-size: 0.62em;
+    font-style: normal;
+    font-weight: normal;
+    letter-spacing: 0;
+    line-height: 1;
+    text-indent: 0;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .page :global(.cm-gutters) {
+    background: transparent;
+    border: 0;
+    color: var(--muted);
+  }
+  .page :global(.cm-nums .cm-gutterElement) {
+    font-family: var(--mono);
+    font-size: 0.7em;
+    padding: 0.25em 1em 0 0;
+    text-align: right;
+  }
+  .page:not(.source) :global(.cm-gutters),
+  .page.nonums :global(.cm-gutters) {
+    display: none;
+  }
+  .page :global(.cm-b-line) {
+    padding-left: 8.5em;
+    text-indent: -8.5em;
+    margin-bottom: 0.15em;
+  }
+  .page :global(.cm-c-name) {
+    display: inline-block;
+    width: 8.5em;
+    text-indent: 0;
+    font-family: var(--sans);
+    font-size: 0.82em;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--name-ref);
+    vertical-align: baseline;
+  }
+  .page :global(.cm-c-star) {
+    color: var(--star);
+    font-weight: 800;
+  }
+  /* Each character in their own colour, when the settings say so. */
+  :global(:root[data-who="on"]) .page :global(.cm-b-line .cm-c-name) {
+    color: var(--who, var(--name-ref));
+  }
+  .page :global(.cm-c-ref) {
+    font-variant: small-caps;
+    color: var(--name-ref);
+  }
+  .page :global(.cm-b-direction),
+  .page :global(.cm-m-dir),
+  .page :global(.cm-c-dir) {
+    font-style: italic;
+    color: var(--muted);
+  }
+  .page :global(.cm-b-stage) {
+    text-align: center;
+    font-style: italic;
+    padding: 0 3em;
+  }
+  .page :global(.cm-b-middir) {
+    text-align: right;
+    font-style: italic;
+    color: var(--muted);
+  }
+  .page :global(.cm-b-act),
+  .page :global(.cm-b-scene),
+  .page :global(.cm-b-section),
+  .page :global(.cm-b-page) {
+    text-align: center;
+  }
+  .page :global(.cm-c-act) {
+    display: inline-block;
+    white-space: pre-line;
+    margin: 1.6em 0 0.8em;
+    font-family: var(--sans);
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    color: var(--heading);
+    font-size: 1.15em;
+  }
+  .page :global(.cm-c-scene) {
+    display: inline-block;
+    white-space: pre-line;
+    margin: 1.1em 0 0.5em;
+    font-family: var(--sans);
+    font-weight: 600;
+    color: var(--heading);
+    font-size: 0.95em;
+    line-height: 1.6;
+  }
+  .page :global(.cm-c-section) {
+    display: inline-block;
+    margin: 1.2em 0 0.4em;
+    font-family: var(--sans);
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    color: var(--heading);
+  }
+  .page :global(.cm-c-faint),
+  .page :global(.cm-b-comment),
+  .page :global(.cm-m-raw) {
+    color: var(--faint);
+  }
+  .page :global(.cm-b-comment) {
+    font-family: var(--mono);
+    font-size: 0.8em;
+  }
+  .page :global(.cm-m-under) {
+    text-decoration: underline;
+  }
+  .page :global(.cm-m-em) {
+    font-style: italic;
+  }
+  .page :global(.cm-m-strong) {
+    font-weight: 700;
+  }
+  .page :global(.cm-c-verse) {
+    color: var(--faint);
+    font-size: 0.8em;
+  }
+  .page :global(.cm-b-unknown) {
+    color: var(--warn);
+  }
+  .page :global(.cm-b-raw),
+  .page :global(.cm-raw),
+  .page.source :global(.cm-line) {
+    font-family: var(--mono);
+    font-size: 0.82em;
+    text-indent: 0;
+    padding-left: 0;
+    text-align: left;
+    font-style: normal;
+    color: var(--fg);
+  }
+  .page :global(.cm-raw) {
+    background: color-mix(in srgb, var(--selection) 35%, transparent);
+    border-radius: 3px;
+  }
+  .page :global(.cm-note) {
+    text-decoration: underline wavy color-mix(in srgb, var(--claret) 70%, transparent);
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+  .page :global(.cm-note-dot) {
+    position: relative;
+    display: inline-block;
+    width: 0;
+    height: 1em;
+    vertical-align: top;
+  }
+  .page :global(.cm-note-dot)::before {
+    content: "";
+    position: absolute;
+    top: 0.55em;
+    left: -1.3em;
+    width: 0.55em;
+    height: 0.55em;
+    border-radius: 50%;
+    background: var(--claret);
+    cursor: pointer;
+  }
+  .page :global(.cm-note-dot.done)::before {
+    background: var(--faint);
+    opacity: 0.6;
+  }
+  .page :global(.cm-note-done) {
+    text-decoration-style: dotted;
+    text-decoration-color: var(--faint);
+  }
+  .page :global(.cm-note-picked) {
+    background: color-mix(in srgb, var(--claret) 18%, transparent);
+  }
+  .page :global(.cm-folded) {
+    margin: 0.4em 0;
+    padding: 0.2em 0.6em;
+    border-left: 2px solid var(--accent-ink);
+    color: var(--faint);
+    font-style: italic;
+    cursor: pointer;
+  }
+  .page :global(.cm-folded:hover) {
+    color: var(--accent-ink);
+  }
+  .page :global(.cm-dimmed .cm-line:not(.cm-here)),
+  .page :global(.cm-dimmed .cm-cover) {
+    opacity: 0.32;
+    transition: opacity 0.15s;
+  }
+  .page[data-scene-align="left"] :global(.cm-b-scene) {
+    text-align: left;
+  }
+  .page[data-scene-align="right"] :global(.cm-b-scene) {
+    text-align: right;
+  }
+  .page :global(.cm-summary) {
+    margin: -0.4em auto 0.8em;
+    max-width: 80%;
+    text-align: center;
+    font-style: italic;
+    font-size: 0.9em;
+    color: var(--faint);
+  }
+  .page :global(.cm-misspelt) {
+    text-decoration: underline wavy var(--danger);
+    text-decoration-skip-ink: none;
+    text-underline-offset: 3px;
+  }
+  :global(.dactile-menu.cm-tooltip) {
+    background: var(--chrome);
+    color: var(--chrome-fg);
+    border: 1px solid var(--chrome-line);
+    border-radius: 6px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+    overflow: hidden;
+    font-family: var(--sans, system-ui);
+  }
+  :global(.dactile-menu.cm-tooltip-autocomplete > ul) {
+    max-height: 18em;
+    min-width: 320px;
+    font-family: inherit;
+  }
+  :global(.dactile-menu.cm-tooltip-autocomplete > ul > li) {
+    padding: 3px 10px;
+    line-height: 1.5;
+  }
+  :global(.dactile-menu.cm-tooltip-autocomplete > ul > li[aria-selected]) {
+    background: var(--claret);
+    color: var(--on-claret);
+  }
+  :global(.dactile-menu .cm-completionLabel) {
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 600;
+  }
+  :global(.dactile-menu .cm-completionDetail) {
+    margin-left: 1em;
+    font-family: system-ui, sans-serif;
+    font-style: normal;
+    font-size: 12.5px;
+    opacity: 0.75;
+  }
+  :global(.dactile-menu completion-section) {
+    display: block;
+    padding: 4px 10px 2px;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--chrome-muted);
+    border-bottom: 0;
+  }
+  :global(.spell-menu) {
+    position: fixed;
+    z-index: 50;
+    min-width: 180px;
+    padding: 4px;
+    display: flex;
+    flex-direction: column;
+    background: var(--chrome);
+    color: var(--chrome-fg);
+    border: 1px solid var(--chrome-line);
+    border-radius: 6px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+    font-size: 13px;
+  }
+  :global(.spell-menu button) {
+    text-align: left;
+    background: none;
+    border: 0;
+    padding: 5px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    color: inherit;
+  }
+  :global(.spell-menu button:hover),
+  :global(.spell-menu button:focus) {
+    background: var(--chrome-2);
+    outline: none;
+  }
+  :global(.spell-menu .spell-sugg) {
+    font-family: var(--serif);
+    font-size: 14px;
+    font-weight: 600;
+  }
+  :global(.spell-menu .spell-learn) {
+    color: var(--accent-ink);
+  }
+  :global(.spell-menu hr) {
+    border: 0;
+    border-top: 1px solid var(--chrome-line);
+    margin: 3px 0;
+  }
+  :global(.spell-quiet) {
+    padding: 5px 10px;
+    color: var(--chrome-muted);
+  }
+  .page :global(.cm-chip) {
+    cursor: pointer;
+  }
+  .page :global(.cm-cover) {
+    padding: 1.5em 0 2em;
+    margin-bottom: 1.5em;
+    border-bottom: 1px solid var(--faint);
+    cursor: pointer;
+  }
+  /* The cover's sheet, as the class prints it: A4, a share of the page. */
+  .page :global(.cm-cover-box) {
+    width: min(100%, 26em);
+    margin: 0 auto 1.5em;
+    container-type: inline-size;
+  }
+  .page :global(.cm-cover-sheet) {
+    display: flex;
+    flex-direction: column;
+    aspect-ratio: 210 / 297;
+    padding: calc(100cqw * 0.16) calc(100cqw * 0.15) calc(100cqw * 0.12);
+    font-size: calc(100cqw * 12 / 595.3);
+    line-height: 1.2;
+    background: var(--page);
+    border: 1px solid var(--faint);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+  }
+  /* The class's \vspace*{\fill} and \vfill: the middle stands mid-sheet. */
+  .page :global(.cm-cover-middle) {
+    margin: auto 0;
+  }
+  .page :global(.cm-cover-part) {
+    border-radius: 2px;
+    outline: 1px dashed transparent;
+    outline-offset: 2px;
+  }
+  .page :global(.cm-cover-part:hover),
+  .page :global(.cm-cover-cast:hover) {
+    outline-color: var(--faint);
+  }
+  .page :global(.cm-cover-part.picked),
+  .page :global(.cm-cover-cast.picked) {
+    outline: 1.5px solid var(--accent-ink);
+  }
+  .page :global(.cm-cover-part.empty) {
+    opacity: 0.4;
+  }
+  .page :global(.cm-cover-cast) {
+    border-radius: 2px;
+    outline: 1px dashed transparent;
+    outline-offset: 4px;
+    list-style: none;
+    padding: 0 2em;
+    text-align: left;
+    margin: 0;
+    font-size: 0.9em;
+    line-height: 1.6;
+  }
+  .page :global(.cm-cover-group) {
+    display: flex;
+    justify-content: flex-start;
+    align-items: stretch;
+    gap: 0.4em;
+    margin: 0.3em 0;
+  }
+  .page :global(.cm-cover-members) {
+    text-align: left;
+  }
+  .page :global(.cm-cover-brace-box) {
+    position: relative;
+    width: 0.6em;
+    flex: none;
+  }
+  .page :global(.cm-cover-brace) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.2;
+  }
+  .page :global(.cm-cover-group-name) {
+    align-self: center;
+    padding-left: 0.4em;
+  }
+  .page :global(.cm-cover-hint) {
+    margin-top: 1em;
+    text-align: center;
+    font: 11px var(--sans);
+    color: var(--faint);
+  }
+  .page :global(.cm-panels) {
+    background: var(--chrome);
+    color: var(--chrome-fg);
+    font-family: var(--sans);
+  }
+</style>
