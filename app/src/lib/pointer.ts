@@ -22,7 +22,7 @@ export function drag(e: PointerEvent, move: (m: PointerEvent) => void, done: (m:
 }
 
 /// A fixed box moved back inside the window, 8px from its edges, measured
-/// rather than guessed: `use:onScreen` on a menu or popup.
+/// rather than guessed: `{@attach onScreen}` on a menu or popup.
 export function keepOnScreen(box: HTMLElement) {
   const r = box.getBoundingClientRect();
   const left = Math.max(8, Math.min(r.left, innerWidth - r.width - 8));

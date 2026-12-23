@@ -209,7 +209,7 @@
               placeholder="ornek-ad"
               required
             />
-            <small class:bad={id !== "" && !idOk}>Küçük harf, rakam ve tire; sonradan değişmez.</small>
+            <small class={{ bad: id !== "" && !idOk }}>Küçük harf, rakam ve tire; sonradan değişmez.</small>
           </label>
           <label>
             Görünen ad

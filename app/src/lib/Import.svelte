@@ -448,7 +448,7 @@
       <h3>{l("Bölümler", "Parts")}</h3>
       <div class="parts">
         {#each parts as p (p.from)}
-          <button class="part {p.page}" class:on={p.from <= hi && p.to >= lo} onclick={(e) => pickPart(p, e)}>
+          <button class={[`part ${p.page}`, { on: p.from <= hi && p.to >= lo }]} onclick={(e) => pickPart(p, e)}>
             <b>{pageName(p.page)}</b>
             <span class="muted">{pagesOf(p)}</span>
             <span class="first">{doc[p.from]?.text.split("\n")[0] ?? ""}</span>
@@ -472,7 +472,7 @@
           <tbody>
             {#key round}
               {#each s.people as p, i (i)}
-                <tr class:off={p.not_character || p.merged}>
+                <tr class={{ off: p.not_character || p.merged }}>
                   <td><input class="who" value={p.name} disabled={!!p.merged || p.not_character} onchange={(e) => edit({ kind: "person", i, name: name(e), alias: p.alias })} /><div class="sample" title={p.sample}>{p.sample}</div></td>
                   <td><input class="alias" value={p.alias} disabled={!!p.merged || p.not_character} onchange={(e) => edit({ kind: "person", i, name: p.name, alias: name(e) })} /></td>
                   <td class="num">{p.lines}</td>
@@ -506,9 +506,9 @@
     <div class="right">
       <div class="tabs">
         <div class="seg">
-        <button class:on={tab === "doc"} onclick={() => (tab = "doc")}>{l("Belge", "Document")}</button>
-        <button class:on={tab === "cast"} onclick={toCast}>{l("Kişi listesi", "Cast list")}</button>
-        <button class:on={tab === "play"} onclick={() => (tab = "play")}>{l("Oyun", "Play")}</button>
+        <button class={{ on: tab === "doc" }} onclick={() => (tab = "doc")}>{l("Belge", "Document")}</button>
+        <button class={{ on: tab === "cast" }} onclick={toCast}>{l("Kişi listesi", "Cast list")}</button>
+        <button class={{ on: tab === "play" }} onclick={() => (tab = "play")}>{l("Oyun", "Play")}</button>
         </div>
         <span class="grow"></span>
         <button class="ghost" title="Shift+F3" onclick={() => step(-1)}>← {l("Önceki", "Previous")}</button>
@@ -567,7 +567,7 @@
           {#each doc as p, i (i)}
             {#if p.page && p.page !== doc[i - 1]?.page}<div class="pageno">{l(`Sayfa ${p.page}`, `Page ${p.page}`)}</div>{/if}
             <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-            <p data-i={i} class={s.labels[i]} class:on={i >= lo && i <= hi} onclick={(e) => pick(i, e)}>{p.text}</p>
+            <p data-i={i} class={[s.labels[i], { on: i >= lo && i <= hi }]} onclick={(e) => pick(i, e)}>{p.text}</p>
           {/each}
         </div>
       {:else if tab === "cast"}

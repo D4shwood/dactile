@@ -755,7 +755,7 @@
 
 {#snippet more()}
   <span class="menu">
-    <button title={l("Görünüm seçenekleri", "View options")} aria-label={l("Görünüm seçenekleri", "View options")} aria-expanded={menu} class:on={menu} onclick={() => (menu = !menu)}><Icon name="more" /></button>
+    <button title={l("Görünüm seçenekleri", "View options")} aria-label={l("Görünüm seçenekleri", "View options")} aria-expanded={menu} class={{ on: menu }} onclick={() => (menu = !menu)}><Icon name="more" /></button>
     {#if menu && o}
       <div class="drop">
         <div class="row">
@@ -768,7 +768,7 @@
         <div class="row">
           <span>{l("Izgara", "Grid")}</span>
           {#each grids as [c, r] (`${c}x${r}`)}
-            <button class="word" class:on={o.columns === c && o.rows === r} title={`${c}×${r}`} onclick={() => choose({ columns: c, rows: r })}>{c}×{r}</button>
+            <button class={["word", { on: o.columns === c && o.rows === r }]} title={`${c}×${r}`} onclick={() => choose({ columns: c, rows: r })}>{c}×{r}</button>
           {/each}
         </div>
         <div class="row">
@@ -805,7 +805,7 @@
 {/snippet}
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-<aside class="pdf" class:wide={wide || full || present} class:present bind:this={root} tabindex="-1" onkeydown={onkey} onmouseup={onmouseup}>
+<aside class={["pdf", { wide: wide || full || present, present }]} bind:this={root} tabindex="-1" onkeydown={onkey} onmouseup={onmouseup}>
   {#if present}
     <!-- No bars in a presentation. -->
   {:else if o?.toolbar}
@@ -837,12 +837,12 @@
       <Side {tr} tab={o.left} {doc} {page} bytes={size} {labels} choose={(tab) => choose({ left: tab })} go={(n) => jump(() => sheets?.go(n))} {follow} />
     {/if}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_static_element_interactions -->
-    <div class="pages {mode}" class:invert={o?.invert} class:gray={o?.gray} class:dim={building} class:holding={!!glass} bind:this={host} tabindex="0" onpointerdown={ondown} {onwheel} {onscroll} oncontextmenu={(e) => present && e.preventDefault()}></div>
+    <div class={[`pages ${mode}`, { invert: o?.invert, gray: o?.gray, dim: building, holding: !!glass }]} bind:this={host} tabindex="0" onpointerdown={ondown} {onwheel} {onscroll} oncontextmenu={(e) => present && e.preventDefault()}></div>
     {#if o?.right && sheets && !present}
       <div class="panel">
         <div class="tabs" role="tablist">
-          <button role="tab" aria-selected={o.right === "search"} class:on={o.right === "search"} title={l("Ara (Ctrl+F)", "Search (Ctrl+F)")} onclick={() => choose({ right: "search" })}>{l("Ara", "Search")}</button>
-          <button role="tab" aria-selected={o.right === "clock"} class:on={o.right === "clock"} title={l("Saat", "Clock")} onclick={() => choose({ right: "clock" })}>{l("Saat", "Clock")}</button>
+          <button role="tab" aria-selected={o.right === "search"} class={{ on: o.right === "search" }} title={l("Ara (Ctrl+F)", "Search (Ctrl+F)")} onclick={() => choose({ right: "search" })}>{l("Ara", "Search")}</button>
+          <button role="tab" aria-selected={o.right === "clock"} class={{ on: o.right === "clock" }} title={l("Saat", "Clock")} onclick={() => choose({ right: "clock" })}>{l("Saat", "Clock")}</button>
         </div>
         {#if o.right === "search"}
           <Search bind:this={search} {tr} {doc} {page} {sheets} {say} />
@@ -876,12 +876,7 @@
   {/if}
   {#if glass && o}
     <div
-      class="lens"
-      class:round={o.lens_round}
-      class:shadow={o.lens_shadow}
-      class:border={o.lens_border}
-      class:invert={o.invert}
-      class:gray={o.gray}
+      class={["lens", { round: o.lens_round, shadow: o.lens_shadow, border: o.lens_border, invert: o.invert, gray: o.gray }]}
       style:left="{glass.x - o.lens_size / 2}px"
       style:top="{glass.y - o.lens_size / 2}px"
       style:width="{o.lens_size}px"

@@ -62,11 +62,9 @@
     {#each view.rows as row, i}
       <div class="row" style:padding-left={[0, 12, 24, 48, 0][i] + "px"}>
         {#each row as c}
-          {@const first = on(c)[0]}
+          {const first = $derived(on(c)[0])}
           <button
-            class="cap {first?.cat ?? ''}"
-            class:lit={lit(c)}
-            class:mod={c === "Ctrl" || c === "Alt" || c === "Esc"}
+            class={[`cap ${first?.cat ?? ''}`, { lit: lit(c), mod: c === "Ctrl" || c === "Alt" || c === "Esc" }]}
             onmouseenter={() => point(c)}
             onfocus={() => point(c)}
             onclick={() => point(c)}>{c}</button
@@ -77,7 +75,7 @@
   </div>
   <div class="legend">
     {#each view.cats as [id, name]}
-      <button class={id} class:on={cat === id} onmouseenter={() => ((cat = id), (cap = ""))} onclick={() => ((cat = id), (cap = ""))}>
+      <button class={[id, { on: cat === id }]} onmouseenter={() => ((cat = id), (cap = ""))} onclick={() => ((cat = id), (cap = ""))}>
         <i></i>{name}
       </button>
     {/each}

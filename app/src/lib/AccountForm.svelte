@@ -137,7 +137,7 @@
       <label>{l("Görünen ad", "Name shown")} <input bind:value={name} /></label>
       <button>{l("Kaydet", "Save")}</button>
     </form>
-    {#if said?.where === "name"}<p class:error={said.bad} class="said">{said.what}</p>{/if}
+    {#if said?.where === "name"}<p class={["said", { error: said.bad }]}>{said.what}</p>{/if}
 
     {#if me.sends}
       <form
@@ -149,7 +149,7 @@
         <label>{l("Yeni e-posta adresi", "New e-mail address")} <input bind:value={mail} type="email" required /></label>
         <button>{l("Bağlantı gönder", "Send a link")}</button>
       </form>
-      {#if said?.where === "mail"}<p class:error={said.bad} class="said">{said.what}</p>{/if}
+      {#if said?.where === "mail"}<p class={["said", { error: said.bad }]}>{said.what}</p>{/if}
     {/if}
 
     <form
@@ -174,7 +174,7 @@
       >
       <button>{l("Parolayı değiştir", "Change password")}</button>
     </form>
-    {#if said?.where === "password"}<p class:error={said.bad} class="said">{said.what}</p>{/if}
+    {#if said?.where === "password"}<p class={["said", { error: said.bad }]}>{said.what}</p>{/if}
 
     <h3 class="ui-eyebrow">{l("Bağlı bilgisayarlar", "Linked computers")}</h3>
     {#if desks.length}
@@ -194,7 +194,7 @@
         )}
       </p>
     {/if}
-    {#if said?.where === "desks"}<p class:error={said.bad} class="said">{said.what}</p>{/if}
+    {#if said?.where === "desks"}<p class={["said", { error: said.bad }]}>{said.what}</p>{/if}
     {#if handed.length}
       <p class="muted get">
         {l("Masaüstü uygulaması:", "The desktop app:")}

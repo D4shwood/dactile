@@ -118,7 +118,7 @@
           <span class="muted">{l("henüz dağıtım yok", "no casting yet")}</span>
         {/if}
         {#each r.castings as c, i (i)}
-          <button class="chip" class:on={i === r.casting} onclick={() => edit({ kind: "pick", casting: i })}>{c || "?"}</button>
+          <button class={["chip", { on: i === r.casting }]} onclick={() => edit({ kind: "pick", casting: i })}>{c || "?"}</button>
         {/each}
       </span>
       {#if !readOnly}
@@ -143,9 +143,9 @@
     {/if}
     <span class="grow"></span>
     <span class="tabs">
-      <button class:on={tab === "casting"} onclick={() => (tab = "casting")}>{l("Roller", "Roles")}</button>
-      <button class:on={tab === "table"} onclick={() => (tab = "table")}>{l("Tablo", "Table")}</button>
-      <button class:on={tab === "numbers"} onclick={() => (tab = "numbers")}>{l("Sayılar", "Numbers")}</button>
+      <button class={{ on: tab === "casting" }} onclick={() => (tab = "casting")}>{l("Roller", "Roles")}</button>
+      <button class={{ on: tab === "table" }} onclick={() => (tab = "table")}>{l("Tablo", "Table")}</button>
+      <button class={{ on: tab === "numbers" }} onclick={() => (tab = "numbers")}>{l("Sayılar", "Numbers")}</button>
     </span>
     <button onclick={close}>{l("Kapat", "Close")} · F9</button>
   </div>
@@ -222,7 +222,7 @@
               <tr onclick={() => go(s.at)} title={`${s.name} ${s.place}`}>
                 <td class="scene"><b>{s.name}</b> {s.place}</td>
                 {#each s.here as h, j (j)}
-                  <td class="mark" class:speaks={h === 2} class:on={h === 1}>{h === 2 ? "●" : h === 1 ? "○" : "·"}</td>
+                  <td class={["mark", { speaks: h === 2, on: h === 1 }]}>{h === 2 ? "●" : h === 1 ? "○" : "·"}</td>
                 {/each}
               </tr>
             {/each}

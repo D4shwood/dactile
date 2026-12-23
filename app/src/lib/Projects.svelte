@@ -104,7 +104,7 @@
   {/if}
 
   {#each all ?? [] as p (p.id)}
-    {@const admin = p.role === "admin"}
+    {const admin = $derived(p.role === "admin")}
     <section class="project">
       <header>
         {#if renaming?.id === p.id}
@@ -136,7 +136,7 @@
           <button
             role="radio"
             aria-checked={p.mode === m}
-            class:on={p.mode === m}
+            class={{ on: p.mode === m }}
             disabled={!admin}
             onclick={() => p.mode !== m && setMode(p, m as Mode)}>{l(t, e)}</button
           >
@@ -177,7 +177,7 @@
       </table>
 
       {#if admin}
-        {@const a = adding[p.id]}
+        {const a = $derived(adding[p.id])}
         {#if a && outside(p).length}
           <form
             class="add"
@@ -200,7 +200,7 @@
         {/if}
       {/if}
 
-      <button class="plain leave" class:danger={leaving === p.id} onclick={() => leave(p)}>
+      <button class={["plain leave", { danger: leaving === p.id }]} onclick={() => leave(p)}>
         {leaving === p.id ? l("Emin misin? Oyunları projede kalır.", "Sure? Its plays stay in it.") : l("Projeden ayrıl", "Leave the project")}
       </button>
     </section>

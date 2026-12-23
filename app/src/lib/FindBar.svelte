@@ -141,7 +141,7 @@
       <ul class="hits">
         {#each hits as h (h.from)}
           <li>
-            <button class:on={view.state.selection.main.from === h.from} onclick={() => show(h)}>
+            <button class={{ on: view.state.selection.main.from === h.from }} onclick={() => show(h)}>
               <small>{h.line}</small>
               <span>{h.before}<mark>{h.match}</mark>{h.after}</span>
             </button>

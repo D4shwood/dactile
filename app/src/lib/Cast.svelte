@@ -61,8 +61,8 @@
     <button class="ui-btn ghost icon" title={l("Kapat (Ctrl+O)", "Close (Ctrl+O)")} onclick={close}>✕</button>
   </div>
   <nav class="filter ui-pills">
-    <button class:on={!byLines} onclick={() => (byLines = false)}>{l("Tablo sırası", "Table order")}</button>
-    <button class:on={byLines} onclick={() => (byLines = true)}>{l("En çok konuşan", "Most lines")}</button>
+    <button class={{ on: !byLines }} onclick={() => (byLines = false)}>{l("Tablo sırası", "Table order")}</button>
+    <button class={{ on: byLines }} onclick={() => (byLines = true)}>{l("En çok konuşan", "Most lines")}</button>
   </nav>
 
   <div class="list">
@@ -71,7 +71,7 @@
     {/if}
     {#each rows as r (r.alias)}
       {#if r.group}
-        <div class="group" class:picked={picked === r.alias} role="button" tabindex="0" onclick={() => pick(r)} onkeydown={(e) => e.key === "Enter" && pick(r)}>
+        <div class={["group", { picked: picked === r.alias }]} role="button" tabindex="0" onclick={() => pick(r)} onkeydown={(e) => e.key === "Enter" && pick(r)}>
           <span class="gname" title={r.name}>{r.name || l("(adsız grup)", "(unnamed group)")}</span>
           <span class="nums">{r.lines}</span>
           {#if picked === r.alias && !byLines}
@@ -83,9 +83,7 @@
         </div>
       {:else}
         <div
-          class="person"
-          class:member={r.kind === "member" && !byLines}
-          class:picked={picked === r.alias}
+          class={["person", { member: r.kind === "member" && !byLines, picked: picked === r.alias }]}
           role="button"
           tabindex="0"
           onclick={() => pick(r)}

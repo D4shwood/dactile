@@ -140,7 +140,7 @@
 <div class="themes">
   <div class="presets" role="radiogroup" aria-label={l("Hazır temalar", "Ready themes")}>
     {#each READY as { name, t, e, p } (name)}
-      <button class="card" class:on={look.theme === name} role="radio" aria-checked={look.theme === name} title={l(t, e)} onclick={() => wearPreset(name)}>
+      <button class={["card", { on: look.theme === name }]} role="radio" aria-checked={look.theme === name} title={l(t, e)} onclick={() => wearPreset(name)}>
         <span class="sheet" style:background={p["--page"]} style:border-color={p["--chrome-line"]}>
           <span class="bar" style:background={p["--chrome"]}><i style:background={p["--claret"]}></i></span>
           <b style:color={p["--heading"]}>Aa</b>
@@ -149,7 +149,7 @@
         <small>{l(t, e)}</small>
       </button>
     {/each}
-    <button class="card" class:on={own} role="radio" aria-checked={own} title={l("Renk çarkıyla kendi temanı yap", "Make your own on the colour wheel")} onclick={startOwn}>
+    <button class={["card", { on: own }]} role="radio" aria-checked={own} title={l("Renk çarkıyla kendi temanı yap", "Make your own on the colour wheel")} onclick={startOwn}>
       <span class="sheet wheel-mini"></span>
       <small>{l("Kendi teman", "Your own")}</small>
     </button>
@@ -174,12 +174,12 @@
           </defs>
           <circle cx={C} cy={C} r={DISC} fill="url(#grey)" />
           {#each points.slice(1) as h (h)}
-            {@const [x, y] = at(h, (RING_IN + RING_OUT) / 2)}
+            {const [x, y] = $derived(at(h, (RING_IN + RING_OUT) / 2))}
             <line x1={C} y1={C} x2={x} y2={y} class="spoke" />
             <circle cx={x} cy={y} r="7" class="point" />
           {/each}
           {#if points.length}
-            {@const [x, y] = at(seed.accent, (RING_IN + RING_OUT) / 2)}
+            {const [x, y] = $derived(at(seed.accent, (RING_IN + RING_OUT) / 2))}
             <line x1={C} y1={C} x2={x} y2={y} class="spoke main" />
             <circle
               cx={x}
@@ -217,13 +217,13 @@
       <div class="controls">
         <div class="ui-seg" role="radiogroup" aria-label={l("Uyum", "Harmony")}>
           {#each HARMONIES as [h, t, e] (h)}
-            <button class:on={seed.harmony === h} role="radio" aria-checked={seed.harmony === h} onclick={() => change({ harmony: h })}>{l(t, e)}</button>
+            <button class={{ on: seed.harmony === h }} role="radio" aria-checked={seed.harmony === h} onclick={() => change({ harmony: h })}>{l(t, e)}</button>
           {/each}
         </div>
         <div class="row">
           <div class="ui-seg two" role="radiogroup" aria-label={l("Açık ya da koyu", "Light or dark")}>
-            <button class:on={seed.mode === "light"} role="radio" aria-checked={seed.mode === "light"} onclick={() => change({ mode: "light" })}>{l("Açık", "Light")}</button>
-            <button class:on={seed.mode === "dark"} role="radio" aria-checked={seed.mode === "dark"} onclick={() => change({ mode: "dark" })}>{l("Koyu", "Dark")}</button>
+            <button class={{ on: seed.mode === "light" }} role="radio" aria-checked={seed.mode === "light"} onclick={() => change({ mode: "light" })}>{l("Açık", "Light")}</button>
+            <button class={{ on: seed.mode === "dark" }} role="radio" aria-checked={seed.mode === "dark"} onclick={() => change({ mode: "dark" })}>{l("Koyu", "Dark")}</button>
           </div>
           <label class="ui-tick">
             <input type="checkbox" checked={seed.contrast === "high"} onchange={(e) => change({ contrast: e.currentTarget.checked ? "high" : "normal" })} />
@@ -262,8 +262,8 @@
         </div>
         <div class="checks" style:background={colours["--chrome"]} style:color={colours["--chrome-muted"]}>
           {#each CHECKS as [f, b, t, e] (f)}
-            {@const r = ratio(colours[f], colours[b])}
-            <span class:low={r < need - 0.05} title={l(`${t}: zemininde ${fmt(r)}:1 (en az ${need}:1)`, `${e}: ${fmt(r)}:1 on its ground (at least ${need}:1)`)}>{l(t, e)} {fmt(r)}</span>
+            {const r = $derived(ratio(colours[f], colours[b]))}
+            <span class={{ low: r < need - 0.05 }} title={l(`${t}: zemininde ${fmt(r)}:1 (en az ${need}:1)`, `${e}: ${fmt(r)}:1 on its ground (at least ${need}:1)`)}>{l(t, e)} {fmt(r)}</span>
           {/each}
         </div>
         {#if who}
@@ -282,8 +282,7 @@
         {#each keptColours as { t, p } (t)}
           <span class="saved">
             <button
-              class="mini"
-              class:on={own && look.surprise === t}
+              class={["mini", { on: own && look.surprise === t }]}
               title={l("Bu temaya geç", "Wear this theme")}
               aria-label={l("Bu temaya geç", "Wear this theme")}
               style:background={p["--page"]}

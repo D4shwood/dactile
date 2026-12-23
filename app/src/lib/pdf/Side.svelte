@@ -186,14 +186,14 @@
 <div class="side">
   <div class="tabs" role="tablist">
     {#each TABS as [id, t, e] (id)}
-      <button role="tab" aria-selected={tab === id} class:on={tab === id} title={l(t, e)} onclick={() => choose(id)}>{l(t, e)}</button>
+      <button role="tab" aria-selected={tab === id} class={{ on: tab === id }} title={l(t, e)} onclick={() => choose(id)}>{l(t, e)}</button>
     {/each}
   </div>
   <div class="body">
     {#if tab === "thumbs"}
       <div class="thumbs" bind:this={list}>
         {#each Array.from({ length: doc?.numPages ?? 0 }, (_, i) => i + 1) as n (n)}
-          <button data-n={n} class:on={n === page} title={l(`Sayfa ${labels?.[n - 1] ?? n}`, `Page ${labels?.[n - 1] ?? n}`)} onclick={() => go(n)}>
+          <button data-n={n} class={{ on: n === page }} title={l(`Sayfa ${labels?.[n - 1] ?? n}`, `Page ${labels?.[n - 1] ?? n}`)} onclick={() => go(n)}>
             <span>{labels?.[n - 1] ?? n}</span>
           </button>
         {/each}

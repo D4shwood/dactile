@@ -91,12 +91,11 @@
   </div>
   <div class="cols">
     {#each columns as col, ci}
-      <section class="col" class:target={col.act !== null && over === headTarget(ci)}>
+      <section class={["col", { target: col.act !== null && over === headTarget(ci) }]}>
         {#if col.act !== null}
-          {@const a = cards[col.act]}
+          {const a = $derived(cards[col.act])}
           <div
-            class="act"
-            class:hidden={a.hidden}
+            class={["act", { hidden: a.hidden }]}
             draggable="true"
             role="listitem"
             ondragstart={() => (dragging = col.act)}
@@ -114,12 +113,10 @@
           <div class="act none">{tr ? "Perdesiz" : "No act"}</div>
         {/if}
         {#each col.scenes as i}
-          {@const c = cards[i]}
-          <div class="slot" class:on={over === i} {...zone(i)}></div>
+          {const c = $derived(cards[i])}
+          <div class={["slot", { on: over === i }]} {...zone(i)}></div>
           <div
-            class="card"
-            class:hidden={c.hidden}
-            class:lifted={dragging === i}
+            class={["card", { hidden: c.hidden, lifted: dragging === i }]}
             draggable="true"
             role="listitem"
             ondragstart={(e) => {
@@ -136,7 +133,7 @@
             <div class="lines">{c.lines} {tr ? "replik" : "lines"}</div>
           </div>
         {/each}
-        <div class="slot end" class:on={over === endOf(ci)} {...zone(endOf(ci))}></div>
+        <div class={["slot end", { on: over === endOf(ci) }]} {...zone(endOf(ci))}></div>
       </section>
     {/each}
   </div>

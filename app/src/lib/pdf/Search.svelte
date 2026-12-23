@@ -151,7 +151,7 @@
   </p>
   <div class="hits">
     {#each hits.slice(0, LISTED) as h, i (`${h.page}:${h.from}`)}
-      <button class:on={i === at} title={l(`Sayfa ${h.page}`, `Page ${h.page}`)} onclick={() => show(i)}><b>{h.page}</b> {snippet(h)}</button>
+      <button class={{ on: i === at }} title={l(`Sayfa ${h.page}`, `Page ${h.page}`)} onclick={() => show(i)}><b>{h.page}</b> {snippet(h)}</button>
     {/each}
     {#if hits.length > LISTED}<p class="count">{l(`ilk ${LISTED} sonuç gösteriliyor`, `showing the first ${LISTED}`)}</p>{/if}
   </div>

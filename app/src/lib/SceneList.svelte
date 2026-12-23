@@ -124,12 +124,7 @@
       {#each heads as h, i (h.from)}
         {#if shown(i)}
           <div
-            class="row"
-            class:top={h.depth === 0}
-            class:on={i === here}
-            class:hidden={h.hidden}
-            class:over={over === i}
-            class:dragging={dragging !== null && dragging === cardOf[i]}
+            class={["row", { top: h.depth === 0, on: i === here, hidden: h.hidden, over: over === i, dragging: dragging !== null && dragging === cardOf[i] }]}
             draggable={!locked && cards.length > 0}
             ondragstart={(e) => {
               dragging = cardOf[i];
@@ -149,7 +144,7 @@
           </div>
         {/if}
       {/each}
-      <div class="end" class:over={over === -1} role="listitem" {...zone(-1)}></div>
+      <div class={["end", { over: over === -1 }]} role="listitem" {...zone(-1)}></div>
     </div>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div

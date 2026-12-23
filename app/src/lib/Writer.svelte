@@ -1435,8 +1435,8 @@
     />
   {/if}
 
-  <main class="body" class:split={side !== ""} style={side === "pdf" && pdfShown ? `--pdf-col:${pdfShown}px` : ""}>
-    <div class="left" class:listed={listed && sceneList} class:railed={listed && !sceneList} style:--list-w="{sceneListWidth || 220}px">
+  <main class={["body", { split: side !== "" }]} style={side === "pdf" && pdfShown ? `--pdf-col:${pdfShown}px` : ""}>
+    <div class={["left", { listed: listed && sceneList, railed: listed && !sceneList }]} style:--list-w="{sceneListWidth || 220}px">
       {#if listed}
         <SceneList
           {tr}
@@ -1456,8 +1456,8 @@
           }}
         />
       {/if}
-      <div class="desk" class:gone={board || casting || memo} class:plain={!sheet} {onwheel}>
-        <div class="page" class:source class:nonums={!numbers} class:typewriter data-scene-align={sceneAlign} style={`--z: ${zoom / 100}`}>
+      <div class={["desk", { gone: board || casting || memo, plain: !sheet }]} {onwheel}>
+        <div class={["page", { source, nonums: !numbers, typewriter }]} data-scene-align={sceneAlign} style={`--z: ${zoom / 100}`}>
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
           <div
             bind:this={host}
@@ -1596,7 +1596,7 @@
   <footer class="status">
     <span>{where}</span>
     <span class="grow"></span>
-    {#if message}<span class:warn={message.warn}>{message.text}</span>{/if}
+    {#if message}<span class={{ warn: message.warn }}>{message.text}</span>{/if}
     {#if opened.live}
       {#if locked}<span class="warn">{held()}</span>{/if}
       {#if room?.take}
@@ -1632,9 +1632,9 @@
         <button class="back" onclick={() => (backstage = false)}>← {l("Geri", "Back")}</button>
         {#each BACKSTAGE as e}
           <button
-            class:on={(e.act.do === "key" && e.act.id === "info" && page === "info") ||
+            class={{ on: (e.act.do === "key" && e.act.id === "info" && page === "info") ||
               (e.act.do === "key" && e.act.id === "play-settings" && page === "settings") ||
-              (e.act.do === "key" && e.act.id === "save-template" && page === "template")}
+              (e.act.do === "key" && e.act.id === "save-template" && page === "template") }}
             disabled={e.act.do === "soon"}
             onclick={() => {
               if (e.act.do !== "key") return;
@@ -1751,7 +1751,7 @@
   {#if help}
     <div class="modal" role="dialog" tabindex="-1" onclick={() => (help = "")} onkeydown={() => {}}>
       <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
-      <div class="sheet" class:wide={help === "keys"} onclick={(e) => e.stopPropagation()}>
+      <div class={["sheet", { wide: help === "keys" }]} onclick={(e) => e.stopPropagation()}>
         {#if help === "keys"}
           <h2>{l("Tuşlar", "Keys")}</h2>
           <Keys {tr} close={() => (help = "")} />

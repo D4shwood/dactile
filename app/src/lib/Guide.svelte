@@ -33,7 +33,7 @@
     {#each shown as g}
       <h4>{g.name}</h4>
       {#each g.entries as e}
-        <button class="name" class:on={open === e.name} onclick={() => (open = open === e.name ? "" : e.name)}>{e.name}</button>
+        <button class={["name", { on: open === e.name }]} onclick={() => (open = open === e.name ? "" : e.name)}>{e.name}</button>
         {#if open === e.name || q}
           <div class="what">
             <p>{e.what}</p>

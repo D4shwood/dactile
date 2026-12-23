@@ -44,15 +44,15 @@
 </script>
 
 {#snippet b(icon: string, title: string, what: string, on = false, off = disabled)}
-  <button {title} aria-label={title} aria-pressed={on} class:on disabled={off} onclick={() => act(what)}><Icon name={icon} /></button>
+  <button {title} aria-label={title} aria-pressed={on} class={{ on }} disabled={off} onclick={() => act(what)}><Icon name={icon} /></button>
 {/snippet}
 
 <div class="bar" role="toolbar" aria-label={l("PDF araçları", "PDF tools")}>
   {@render b("external", l("Dış görüntüleyicide aç", "Open in external viewer"), "external")}
   <i></i>
-  <button title={l("Büyüteç: basılı tutunca merceği açar", "Magnify: hold the button for the lens")} aria-label={l("Büyüteç", "Magnify")} aria-pressed={mode === "magnify"} class:on={mode === "magnify"} onclick={() => (mode = "magnify")}><Icon name="lens" /></button>
-  <button title={l("Kaydır: sürükleyerek gez", "Scroll: drag the pages")} aria-label={l("Kaydır", "Scroll")} aria-pressed={mode === "scroll"} class:on={mode === "scroll"} onclick={() => (mode = "scroll")}><Icon name="hand" /></button>
-  <button title={l("Metin seç", "Select text")} aria-label={l("Metin seç", "Select text")} aria-pressed={mode === "select"} class:on={mode === "select"} onclick={() => (mode = "select")}><Icon name="text" /></button>
+  <button title={l("Büyüteç: basılı tutunca merceği açar", "Magnify: hold the button for the lens")} aria-label={l("Büyüteç", "Magnify")} aria-pressed={mode === "magnify"} class={{ on: mode === "magnify" }} onclick={() => (mode = "magnify")}><Icon name="lens" /></button>
+  <button title={l("Kaydır: sürükleyerek gez", "Scroll: drag the pages")} aria-label={l("Kaydır", "Scroll")} aria-pressed={mode === "scroll"} class={{ on: mode === "scroll" }} onclick={() => (mode = "scroll")}><Icon name="hand" /></button>
+  <button title={l("Metin seç", "Select text")} aria-label={l("Metin seç", "Select text")} aria-pressed={mode === "select"} class={{ on: mode === "select" }} onclick={() => (mode = "select")}><Icon name="text" /></button>
   <i></i>
   {@render b("back", l("Geri (Alt+Sol)", "Back (Alt+Left)"), "back", false, !canBack)}
   {@render b("forward", l("İleri (Alt+Sağ)", "Forward (Alt+Right)"), "forward", false, !canForward)}

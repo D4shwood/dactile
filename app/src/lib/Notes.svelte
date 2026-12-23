@@ -138,9 +138,9 @@
     <button class="ui-btn ghost icon" title={l("Kapat", "Close")} onclick={close}>✕</button>
   </div>
   <nav class="filter ui-pills">
-    <button class:on={show === "open"} onclick={() => (show = "open")}>{l("Açık", "Open")} {counts.open}</button>
-    <button class:on={show === "all"} onclick={() => (show = "all")}>{l("Hepsi", "All")} {counts.all}</button>
-    <button class:on={show === "archive"} onclick={() => (show = "archive")}>{l("Arşiv", "Archive")} {counts.archive}</button>
+    <button class={{ on: show === "open" }} onclick={() => (show = "open")}>{l("Açık", "Open")} {counts.open}</button>
+    <button class={{ on: show === "all" }} onclick={() => (show = "all")}>{l("Hepsi", "All")} {counts.all}</button>
+    <button class={{ on: show === "archive" }} onclick={() => (show = "archive")}>{l("Arşiv", "Archive")} {counts.archive}</button>
   </nav>
 
   {#if fixableAll.length && !reader}
@@ -216,9 +216,7 @@
         </h4>
       {/if}
       <div
-        class="note"
-        class:picked={picked === c.i}
-        class:done={c.state !== "open"}
+        class={["note", { picked: picked === c.i, done: c.state !== "open" }]}
         role="button"
         tabindex="0"
         onclick={() => pick(c.i)}

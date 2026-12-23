@@ -83,8 +83,7 @@
 {#if n}
   {#key n.id}
     <div
-      class="notice"
-      class:warn={n.warn}
+      class={["notice", { warn: n.warn }]}
       role="status"
       bind:clientWidth={nw}
       bind:clientHeight={nh}

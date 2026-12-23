@@ -243,8 +243,7 @@
         {#each TABS as t, i}
           <button
             bind:this={menuTabs[i]}
-            class:file={i === FILE_TAB}
-            class:on={i === tab && peek && i !== FILE_TAB}
+            class={{ file: i === FILE_TAB, on: i === tab && peek && i !== FILE_TAB }}
             aria-haspopup={i === FILE_TAB ? undefined : "menu"}
             aria-expanded={i === FILE_TAB ? undefined : i === tab && peek}
             onclick={() => choose(i)}
@@ -270,9 +269,9 @@
           <section>
             <p class="ui-eyebrow">{name(grp)}</p>
             {#if grp.font}{@render fontRow()}{/if}
-            <div class="items" class:icons={grp.icons}>
+            <div class={["items", { icons: grp.icons }]}>
               {#each grp.btns as btn, bi}
-                {@const n = TABS[tab].groups.slice(0, gi).reduce((s, x) => s + x.btns.length, 0) + bi}
+                {const n = $derived(TABS[tab].groups.slice(0, gi).reduce((s, x) => s + x.btns.length, 0) + bi)}
                 <button
                   role="menuitem"
                   disabled={btn.act.do === "soon"}
@@ -292,7 +291,7 @@
     {/if}
   </header>
 {:else}
-<header class="ribbon" class:folded>
+<header class={["ribbon", { folded }]}>
   <div class="bar">
     {@render quickBtns()}
     <div class="title">{title}{dirty ? " •" : ""}</div>
@@ -302,8 +301,7 @@
   <nav class="tabs">
     {#each TABS as t, i}
       <button
-        class:file={i === FILE_TAB}
-        class:on={i === tab && i !== FILE_TAB && (!folded || peek)}
+        class={{ file: i === FILE_TAB, on: i === tab && i !== FILE_TAB && (!folded || peek) }}
         onclick={() => choose(i)}
       >
         {name(t)}
@@ -323,17 +321,15 @@
   </nav>
 
   {#if !folded || peek}
-    <div class="groups" onwheel={(e) => (e.currentTarget.scrollLeft += e.deltaY)} class:over={folded} class:short={rowHeight < 76} style={`height:${rowHeight}px`}>
+    <div class={["groups", { over: folded, short: rowHeight < 76 }]} onwheel={(e) => (e.currentTarget.scrollLeft += e.deltaY)} style={`height:${rowHeight}px`}>
       {#each TABS[tab].groups as grp, gi}
-        <section class="group" class:end={grp.end} class:shrinks={grp.shrinks}>
+        <section class={["group", { end: grp.end, shrinks: grp.shrinks }]}>
           {#if grp.font}{@render fontRow()}{/if}
-          <div class="btns" class:small={grp.small} class:icons={grp.icons}>
+          <div class={["btns", { small: grp.small, icons: grp.icons }]}>
             {#each grp.btns as btn, bi}
-              {@const n = TABS[tab].groups.slice(0, gi).reduce((s, x) => s + x.btns.length, 0) + bi}
+              {const n = $derived(TABS[tab].groups.slice(0, gi).reduce((s, x) => s + x.btns.length, 0) + bi)}
               <button
-                class="btn"
-                class:small={grp.small}
-                class:icons={grp.icons}
+                class={["btn", { small: grp.small, icons: grp.icons }]}
                 disabled={btn.act.do === "soon"}
                 title={(btn.act.do === "soon" ? (tr ? "Yakında · " : "Soon · ") : "") +
                   name(btn) +

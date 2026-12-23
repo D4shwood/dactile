@@ -424,7 +424,7 @@
     <!-- Projects are the site's: in the browser. The desktop reaches a
          site's through "On the site". -->
     {#each SIDE.filter(([id]) => (id !== "projects" || door) && (id !== "site" || !door) && (local || SITE_ONLY.includes(id))) as [id, icon, t, e]}
-      <button class:on={section === id} onclick={() => (section = id)}>
+      <button class={{ on: section === id }} onclick={() => (section = id)}>
         <span class="icon">{icon}</span>{tr ? t : e}
       </button>
     {/each}
@@ -506,8 +506,8 @@
           <h2 class="ui-eyebrow">{l("Kaldığın yerden", "Where you left off")}</h2>
           <div class="recent">
             {#each recentPlays as p, i (p.path)}
-              {@const pr = projectOf(p)}
-              <button class="ui-card rcard" class:first={i === 0} onclick={() => open(p.path)} oncontextmenu={(e) => rightClick(p, e)}>
+              {const pr = $derived(projectOf(p))}
+              <button class={["ui-card rcard", { first: i === 0 }]} onclick={() => open(p.path)} oncontextmenu={(e) => rightClick(p, e)}>
                 <span class="rtitle">{p.title}</span>
                 <span class="rchips">
                   {#if p.draft}<span class="ui-chip" title={p.draft}>{p.draft}</span>{/if}
@@ -555,8 +555,8 @@
       <h1>{l("Yeni oyun", "New play")}</h1>
       <div class="tiles">
         {#each home.templates as t}
-          <button class="tile" class:picked={making === t} onclick={() => startNew(t)}>
-            <div class="sheet" class:blank={t.kind === "blank"}>
+          <button class={["tile", { picked: making === t }]} onclick={() => startNew(t)}>
+            <div class={["sheet", { blank: t.kind === "blank" }]}>
               {#if t.kind === "blank"}
                 <span class="plus">+</span>
               {:else}
@@ -609,14 +609,14 @@
             <p class="error">{error}</p>
           {/if}
           <div class="shelves" role="tablist">
-            <button role="tab" aria-selected={shelf === "mine"} class:on={shelf === "mine"} onclick={() => (shelf = "mine")}>
+            <button role="tab" aria-selected={shelf === "mine"} class={{ on: shelf === "mine" }} onclick={() => (shelf = "mine")}>
               {l("Oyunlarım", "My plays")} <small>{home.plays.length - importedCount}</small>
             </button>
-            <button role="tab" aria-selected={shelf === "imported"} class:on={shelf === "imported"} onclick={() => (shelf = "imported")}>
+            <button role="tab" aria-selected={shelf === "imported"} class={{ on: shelf === "imported" }} onclick={() => (shelf = "imported")}>
               {l("İçe aktarılanlar", "Imported")} <small>{importedCount}</small>
             </button>
             {#each projects as p (p.id)}
-              <button role="tab" aria-selected={shelf === "p:" + p.id} class:on={shelf === "p:" + p.id} onclick={() => (shelf = "p:" + p.id)}>
+              <button role="tab" aria-selected={shelf === "p:" + p.id} class={{ on: shelf === "p:" + p.id }} onclick={() => (shelf = "p:" + p.id)}>
                 {p.name} <small>{p.plays.length}</small>
                 <span class="role">{l(...ROLE[p.role])}</span>
               </button>
@@ -656,9 +656,7 @@
           {#if working}<p class="muted">{working}</p>{/if}
           {#each plays as p}
             <button
-              class="row"
-              class:on={chosen?.path === p.path}
-              class:picked={picks.includes(p.path)}
+              class={["row", { on: chosen?.path === p.path, picked: picks.includes(p.path) }]}
               style:padding-left="{10 + p.depth * 22}px"
               onclick={(e) => clickRow(p, e)}
               ondblclick={() => open(p.path)}
@@ -766,7 +764,7 @@
       <div class="toolbar-pick" role="radiogroup" aria-label={l("Yazıcının komutları", "The writer's commands")}>
         <span>{l("Yazıcının komutları", "The writer's commands")}</span>
         {#each [["ribbon", "Şerit: düğmeler sekmelerin altında", "Ribbon: the buttons under the tabs"], ["slim", "İnce çubuk: sekmeler menü olur, yazıya yer kalır", "Slim bar: the tabs are menus, more room to write"]] as [v, t, e]}
-          <label class="ui-card" class:on={toolbar === v}>
+          <label class={["ui-card", { on: toolbar === v }]}>
             <input type="radio" name="toolbar" value={v} checked={toolbar === v} onchange={() => setToolbar(v as "ribbon" | "slim")} />
             {l(t, e)}
           </label>
@@ -798,14 +796,14 @@
 {#if menu && chosen}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div class="scrim" onclick={() => (menu = null)} oncontextmenu={(e) => (e.preventDefault(), (menu = null))}></div>
-  <div class="context" role="menu" tabindex="-1" use:onScreen style:left="{menu.x}px" style:top="{menu.y}px" onkeydown={(e) => e.key === "Escape" && (menu = null)}>
+  <div class="context" role="menu" tabindex="-1" {@attach onScreen} style:left="{menu.x}px" style:top="{menu.y}px" onkeydown={(e) => e.key === "Escape" && (menu = null)}>
     {#if reader}
       <button role="menuitem" onclick={pick(() => open(chosen!.path))}>{l("Aç", "Open")}</button>
     {:else if picks.length > 1}
       <button role="menuitem" onclick={pick(() => (gathering = ""))}>{l("Kitapta topla", "Gather in a book")}</button>
       <button role="menuitem" onclick={(e) => ((menu = null), void trash(picks, e))}>{l(`${picks.length} oyunu çöpe at`, `${picks.length} plays to the trash`)}</button>
     {:else}
-      {@const p = chosen}
+      {const p = $derived(chosen)}
       <button role="menuitem" onclick={pick(() => open(p.path))}>{l("Aç", "Open")}</button>
       {#if p.book}
         <button role="menuitem" onclick={pick(() => bookPdf(p))}>{l("Kitabın PDF'ini oluştur", "Make the book's PDF")}</button>

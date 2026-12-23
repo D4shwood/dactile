@@ -81,8 +81,8 @@
     <div class="cues" bind:this={list}>
       <div class="column">
         {#each memo.cues.slice(from, at + 1) as c, i (from + i)}
-          {@const asked = from + i === at}
-          <p class:heading={c.heading} class:ours={c.ours} class:asked class:direction={!c.who && !c.heading}>
+          {const asked = $derived(from + i === at)}
+          <p class={{ heading: c.heading, ours: c.ours, asked, direction: !c.who && !c.heading }}>
             {#if c.who}<b>{c.who}</b>{/if}
             {#if asked}{shown === 0 ? "…" : shown === 1 ? c.hint : c.text}{:else}{c.text}{/if}
           </p>

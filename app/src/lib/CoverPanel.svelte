@@ -113,7 +113,7 @@
     <section>
       <h4 class="ui-eyebrow">{l("Bilgiler", "Details")}</h4>
       {#each FIELDS as [f, p, t, e]}
-        <label class="ui-label" class:on={part === `coverstyle/${p}`}>
+        <label class={["ui-label", { on: part === `coverstyle/${p}` }]}>
           {l(t, e)}
           <input class="ui-field" bind:value={form.fields[f]} onfocus={() => (part = `coverstyle/${p}`)} />
         </label>
@@ -144,7 +144,7 @@
         </label>
         <div class="ui-seg" role="group" aria-label={l("Hiza", "Alignment")}>
           {#each ALIGN as [v, t, e]}
-            <button type="button" class:on={look.align === v} onclick={() => ((look.align = v), changed())}>{l(t, e)}</button>
+            <button type="button" class={{ on: look.align === v }} onclick={() => ((look.align = v), changed())}>{l(t, e)}</button>
           {/each}
         </div>
         <div class="two">
