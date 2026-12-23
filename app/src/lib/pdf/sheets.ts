@@ -2,9 +2,14 @@
 // size, so 300 pages cost 300 divs; only the sheets near the view hold a
 // canvas and a text layer, and the far ones give theirs back.
 
-import { TextLayer, type PDFDocumentProxy, type PDFPageProxy, type RenderTask } from "pdfjs-dist";
-import type { PageViewport } from "pdfjs-dist";
+import { TextLayer, type PDFDocumentProxy, type PDFPageProxy, type RenderTask, type PageViewport } from "./pdfjs";
 import { fitAcross, fitDown, PAD, placeOf, screenPages, screenStart, UNIT, type Grid } from "./layout";
+
+/// A PDF rectangle [x1, y1, x2, y2] on the page as `view` shows it: its two
+/// corners, which may come in either order.
+function viewRect(view: PageViewport, [x1, y1, x2, y2]: number[]): number[] {
+  return [...view.convertToViewportPoint(x1, y1), ...view.convertToViewportPoint(x2, y2)];
+}
 
 /// No canvas larger than this: past it, pages are drawn coarser and stretched.
 const MAX_PIXELS = 16_000_000;
@@ -475,7 +480,7 @@ export class Sheets {
       canvas.width = Math.floor(view.width * ratio);
       canvas.height = Math.floor(view.height * ratio);
       const task = page.render({
-        canvasContext: canvas.getContext("2d")!,
+        canvas,
         viewport: view,
         transform: ratio === 1 ? undefined : [ratio, 0, 0, ratio, 0, 0],
       });
@@ -521,7 +526,7 @@ export class Sheets {
     if (!view || s.page !== page) return;
     for (const a of notes) {
       if (a.subtype !== "Link" || (!a.dest && !a.url)) continue;
-      const [x1, y1, x2, y2] = view.convertToViewportRectangle(a.rect);
+      const [x1, y1, x2, y2] = viewRect(view, a.rect);
       const link = document.createElement("a");
       link.className = "link";
       link.href = a.url ?? "#";
@@ -569,7 +574,7 @@ export class Sheets {
     const layer = document.createElement("div");
     layer.className = "marks";
     for (const m of list) {
-      const [a, b, c, d] = s.base.convertToViewportRectangle(m.rect);
+      const [a, b, c, d] = viewRect(s.base, m.rect);
       const div = document.createElement("div");
       div.className = m.kind;
       div.style.left = `${(Math.min(a, c) / s.base.width) * 100}%`;
@@ -589,7 +594,7 @@ export class Sheets {
     if (!doc || !s) return;
     const view = this.viewOf(await doc.getPage(n), 1);
     if (this.doc !== doc) return;
-    const [a, b, c, d] = view.convertToViewportRectangle(rect);
+    const [a, b, c, d] = viewRect(view, rect);
     const f = (this.zoom / 100) * UNIT;
     this.show(n);
     this.host.scrollTop = s.el.offsetTop + Math.min(b, d) * f - this.host.clientHeight / 3;
@@ -637,7 +642,7 @@ export class Sheets {
     canvas.width = Math.floor(view.width * ratio);
     canvas.height = Math.floor(view.height * ratio);
     const task = page.render({
-      canvasContext: canvas.getContext("2d")!,
+      canvas,
       viewport: view,
       transform: ratio === 1 ? undefined : [ratio, 0, 0, ratio, 0, 0],
     });

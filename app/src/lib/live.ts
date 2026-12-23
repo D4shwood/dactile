@@ -116,7 +116,7 @@ export class Live {
   /// The room has told this page who it is, and the epoch matched.
   private joined = false;
 
-  private send(b: Uint8Array) {
+  private send(b: Uint8Array<ArrayBuffer>) {
     if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(b);
   }
 

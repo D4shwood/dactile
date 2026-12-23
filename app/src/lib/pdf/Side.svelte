@@ -1,7 +1,7 @@
 <script lang="ts">
   // The left panel: thumbnails, the outline, the document's info, its fonts.
   import { onDestroy } from "svelte";
-  import { OPS, type PDFDocumentProxy } from "pdfjs-dist";
+  import { OPS, type PDFDocumentProxy } from "./pdfjs";
   import Outline, { type Entry } from "./Outline.svelte";
 
   let {
@@ -51,7 +51,7 @@
       const view = p.getViewport({ scale: THUMB / base.width });
       canvas.width = view.width;
       canvas.height = view.height;
-      await p.render({ canvasContext: canvas.getContext("2d")!, viewport: view }).promise;
+      await p.render({ canvas, viewport: view }).promise;
       if (drawnThumbs.get(n) === canvas) box.prepend(canvas);
     } catch {
       drawnThumbs.delete(n);

@@ -3,8 +3,7 @@
   // the mouse. The pages themselves are in pdf/sheets.ts.
   import { drag } from "./pointer";
   import { onDestroy, onMount, tick, untrack } from "svelte";
-  import * as pdfjs from "pdfjs-dist";
-  import worker from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+  import * as pdfjs from "./pdf/pdfjs";
   import { api, type BuildResult, type SyncPlace, type Viewer } from "./api";
   import BottomBar from "./pdf/BottomBar.svelte";
   import Clock from "./pdf/Clock.svelte";
@@ -16,7 +15,7 @@
   import Side from "./pdf/Side.svelte";
   import TopBar from "./pdf/TopBar.svelte";
 
-  pdfjs.GlobalWorkerOptions.workerSrc = worker;
+  pdfjs.GlobalWorkerOptions.workerSrc = pdfjs.workerUrl;
 
   let {
     tr,
