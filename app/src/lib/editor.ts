@@ -6,8 +6,9 @@
 // cursor leaves it. Typed characters are escaped as the terminal app does
 // (core/src/buffer.rs), so a % prints as a %.
 
+import { speechAt, type Speech } from "./speech";
 import { WHO } from "./color";
-import { EditorState, RangeSet, StateEffect, StateField, type Extension, type Range } from "@codemirror/state";
+import { type ChangeDesc, EditorState, RangeSet, StateEffect, StateField, type Extension, type Range } from "@codemirror/state";
 import {
   Decoration,
   type DecorationSet,
@@ -31,7 +32,8 @@ export const setView = StateEffect.define<View>();
 export const setSource = StateEffect.define<boolean>();
 /// The PDF's draft line numbers beside the writing, or not.
 export const setNumbers = StateEffect.define<boolean>();
-/// The block at a position, or a range (the cover), opened as its source.
+/// The block at a position, or a range as the change leaves it (the cover, a
+/// block just put in), opened as its source.
 const openRaw = StateEffect.define<number | { from: number; to: number }>();
 /// The cover's details and looks, to draw it as it prints; and the part
 /// picked in the cover panel, marked.
@@ -46,6 +48,8 @@ interface Page {
   view: View | null;
   /// The view is for an older text: positions are mapped until a new one comes.
   stale: boolean;
+  /// What changed since the text the view is for.
+  since: ChangeDesc | null;
   source: boolean;
   numbers: boolean;
   /// The block open as its source: its range, mapped through edits.
@@ -54,13 +58,14 @@ interface Page {
 }
 
 const page = StateField.define<Page>({
-  create: () => ({ view: null, stale: false, source: false, numbers: true, raw: null, look: null }),
+  create: () => ({ view: null, stale: false, since: null, source: false, numbers: true, raw: null, look: null }),
   update(p, tr) {
     let next = p;
     if (tr.docChanged) {
       next = {
         ...next,
         stale: true,
+        since: p.since ? p.since.composeDesc(tr.changes) : tr.changes.desc,
         raw: next.raw && {
           from: tr.changes.mapPos(next.raw.from, -1),
           to: tr.changes.mapPos(next.raw.to, 1),
@@ -68,14 +73,18 @@ const page = StateField.define<Page>({
       };
     }
     for (const e of tr.effects) {
-      if (e.is(setView)) next = { ...next, view: e.value, stale: false };
+      if (e.is(setView)) next = { ...next, view: e.value, stale: false, since: null };
       if (e.is(setSource)) next = { ...next, source: e.value };
       if (e.is(setNumbers)) next = { ...next, numbers: e.value };
       if (e.is(setCoverLook)) next = { ...next, look: e.value };
       if (e.is(openRaw)) {
-        const v = e.value;
-        const b = typeof v === "number" ? blockAt(next.view, v) : v;
-        next = { ...next, raw: b ? { from: b.from, to: b.to } : null };
+        if (typeof e.value === "number") {
+          // The backslash that opened it is in it too, at the block's end as well.
+          const b = blockNow(p, e.value);
+          next = { ...next, raw: b && { from: tr.changes.mapPos(b.from, -1), to: tr.changes.mapPos(b.to, 1) } };
+        } else {
+          next = { ...next, raw: e.value };
+        }
       }
     }
     // The cursor left the raw block: it reads as the page again.
@@ -99,6 +108,22 @@ export function blockAt(v: View | null, pos: number): Block | null {
     else return b;
   }
   return null;
+}
+
+/// The block at `pos` in the text as it is now, also while the view is for
+/// an older one: what was added since belongs to the block it was added to.
+function blockNow(p: Page, pos: number): Block | null {
+  const since = p.since;
+  if (!since) return blockAt(p.view, pos);
+  const b = blockAt(p.view, since.invertedDesc.mapPos(pos, -1));
+  return (
+    b && {
+      ...b,
+      from: since.mapPos(b.from, -1),
+      to: since.mapPos(b.to, 1),
+      marks: b.marks.map((m) => ({ ...m, from: since.mapPos(m.from, 1), to: since.mapPos(m.to, -1) })),
+    }
+  );
 }
 
 // ------------------------------------------------------------------ widgets
@@ -489,7 +514,7 @@ const noteDots = StateField.define<DecorationSet>({
 function rendered(state: EditorState, pos: number) {
   const p = state.field(page);
   if (p.source || !p.view) return null;
-  const b = blockAt(p.view, pos);
+  const b = blockNow(p, pos);
   if (p.raw && b && b.from <= p.raw.to && b.to >= p.raw.from) return null;
   return b;
 }
@@ -608,33 +633,45 @@ function againstChip(view: EditorView, back: boolean) {
 
 // ------------------------------------------------------------------ dialogue
 
+/// The line of dialogue at the cursor. From the view, or from the text while
+/// the view is still for an older one: a key pressed right after a letter
+/// does what it would a moment later.
+function speechHere(state: EditorState): Speech | null {
+  const p = state.field(page);
+  const sel = state.selection.main;
+  if (!sel.empty || !p.view || p.source) return null;
+  if (p.stale) {
+    if (p.raw && sel.head >= p.raw.from && sel.head <= p.raw.to) return null;
+    return speechAt(state.doc, sel.head, p.view.cast.map((c) => c.alias));
+  }
+  const b = rendered(state, sel.head);
+  if (!b || b.cls !== "line" || !b.alias) return null;
+  let before: string | null = null;
+  for (let k = p.view.blocks.indexOf(b) - 1; k >= 0 && !before; k--) {
+    const o = p.view.blocks[k];
+    if (o.cls === "scene" || o.cls === "act") break;
+    if (o.alias && o.alias !== b.alias) before = o.alias;
+  }
+  return { alias: b.alias, from: b.from, to: b.to, name: b.marks[0], before };
+}
+
 /// Enter at the end of a line of dialogue: a new line for the one who
 /// answers, the other speaker of the exchange.
 function newLine(view: EditorView) {
-  const sel = view.state.selection.main;
-  const p = view.state.field(page);
-  if (!sel.empty || p.stale) return false;
-  const b = rendered(view.state, sel.head);
-  if (!b || b.cls !== "line" || !b.alias || sel.head !== b.to) return false;
-  const v = p.view!;
+  const s = speechHere(view.state);
+  const head = view.state.selection.main.head;
+  if (!s || head !== s.to) return false;
   // An empty line of dialogue: Enter ends the dialogue instead.
-  const name = b.marks[0];
-  if (view.state.doc.sliceString(name.to, b.to).trim() === "") {
-    view.dispatch({ changes: { from: b.from, to: b.to, insert: "" }, userEvent: "delete" });
+  if (view.state.doc.sliceString(s.name.to, s.to).trim() === "") {
+    view.dispatch({ changes: { from: s.from, to: s.to, insert: "" }, userEvent: "delete" });
     return true;
   }
-  const i = v.blocks.indexOf(b);
-  let next: string | null = null;
-  for (let k = i - 1; k >= 0 && !next; k--) {
-    const o = v.blocks[k];
-    if (o.cls === "scene" || o.cls === "act") break;
-    if (o.alias && o.alias !== b.alias) next = o.alias;
-  }
-  next ??= v.cast.find((c) => c.alias !== b.alias)?.alias ?? b.alias;
+  const cast = view.state.field(page).view!.cast;
+  const next = s.before ?? cast.find((c) => c.alias !== s.alias)?.alias ?? s.alias;
   const insert = `\n\\${next} `;
   view.dispatch({
-    changes: { from: sel.head, insert },
-    selection: { anchor: sel.head + insert.length },
+    changes: { from: head, insert },
+    selection: { anchor: head + insert.length },
     userEvent: "input",
   });
   return true;
@@ -642,19 +679,15 @@ function newLine(view: EditorView) {
 
 /// Tab right after the speaker: the next character speaks this line.
 function nextSpeaker(view: EditorView) {
-  const sel = view.state.selection.main;
-  const p = view.state.field(page);
-  if (!sel.empty || p.stale) return false;
-  const b = rendered(view.state, sel.head);
-  if (!b || b.cls !== "line" || !b.alias) return false;
-  const name = b.marks[0];
-  const rest = view.state.doc.sliceString(name.to, sel.head);
+  const s = speechHere(view.state);
+  if (!s) return false;
+  const rest = view.state.doc.sliceString(s.name.to, view.state.selection.main.head);
   if (rest.trim() !== "") return false;
-  const cast = p.view!.cast;
-  const i = cast.findIndex((c) => c.alias === b.alias);
+  const cast = view.state.field(page).view!.cast;
+  const i = cast.findIndex((c) => c.alias === s.alias);
   const next = cast[(i + 1) % cast.length];
   view.dispatch({
-    changes: { from: name.from, to: name.to, insert: "\\" + next.alias },
+    changes: { from: s.name.from, to: s.name.to, insert: "\\" + next.alias },
     userEvent: "input",
   });
   return true;
@@ -785,10 +818,13 @@ export function insertSnippet(view: EditorView, s: string, block: boolean) {
   }
   const mark = text.indexOf("‸");
   const insert = text.replace("‸", "");
+  // A block of its own opens as source by itself, not the one beside it.
+  const start = at + text.indexOf(s);
+  const own = { from: start, to: start + s.replace("‸", "").length };
   view.dispatch({
     changes: { from: at, insert },
     selection: { anchor: at + (mark < 0 ? insert.length : mark) },
-    effects: s.startsWith("\\") || s.startsWith("#") ? openRaw.of(at + 1) : [],
+    effects: s.startsWith("\\") || s.startsWith("#") ? openRaw.of(block ? own : at) : [],
     userEvent: "input",
     scrollIntoView: true,
   });

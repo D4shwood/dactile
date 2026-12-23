@@ -848,6 +848,20 @@
     if (live?.unsent) e.preventDefault();
   }
 
+  /// To the first line of dialogue, past the cover. In a play written live
+  /// only once the room's text is in: that replaces the whole play, and the
+  /// page would go back to the cover.
+  function toFirst() {
+    if (!view) return;
+    const text = view.state.doc;
+    void api.view(text.toString()).then((v) => {
+      if (!view) return;
+      const first = v.blocks.find((b) => b.cls === "line" || b.cls === "scene");
+      if (first && view.state.doc.eq(text)) view.dispatch({ selection: { anchor: first.to }, scrollIntoView: true });
+      view.focus();
+    });
+  }
+
   onMount(() => {
     look.apply();
     void loadFiles();
@@ -916,7 +930,7 @@
     // The notes' dots in the margin, from the start (a live play's once
     // the room's text is in).
     const dots = () => notes.refresh().catch(() => {});
-    if (opened.live) void joinRoom().then(dots);
+    if (opened.live) void joinRoom().then(() => (toFirst(), dots()));
     else void dots();
     window.addEventListener("beforeunload", unsentWarning);
     refresh(true);
@@ -926,12 +940,7 @@
     document.addEventListener("visibilitychange", saveHidden);
     // For trying the app out from a script (DACTILE_DEV_EVAL).
     if (import.meta.env.DEV) (window as any).__dactile = { view, key, run, move, openBoard, build, setZoom: look.setZoom };
-    // To the first line of dialogue, past the cover.
-    api.view(opened.text).then((v) => {
-      const first = v.blocks.find((b) => b.cls === "line" || b.cls === "scene");
-      if (first) view.dispatch({ selection: { anchor: first.to }, scrollIntoView: true });
-      view.focus();
-    });
+    if (!opened.live) toFirst();
   });
 
   onDestroy(() => {

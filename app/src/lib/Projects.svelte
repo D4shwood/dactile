@@ -143,8 +143,8 @@
         {/each}
         <small class="muted">
           {p.mode === "turns"
-            ? l("Bir oyunu aynı anda bir kişi yazar; açan öbürleri o kapatana dek okur.", "One writes a play at a time; the others read it until they close it.")
-            : l("Birlikte yazma henüz gelmedi: şimdilik sırayla yazılır.", "Writing together isn't here yet: for now it goes in turns.")}
+            ? l("Bir oyunu aynı anda bir kişi yazar: kalem kimdeyse o. Öbürleri canlı okur, kalem boşalınca alır.", "One writes a play at a time: whoever holds the pen. The others read it live, and take the pen when it is free.")
+            : l("Yazarların hepsi aynı oyunu aynı anda yazar; yazılanlar herkeste canlı görünür.", "All the writers write the same play at once; everyone sees it live.")}
         </small>
       </div>
 

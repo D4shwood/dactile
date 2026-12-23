@@ -40,6 +40,18 @@ async function together(site: Site, how: "Sırayla" | "Birlikte") {
   return { ada, baran, path };
 }
 
+test("a live play opens at its first scene, past the cover", async ({ site }) => {
+  const { baran } = await together(site, "Birlikte");
+  await expect(sheet(baran).getByText("İç, Değirmen")).toBeInViewport();
+  // The cursor too: what is typed goes there, not to the play's start.
+  const at = () =>
+    baran.evaluate(() => {
+      const n = getSelection()?.anchorNode;
+      return (n instanceof Element ? n : n?.parentElement)?.closest(".cm-line")?.textContent;
+    });
+  await expect.poll(at).toContain("Değirmen");
+});
+
 test("together: each sees what the other writes, and it is saved", async ({ site }) => {
   const { ada, baran, path } = await together(site, "Birlikte");
   await writeUnder(ada, "Kapıyı kim açık bıraktı?", "Üşüdüm.");
