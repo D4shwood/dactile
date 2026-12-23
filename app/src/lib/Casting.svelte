@@ -3,6 +3,7 @@
   // casting (one of the play's lineups, "A", "B") with an actor for each
   // role, the scene/role table, and the numbers. Kept beside the play,
   // never printed; out of it come the table and each actor's copy.
+  import { takesFocus } from "./focusing";
   import { onMount } from "svelte";
   import { api, type CastingEdit, type CopyKind, type Roles } from "./api";
   import { WHO } from "./color";
@@ -124,8 +125,7 @@
       {#if !readOnly}
         {#if naming}
           <form class="name" onsubmit={(e) => (e.preventDefault(), void nameIt())}>
-            <!-- svelte-ignore a11y_autofocus -->
-            <input bind:value={name} autofocus placeholder={l("A, B, prömiyer…", "A, B, premiere…")} />
+            <input bind:value={name} {@attach takesFocus} placeholder={l("A, B, prömiyer…", "A, B, premiere…")} />
             <button class="primary">{naming === "new" ? l("Ekle", "Add") : l("Adlandır", "Rename")}</button>
             <button type="button" onclick={() => (naming = null)}>{l("Vazgeç", "Cancel")}</button>
           </form>

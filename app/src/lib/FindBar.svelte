@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { takesFocus } from "./focusing";
   import { drag as dragPointer } from "./pointer";
   import {
     closeSearchPanel,
@@ -112,8 +113,7 @@
     <div class="fields">
       <label>
         {l("Aranan", "Find")}
-        <!-- svelte-ignore a11y_autofocus -->
-        <input bind:value={o.text} oninput={update} autofocus />
+        <input bind:value={o.text} oninput={update} {@attach takesFocus} />
       </label>
       <label>
         {l("Yerine", "Replace with")}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { takesFocus } from "./focusing";
   import Keys from "./Keys.svelte";
   // The start screen, as a word processor's "New" page: a column on the
   // left, tiles for a new play along the top, the plays below with a
@@ -453,8 +454,7 @@
           }}
         >
           <span>{making.name}{#if into}<em class="into"> → {into.name}</em>{/if}:</span>
-          <!-- svelte-ignore a11y_autofocus -->
-          <input class="ui-field" bind:value={title} placeholder={l("Oyunun adı", "The play's title")} autofocus />
+          <input class="ui-field" bind:value={title} placeholder={l("Oyunun adı", "The play's title")} {@attach takesFocus} />
           <button class="ui-btn primary" disabled={!title.trim()}>{l("Oluştur", "Create")}</button>
           <button type="button" class="ui-btn small" onclick={() => (making = null)}>{l("Vazgeç", "Cancel")}</button>
           {#if error}<span class="error">{error}</span>{/if}

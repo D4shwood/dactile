@@ -142,10 +142,13 @@
   .page.nonums :global(.cm-gutters) {
     display: none;
   }
+  /* No line and no widget of its own line has a margin above or below: the
+     editor doesn't see it, and takes every place under it for one higher up
+     (End then goes to the next line). Padding it sees. */
   .page :global(.cm-b-line) {
     padding-left: 8.5em;
     text-indent: -8.5em;
-    margin-bottom: 0.15em;
+    padding-bottom: 0.15em;
   }
   .page :global(.cm-c-name) {
     display: inline-block;
@@ -295,12 +298,17 @@
     background: color-mix(in srgb, var(--claret) 18%, transparent);
   }
   .page :global(.cm-folded) {
-    margin: 0.4em 0;
-    padding: 0.2em 0.6em;
-    border-left: 2px solid var(--accent-ink);
+    position: relative;
+    padding: 0.6em calc(0.6em + 2px);
     color: var(--faint);
     font-style: italic;
     cursor: pointer;
+  }
+  .page :global(.cm-folded)::before {
+    content: "";
+    position: absolute;
+    inset: 0.4em auto 0.4em 0;
+    border-left: 2px solid var(--accent-ink);
   }
   .page :global(.cm-folded:hover) {
     color: var(--accent-ink);
@@ -317,7 +325,10 @@
     text-align: right;
   }
   .page :global(.cm-summary) {
-    margin: -0.4em auto 0.8em;
+    position: relative;
+    top: -0.4em;
+    margin: 0 auto;
+    padding-bottom: 0.4em;
     max-width: 80%;
     text-align: center;
     font-style: italic;
@@ -421,10 +432,15 @@
     cursor: pointer;
   }
   .page :global(.cm-cover) {
-    padding: 1.5em 0 2em;
-    margin-bottom: 1.5em;
-    border-bottom: 1px solid var(--faint);
+    position: relative;
+    padding: 1.5em 0 calc(3.5em + 1px);
     cursor: pointer;
+  }
+  .page :global(.cm-cover)::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 1.5em;
+    border-bottom: 1px solid var(--faint);
   }
   /* The cover's sheet, as the class prints it: A4, a share of the page. */
   .page :global(.cm-cover-box) {

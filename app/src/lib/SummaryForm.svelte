@@ -1,6 +1,7 @@
 <script lang="ts">
   // Alt+E: a line or two about the scene, for the board and the page;
   // never printed. Emptied, it goes.
+  import { takesFocus } from "./focusing";
   import { untrack } from "svelte";
 
   let {
@@ -44,8 +45,7 @@
   >
     <h3>{title}</h3>
     <p class="hint">{l("Sahnenin özeti: panoda ve sayfada soluk görünür, PDF'e girmez.", "The scene's summary: faint on the board and the page, never printed.")}</p>
-    <!-- svelte-ignore a11y_autofocus -->
-    <textarea class="ui-field" bind:value={text} rows="3" autofocus placeholder={l("Ne olur bu sahnede?", "What happens in this scene?")}></textarea>
+    <textarea class="ui-field" bind:value={text} rows="3" {@attach takesFocus} placeholder={l("Ne olur bu sahnede?", "What happens in this scene?")}></textarea>
     <div class="ui-actions">
       <button class="ui-btn primary">{l("Kaydet", "Save")}</button>
       <button type="button" class="ui-btn" onclick={cancel}>{l("Vazgeç", "Cancel")}</button>

@@ -1,6 +1,7 @@
 <script lang="ts">
   // Notes beside the play, from anyone: kept in `oyun.notlar.md` next to it
   // (core/src/notes.rs). Each finds its place by what it quotes.
+  import { takesFocus } from "./focusing";
   import { ask } from "./asking.svelte";
   import type { NoteCard } from "./api";
 
@@ -163,8 +164,7 @@
       {#if !signedIn}
         <input class="ui-field" bind:value={me} list="note-authors" placeholder={l("Kimden", "From")} />
       {/if}
-      <!-- svelte-ignore a11y_autofocus -->
-      <textarea class="ui-field" bind:value={draft} rows="3" autofocus placeholder={l("“alıntı” ve not", "“quote” and the note")}></textarea>
+      <textarea class="ui-field" bind:value={draft} rows="3" {@attach takesFocus} placeholder={l("“alıntı” ve not", "“quote” and the note")}></textarea>
       <div class="row">
         <button class="ui-btn small primary">{l("Ekle", "Add")}</button>
         <button class="ui-btn small" type="button" onclick={() => (draft = null)}>{l("Vazgeç", "Cancel")}</button>
@@ -276,8 +276,7 @@
                 replying = null;
               }}
             >
-              <!-- svelte-ignore a11y_autofocus -->
-              <textarea class="ui-field" bind:value={replyText} rows="2" autofocus></textarea>
+              <textarea class="ui-field" bind:value={replyText} rows="2" {@attach takesFocus}></textarea>
               <button class="ui-btn small primary" disabled={!replyText.trim()}>{l("Gönder", "Reply")}</button>
             </form>
           {/if}

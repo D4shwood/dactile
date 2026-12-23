@@ -1,6 +1,7 @@
 <script lang="ts">
   // A new character, or one changed: the terminal app's form. The alias
   // follows the name until it is typed by hand.
+  import { takesFocus } from "./focusing";
   import { untrack } from "svelte";
   import { api, type CharacterForm } from "./api";
 
@@ -66,8 +67,7 @@
     <div class="two">
       <label class="ui-label">
         {l("Ad (replikte görünen)", "Name (before a line)")}
-        <!-- svelte-ignore a11y_autofocus -->
-        <input class="ui-field" bind:value={f.name} oninput={named} autofocus placeholder="SELİN" />
+        <input class="ui-field" bind:value={f.name} oninput={named} {@attach takesFocus} placeholder="SELİN" />
       </label>
       <label class="ui-label">
         {l("Kısaltma", "Alias")}

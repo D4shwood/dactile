@@ -1,6 +1,7 @@
 <script lang="ts">
   // A new scene (place and time) or act (a title), as the terminal app's
   // forms ask for them. Both fields may stay empty.
+  import { takesFocus } from "./focusing";
   let {
     tr,
     act,
@@ -49,14 +50,12 @@
     {#if act}
       <label class="ui-label">
         {l("Başlık (isteğe bağlı)", "Title (optional)")}
-        <!-- svelte-ignore a11y_autofocus -->
-        <input class="ui-field" bind:value={a} autofocus placeholder={l("Kar Yağarken", "While It Snows")} />
+        <input class="ui-field" bind:value={a} {@attach takesFocus} placeholder={l("Kar Yağarken", "While It Snows")} />
       </label>
     {:else}
       <label class="ui-label">
         {l("Yer", "Place")}
-        <!-- svelte-ignore a11y_autofocus -->
-        <input class="ui-field" bind:value={a} list="heading-places" autofocus placeholder={l("İç, Değirmen", "Inside, the mill")} />
+        <input class="ui-field" bind:value={a} list="heading-places" {@attach takesFocus} placeholder={l("İç, Değirmen", "Inside, the mill")} />
       </label>
       <label class="ui-label">
         {l("Zaman", "Time")}
