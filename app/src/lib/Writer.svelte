@@ -9,9 +9,9 @@
   import { Live, type Link, type RoomInfo } from "./live";
   import { redo, selectAll, undo } from "@codemirror/commands";
   import { openSearchPanel } from "@codemirror/search";
-  import { beforeClose, type Head, api, type BuildResult, type Card, type CastEntry, type CharacterForm, type Files, type Look, type Made, type Memo, type Summary, type NoteCard, type NoteRef, type Merged, type Opened, type Settings } from "./api";
+  import { beforeClose, type Head, api, type BuildResult, type Card, type Files, type Look, type Memo, type Summary, type Opened, type Settings } from "./api";
   import { focus, setCards, setDim, setFocus } from "./focus";
-  import { blockAt, currentView, extensions, insertSnippet, typeBackslash, coverClicked, openCover, pickNote, setNoteDots, setCoverLook, wrapSelection, unwrapSelection, setNotes, setNumbers, setSource, setView } from "./editor";
+  import { blockAt, currentView, extensions, insertSnippet, typeBackslash, coverClicked, openCover, wrapSelection, unwrapSelection, setNumbers, setSource, setView } from "./editor";
   import type { Act } from "./ribbon";
   import { closeMenu, nextWord, recheck, showMenu, spelling } from "./spelling";
   import { completion, openMenu } from "./completion";
@@ -40,6 +40,10 @@
   import { applyLook, installedFonts, pickLook } from "./look";
   import Temporary from "./Temporary.svelte";
   import Page from "./Page.svelte";
+  import type { Desk, Side } from "./desk";
+  import { PlayCast } from "./cast.svelte";
+  import { PlayNotes } from "./notes.svelte";
+  import { PlayCover } from "./cover.svelte";
   import Backstage from "./Backstage.svelte";
   import StatusBar from "./StatusBar.svelte";
 
@@ -93,25 +97,12 @@
   /// While the PDF's edge is dragged.
   let pdfDrag = $state(0);
   const pdfShown = $derived(pdfDrag || pdfWidth);
-  let coverLast = $state(first.cover_last ?? {});
-  /// The cover's details and looks, as the play has them, drawn on the page;
-  /// while the panel changes them, as it has them.
-  let coverInfo = $state<import("./api").CoverForm | null>(null);
-  /// The part picked in the cover panel.
-  let coverPart = $state<string | null>(null);
-  /// The cover's text the details were read from.
-  let coverRead = "";
-  /// The panel's changes, not yet in the play.
-  let coverTimer: ReturnType<typeof setTimeout> | undefined;
-  let coverWriting: Promise<void> | null = null;
-  async function openCoverPanel(part: string | null) {
+  /// The cover panel, at the part `part` (or the last one).
+  function openCoverPanel(part: string | null) {
     board = false;
-    coverPart = part ?? coverPart ?? "coverstyle/title";
-    // Clicked before the play's details were read: read them first.
-    coverInfo ??= await api.coverRead(view.state.doc.toString());
-    side = "cover";
+    void cover.open(part);
   }
-  coverClicked.run = (part) => void openCoverPanel(part);
+  coverClicked.run = openCoverPanel;
   findLang.tr = untrack(() => tr);
 
   function dragPdf(e: PointerEvent) {
@@ -135,66 +126,6 @@
     e.preventDefault();
   }
 
-  /// The cover as drawn on the page: the details, and the part picked.
-  function showCover() {
-    view?.dispatch({
-      effects: setCoverLook.of(coverInfo ? { form: $state.snapshot(coverInfo), picked: side === "cover" ? coverPart : null, tr } : null),
-    });
-  }
-  $effect(() => {
-    void [side, coverPart];
-    untrack(showCover);
-  });
-  /// The play's cover changed (or the play came): its details again, unless
-  /// the panel's own are on their way into it.
-  async function readCover(doc: import("@codemirror/state").Text, to: number) {
-    const text = doc.sliceString(0, to);
-    if (text === coverRead || coverTimer || coverWriting) return;
-    const f = await api.coverRead(doc.toString());
-    if (view.state.doc !== doc) return;
-    coverRead = text;
-    if (JSON.stringify(f) === JSON.stringify($state.snapshot(coverInfo))) return;
-    coverInfo = f;
-    showCover();
-  }
-  /// The panel changed something: on the page now, in the play in a moment.
-  function coverChanged() {
-    showCover();
-    if (locked) return;
-    clearTimeout(coverTimer);
-    coverTimer = setTimeout(() => void writeCover(), 600);
-  }
-  async function writeCover() {
-    clearTimeout(coverTimer);
-    coverTimer = undefined;
-    if (!coverInfo || locked) return;
-    const f = $state.snapshot(coverInfo);
-    const kept = Object.fromEntries(
-      ["editedby", "copyrightnotice", "address", "email", "telephone"]
-        .map((k) => [k, (f.fields[k] ?? "").trim()])
-        .filter(([, v]) => v),
-    );
-    if (Object.keys(kept).length && JSON.stringify({ ...coverLast, ...kept }) !== JSON.stringify(coverLast)) {
-      coverLast = { ...coverLast, ...kept };
-      api.set("cover_last", coverLast);
-    }
-    // The cursor stays where it was: the writing goes on in the panel.
-    coverWriting = castCall(async () => {
-      const m = await api.coverWrite(view.state.doc.toString(), f);
-      // Quietly: it is written as it is typed.
-      return m && { ...m, cursor: null, message: "" };
-    });
-    await coverWriting;
-    coverWriting = null;
-  }
-  /// What the panel changed goes in before anything else happens to the play.
-  async function coverSettled() {
-    if (coverTimer) await writeCover();
-    else if (coverWriting) await coverWriting;
-  }
-  $effect(() => {
-    if (side !== "cover") untrack(() => void coverSettled());
-  });
   let zoom = $state(Math.min(300, Math.max(50, first.page_zoom || 100)));
   let theme = $state(first.theme || "paper");
   /// The rest of the look; the page's zoom and theme have keys of their own.
@@ -212,32 +143,17 @@
   let sceneAlign = $state("center");
   let typewriter = $state(false);
   /// What stands beside the page.
-  let side = $state<"" | "pdf" | "notes" | "cast" | "files" | "look" | "guide" | "cover">("");
+  let side = $state<Side>("");
   let pdf: Pdf | undefined = $state();
   let notesPanel: ReturnType<typeof Notes> | undefined = $state();
   let files = $state<Files | null>(null);
   /// The temporary folder's warning, put away for this play.
   let tempSeen = $state(false);
-  let castRows = $state<CastEntry[]>([]);
-  let castOthers = $state("");
   let sums = $state<Summary[]>([]);
   /// Alt+E: the scene being summed up.
   let summaryForm = $state<{ at: number; title: string; text: string } | null>(null);
-  let byLines = $state(false);
-  /// A character's form: who (null for a new one), and where its first
-  /// line goes when it came from the menu.
-  let characterForm = $state<{ old: string | null; start: CharacterForm; at: number | null; text: string } | null>(null);
   /// The page as a sheet on a desk (F7), or the text across the window.
   let sheet = $state(true);
-  let noteCards = $state<NoteCard[]>([]);
-  let picked = $state<number | null>(null);
-  let authors = $state<string[]>([]);
-  let draft = $state<string | null>(null);
-  let pasting = $state<string | null>(null);
-  /// Who writes the notes: on a site, the person signed in.
-  let me = $state(untrack(() => opened.who) || first.author);
-  /// Notes come from the others since the panel was last open.
-  let notesNew = $state(0);
   let building = $state(false);
   let built = $state<BuildResult | null>(null);
   let board = $state(false);
@@ -259,6 +175,37 @@
   let where = $state("");
 
   const l = (t: string, e: string) => (tr ? t : e);
+
+  /// The writer as its parts see it.
+  const desk: Desk = {
+    get view() {
+      return view;
+    },
+    get tr() {
+      return tr;
+    },
+    get locked() {
+      return locked;
+    },
+    get live() {
+      return live;
+    },
+    get side() {
+      return side;
+    },
+    set side(s) {
+      side = s;
+    },
+    say: (text, warn) => say(text, warn),
+    keepCursor: () => keepCursor(),
+    sideMoved: () => {
+      notes.show();
+      keepCursor();
+    },
+  };
+  const cast = new PlayCast(desk);
+  const notes = new PlayNotes(desk, cast.call, untrack(() => opened.who) || first.author);
+  const cover = new PlayCover(desk, cast.call, first.cover_last ?? {});
 
   /// Why the play is read only: a reader of its project, or someone else
   /// writes it.
@@ -317,11 +264,11 @@
           requestAnimationFrame(() => view.requestMeasure());
         }
         if (view.state.doc === doc) view.dispatch({ effects: setView.of(v) });
-        if (view.state.doc === doc) void readCover(doc, v.cover?.to ?? 0);
+        if (view.state.doc === doc) void cover.reread(doc, v.cover?.to ?? 0);
         if ((board || sceneList) && view.state.doc === doc) cards = await api.board(doc.toString());
         if (focused && view.state.doc === doc) await refocus();
-        if (side === "notes" && view.state.doc === doc) await refreshNotes();
-        if (side === "cast" && view.state.doc === doc) await refreshCast();
+        if (side === "notes" && view.state.doc === doc) await notes.refresh();
+        if (side === "cast" && view.state.doc === doc) await cast.refresh();
         if (view.state.doc === doc) await refreshSummaries();
         locate();
       },
@@ -397,7 +344,7 @@
     if (building) return;
     if (!(await save()) && !locked) return;
     side = "pdf";
-    showNotes();
+    notes.show();
     keepCursor();
     building = true;
     try {
@@ -430,7 +377,7 @@
     const line = view.state.doc.lineAt(pos);
     if (side !== "pdf") {
       side = "pdf";
-      showNotes();
+      notes.show();
       keepCursor();
       await tick();
     }
@@ -493,256 +440,6 @@
     view.focus();
   }
 
-  // ------------------------------------------------------------ the cast
-
-  async function refreshCast() {
-    const text = view.state.doc.toString();
-    [castRows, castOthers] = await Promise.all([api.cast(text, byLines), api.castOthers(text)]);
-  }
-
-  async function openCast(on = side !== "cast") {
-    side = on ? "cast" : "";
-    showNotes();
-    keepCursor();
-    if (on) await refreshCast();
-  }
-
-  $effect(() => {
-    byLines;
-    if (untrack(() => side) === "cast") void refreshCast();
-  });
-
-  /// A change from the cast panel or form: one undo step.
-  function applyMade(m: Made) {
-    const c = m.change;
-    view.dispatch({
-      changes: { from: c.from, to: c.to, insert: c.insert },
-      selection: m.cursor !== null ? { anchor: m.cursor } : undefined,
-      effects: m.cursor !== null ? EditorView.scrollIntoView(m.cursor, { y: "center" }) : [],
-      userEvent: "input.cast",
-    });
-    if (m.message) say(m.message);
-    if (side === "cast") void refreshCast();
-  }
-
-  async function castCall(f: () => Promise<Made | null>) {
-    const before = view.state.doc;
-    if (!(await alone())) return;
-    try {
-      const m = await f();
-      if (m && view.state.doc !== before) say(l("Oyun bu arada değişti; yeniden dene.", "The play changed meanwhile; try again."), true);
-      else if (m) applyMade(m);
-    } catch (e) {
-      say(String(e), true);
-    } finally {
-      live?.done();
-    }
-  }
-
-  /// Written live, together: a change to the play's shape (scenes moved,
-  /// a character renamed) is made with the others waiting a moment, or
-  /// their typing meanwhile lands in the wrong place.
-  async function alone() {
-    if (!live || (await live.alone())) return true;
-    say(l("Şu an başkası sahneleri düzenliyor; birazdan yeniden dene.", "Someone else is rearranging scenes; try again in a moment."), true);
-    return false;
-  }
-
-  function newCharacter(at: number | null = null) {
-    if (locked) return;
-    characterForm = {
-      old: null,
-      at,
-      text: view.state.doc.toString(),
-      start: { name: "", alias: "", full: "", desc: "", star: false, in_table: true, hidden: false },
-    };
-  }
-
-  function editCharacter(r: CastEntry) {
-    if (locked) return;
-    characterForm = {
-      old: r.alias,
-      at: null,
-      text: view.state.doc.toString(),
-      start: {
-        name: r.name,
-        alias: r.alias,
-        full: r.full,
-        desc: r.desc,
-        star: r.star,
-        in_table: r.kind === "cast" || r.kind === "member",
-        hidden: r.kind === "hidden",
-      },
-    };
-  }
-
-  /// The form's answer: null when done, else why not.
-  async function characterDone(f: CharacterForm): Promise<string | null> {
-    const cf = characterForm!;
-    const text = view.state.doc.toString();
-    try {
-      const m = cf.old === null ? await api.characterAdd(text, f, cf.at) : await api.characterEdit(text, cf.old, f);
-      characterForm = null;
-      applyMade(m);
-      view.focus();
-      return null;
-    } catch (e) {
-      return String(e);
-    }
-  }
-
-  /// A character's first line, picked.
-  function firstLine(alias: string) {
-    const b = currentView(view.state)?.blocks.find((b) => b.cls === "line" && b.alias === alias);
-    if (!b) return say(l(`\${alias} henüz konuşmuyor.`, `\${alias} hasn't spoken yet.`));
-    view.dispatch({ selection: { anchor: b.to }, effects: EditorView.scrollIntoView(b.from, { y: "center" }) });
-    view.focus();
-  }
-
-  // ------------------------------------------------------------ notes
-
-  async function refreshNotes() {
-    noteCards = await api.notes(view.state.doc.toString());
-    showNotes();
-  }
-
-  /// The notes' places underlined while the panel is open.
-  function showNotes() {
-    const on = side === "notes";
-    const marks = on
-      ? noteCards
-          .filter((c) => c.from !== null && c.to !== null && !c.archived && c.state !== "hidden")
-          .map((c) => ({ from: c.from!, to: c.to!, i: c.i, done: c.state === "done" }))
-      : [];
-    // The margin's dots stay, panel or no panel.
-    const dots = noteCards
-      .filter((c) => c.from !== null && !c.archived && c.state !== "hidden")
-      .map((c) => ({ at: c.from!, i: c.i, title: `${c.author || "—"}: ${c.text.slice(0, 80)}`, done: c.state === "done" }));
-    view.dispatch({ effects: [setNotes.of(marks), setNoteDots.of(dots), pickNote.of(on ? picked : null)] });
-  }
-
-  async function openNotes(on = side !== "notes") {
-    side = on ? "notes" : "";
-    keepCursor();
-    if (on) {
-      notesNew = 0;
-      authors = await api.noteAuthors();
-      await refreshNotes();
-    } else showNotes();
-  }
-
-  /// A note on the selection, or on the word at the cursor.
-  async function noteHere() {
-    const st = view.state;
-    const sel = st.selection.main;
-    let quote = "";
-    if (!sel.empty) {
-      const t = st.sliceDoc(sel.from, sel.to).trim();
-      if (!t.includes("\n") && t.length <= 120) quote = t;
-    } else {
-      const line = st.doc.lineAt(sel.head);
-      const at = sel.head - line.from;
-      const word = /[\p{L}\p{N}'’]/u;
-      let a = at;
-      let b = at;
-      while (a > 0 && word.test(line.text[a - 1])) a--;
-      while (b < line.text.length && word.test(line.text[b])) b++;
-      if (b > a && line.text[a - 1] !== "\\") quote = line.text.slice(a, b);
-    }
-    draft = quote ? `“${quote}” ` : "";
-    if (side !== "notes") await openNotes(true);
-  }
-
-  function pickCard(i: number) {
-    picked = i;
-    const c = noteCards.find((n) => n.i === i);
-    view.dispatch({ effects: pickNote.of(i) });
-    if (c?.from != null) {
-      view.dispatch({
-        selection: { anchor: c.from, head: c.to ?? c.from },
-        effects: EditorView.scrollIntoView(c.from, { y: "center" }),
-      });
-    }
-  }
-
-  /// The card `i` as the commands find it.
-  const noteRef = (i: number): NoteRef => ({ i, id: noteCards.find((n) => n.i === i)?.id ?? "" });
-
-  async function noteSet(i: number, state: string) {
-    noteCards = await api.noteSet(view.state.doc.toString(), noteRef(i), state).catch((e) => (say(String(e), true), api.notes(view.state.doc.toString())));
-    if (state === "delete") picked = null;
-    showNotes();
-  }
-
-  async function noteAdd(author: string, body: string) {
-    try {
-      noteCards = await api.noteAdd(view.state.doc.toString(), view.state.selection.main.head, author, body);
-      draft = null;
-      picked = noteCards[noteCards.length - 1]?.i ?? null;
-      authors = await api.noteAuthors();
-      showNotes();
-    } catch (e) {
-      say(String(e), true);
-    }
-  }
-
-  async function noteReply(i: number, author: string, text: string) {
-    noteCards = await api.noteReply(view.state.doc.toString(), noteRef(i), author, text).catch((e) => (say(String(e), true), api.notes(view.state.doc.toString())));
-  }
-
-  async function noteFix(i: number) {
-    try {
-      const changes = await api.noteFix(view.state.doc.toString(), noteRef(i));
-      // One step: one Ctrl+Z puts the words back.
-      view.dispatch({ changes: changes.map((c) => ({ from: c.from, to: c.to, insert: c.insert })), userEvent: "input" });
-      say(l("Düzeltildi; not yapıldı sayıldı. Ctrl+Z geri alır.", "Fixed; the note is done. Ctrl+Z undoes it."));
-      await refreshNotes();
-    } catch (e) {
-      say(String(e), true);
-      await refreshNotes();
-    }
-  }
-
-  async function noteFixMany(which: number[]) {
-    await castCall(() => api.noteFixMany(view.state.doc.toString(), which.map(noteRef)));
-    await refreshNotes();
-  }
-
-  /// "3 yeni not, 2 cevap eklendi; 5 not zaten vardı."
-  function mergedSaid(m: Merged) {
-    if (!m.added && !m.replies && !m.same) return l("Numaralı madde bulunamadı (“139: …”).", "No numbered items found (“139: …”).");
-    const came = [
-      m.added && l(`${m.added} yeni not`, `${m.added} new notes`),
-      m.replies && l(`${m.replies} cevap`, `${m.replies} replies`),
-    ].filter(Boolean);
-    const said = came.length ? came.join(", ") + l(" eklendi", " added") : l("Yeni bir şey yok", "Nothing new");
-    return m.same ? said + l(`; ${m.same} not zaten vardı.`, `; ${m.same} were there already.`) : said + ".";
-  }
-
-  async function notesPaste(text: string, author: string) {
-    try {
-      const m = await api.notesPaste(text, author);
-      pasting = null;
-      say(mergedSaid(m), !m.added && !m.replies && !m.same);
-      authors = await api.noteAuthors();
-      await refreshNotes();
-    } catch (e) {
-      say(String(e), true);
-    }
-  }
-
-  async function pasteNotes() {
-    if (side !== "notes") await openNotes(true);
-    pasting = await navigator.clipboard.readText().catch(() => "");
-  }
-
-  async function notesFromFile() {
-    const t = await api.pickText();
-    if (t === null) return;
-    if (side !== "notes") await openNotes(true);
-    pasting = t;
-  }
-
   /// The scenes for F4, as the board sees them.
   async function refocus() {
     const doc = view.state.doc;
@@ -758,7 +455,7 @@
   }
 
   async function move(card: number, to: number) {
-    if (!(await alone())) return;
+    if (!(await cast.alone())) return;
     const before = view.state.doc;
     const c = await api.relocate(before.toString(), card, to).finally(() => live?.done());
     if (!c) return;
@@ -782,7 +479,7 @@
 
   function setPlayFont(f: string) {
     if (locked) return;
-    void castCall(() => api.playFontWrite(view.state.doc.toString(), f));
+    void cast.call(() => api.playFontWrite(view.state.doc.toString(), f));
   }
 
   /// A heading of the list beside the page: its top comes to the window's.
@@ -793,7 +490,7 @@
 
   function setPlaySize(s: string) {
     if (locked) return;
-    void castCall(() => api.playFontSizeWrite(view.state.doc.toString(), s));
+    void cast.call(() => api.playFontSizeWrite(view.state.doc.toString(), s));
   }
 
   function setTheme(t: string) {
@@ -887,7 +584,7 @@
           .catch((e) => say(String(e), true));
         break;
       case "scene-align":
-        if (!locked) void castCall(() => api.sceneAlignNext(view.state.doc.toString()));
+        if (!locked) void cast.call(() => api.sceneAlignNext(view.state.doc.toString()));
         break;
       case "pdf-show":
         void showInPdf();
@@ -895,20 +592,20 @@
       case "pdf-panel":
         side = side === "pdf" ? "" : "pdf";
         // The notes' underlines go with their panel.
-        showNotes();
+        notes.show();
         keepCursor();
         break;
       case "notes":
-        openNotes();
+        notes.open();
         break;
       case "files":
       case "look":
         side = side === id ? "" : id;
-        showNotes();
+        notes.show();
         keepCursor();
         break;
       case "cast":
-        openCast();
+        cast.open();
         break;
       case "summary":
         summaryHere();
@@ -929,20 +626,20 @@
         if (!locked) {
           const text = view.state.doc.toString();
           const at = view.state.selection.main.head;
-          void castCall(() => (id === "split" ? api.sceneSplit(text, at) : api.sceneJoin(text, at)));
+          void cast.call(() => (id === "split" ? api.sceneSplit(text, at) : api.sceneJoin(text, at)));
         }
         break;
       case "new-character":
-        newCharacter();
+        cast.add();
         break;
       case "note-here":
-        noteHere();
+        notes.here();
         break;
       case "notes-paste":
-        pasteNotes();
+        notes.fromClipboard();
         break;
       case "notes-file":
-        notesFromFile();
+        notes.fromFile();
         break;
       case "notes-pdf":
         say(l("Notlu PDF hazırlanıyor…", "Making the PDF with notes…"));
@@ -1006,7 +703,7 @@
         else void openCoverPanel(null);
         break;
       case "cover-look":
-        void openCoverPanel(coverPart?.startsWith("caststyle/") ? coverPart : "caststyle/names");
+        openCoverPanel(cover.part?.startsWith("caststyle/") ? cover.part : "caststyle/names");
         break;
       case "cover-source":
         openCover(view);
@@ -1064,8 +761,8 @@
       case "back":
         // What is open on top of the play first, then the play itself.
         if (!closeTop()) {
-          if (side === "cast") void openCast(false);
-          else if (side === "notes") void openNotes(false);
+          if (side === "cast") void cast.open(false);
+          else if (side === "notes") void notes.open(false);
           else if (side) side = "";
           else leave();
         }
@@ -1081,7 +778,7 @@
     if (board) return (board = false), true;
     if (memo) return (memo = null), casting || view.focus(), true;
     if (casting) return (casting = false), view.focus(), true;
-    if (draft !== null || pasting !== null) return (draft = null), (pasting = null), true;
+    if (notes.draft !== null || notes.pasting !== null) return (notes.draft = null), (notes.pasting = null), true;
     return false;
   }
 
@@ -1117,7 +814,7 @@
 
   /// Back to the start, or on to the play `next`.
   async function leave(next?: string) {
-    await coverSettled();
+    await cover.settled();
     if (!(await settled())) return;
     await api.close();
     close(next);
@@ -1177,13 +874,12 @@
   async function pageClick(e: MouseEvent) {
     const dot = (e.target as HTMLElement).closest("[data-note-dot]") as HTMLElement | null;
     if (dot) {
-      if (side !== "notes") await openNotes(true);
-      pickCard(Number(dot.dataset.noteDot));
+      if (side !== "notes") await notes.open(true);
+      notes.pick(Number(dot.dataset.noteDot));
       return;
     }
     const n = (e.target as HTMLElement).closest("[data-note]") as HTMLElement | null;
-    if (n && side === "notes") picked = Number(n.dataset.note);
-    if (n && side === "notes") view.dispatch({ effects: pickNote.of(picked) });
+    if (n && side === "notes") notes.marked(Number(n.dataset.note));
   }
 
   function onwheel(e: WheelEvent) {
@@ -1195,7 +891,7 @@
 
   /// A suggestion that is a form: a new scene or act (characters: soon).
   async function openForm(kind: "scene" | "act" | "character", at: number) {
-    if (kind === "character") return newCharacter(at);
+    if (kind === "character") return cast.add(at);
     const f = await api.fields(view.state.doc.toString());
     headingForm = { act: kind === "act", at, ...f };
   }
@@ -1243,14 +939,7 @@
         if (text) lost = text;
         else close(opened.path);
       },
-      notes: async (by) => {
-        noteCards = await api.notes(view.state.doc.toString());
-        showNotes();
-        if (side !== "notes") {
-          notesNew++;
-          say(l(`${by || "Biri"} not düştü.`, `${by || "Someone"} added a note.`));
-        }
-      },
+      notes: (by) => void notes.came(by),
     });
     // Its name and colour are the gate's; the room fills them in.
     live.awareness.setLocalStateField("user", { name: "", color: "#888888", colorLight: "#88888833" });
@@ -1346,7 +1035,7 @@
     if (!numbers) view.dispatch({ effects: setNumbers.of(false) });
     // The notes' dots in the margin, from the start (a live play's once
     // the room's text is in).
-    const dots = () => refreshNotes().catch(() => {});
+    const dots = () => notes.refresh().catch(() => {});
     if (opened.live) void joinRoom().then(dots);
     else void dots();
     window.addEventListener("beforeunload", unsentWarning);
@@ -1393,7 +1082,7 @@
     {folded}
     {slim}
     {dirty}
-    counts={{ notes: notesNew }}
+    counts={{ notes: notes.fresh }}
     title={`${opened.name}${locked ? l(" (salt okunur)", " (read only)") : ""} — Dactile`}
     {run}
     file={() => openBackstage("info")}
@@ -1503,52 +1192,52 @@
     {:else if side === "cast"}
       <Cast
         {tr}
-        rows={castRows}
-        others={castOthers}
-        setOthers={(w) => castCall(() => api.castOthersSet(view.state.doc.toString(), w))}
-        bind:byLines
-        add={() => newCharacter()}
-        edit={editCharacter}
-        remove={(a) => castCall(() => api.characterRemove(view.state.doc.toString(), a))}
-        merge={(a, b) => castCall(() => api.characterMerge(view.state.doc.toString(), a, b))}
-        shift={(a, up) => castCall(() => api.characterShift(view.state.doc.toString(), a, up))}
-        find={firstLine}
-        close={() => openCast(false)}
+        rows={cast.rows}
+        others={cast.others}
+        setOthers={(w) => cast.call(() => api.castOthersSet(view.state.doc.toString(), w))}
+        bind:byLines={cast.byLines}
+        add={() => cast.add()}
+        edit={cast.edit}
+        remove={(a) => cast.call(() => api.characterRemove(view.state.doc.toString(), a))}
+        merge={(a, b) => cast.call(() => api.characterMerge(view.state.doc.toString(), a, b))}
+        shift={(a, up) => cast.call(() => api.characterShift(view.state.doc.toString(), a, up))}
+        find={cast.firstLine}
+        close={() => cast.open(false)}
       />
-    {:else if side === "cover" && coverInfo}
+    {:else if side === "cover" && cover.info}
       <CoverPanel
         {tr}
-        bind:form={coverInfo}
-        bind:part={coverPart}
-        last={coverLast}
+        bind:form={cover.info}
+        bind:part={cover.part}
+        last={cover.last}
         readOnly={locked}
-        changed={coverChanged}
-        pdf={() => void coverSettled().then(() => key("build"))}
+        changed={cover.changed}
+        pdf={() => void cover.settled().then(() => key("build"))}
         source={() => ((side = ""), openCover(view))}
         close={() => ((side = ""), view.focus())}
       />
     {:else if side === "notes"}
       <Notes
         {tr}
-        cards={noteCards}
-        {picked}
-        {authors}
-        bind:draft
-        bind:pasting
-        bind:me
+        cards={notes.cards}
+        picked={notes.picked}
+        authors={notes.authors}
+        bind:draft={notes.draft}
+        bind:pasting={notes.pasting}
+        bind:me={notes.me}
         signedIn={!!opened.who}
         reader={opened.reader}
-        pick={pickCard}
-        set={noteSet}
-        add={noteAdd}
-        reply={noteReply}
-        fix={noteFix}
-        fixMany={noteFixMany}
+        pick={notes.pick}
+        set={notes.set}
+        add={notes.add}
+        reply={notes.reply}
+        fix={notes.fix}
+        fixMany={notes.fixMany}
         back={() => view.focus()}
         bind:this={notesPanel}
-        paste={notesPaste}
-        fromFile={notesFromFile}
-        close={() => openNotes(false)}
+        paste={notes.paste}
+        fromFile={notes.fromFile}
+        close={() => notes.open(false)}
       />
     {/if}
   </main>
@@ -1588,14 +1277,14 @@
     <Backstage {tr} {opened} bind:page text={() => view.state.doc.toString()} {say} recheck={() => recheck(view)} {key} close={() => (backstage = false)} />
   {/if}
 
-  {#if characterForm}
+  {#if cast.form}
     <CharacterFormView
       {tr}
-      text={characterForm.text}
-      old={characterForm.old}
-      start={characterForm.start}
-      done={characterDone}
-      cancel={() => ((characterForm = null), view.focus())}
+      text={cast.form.text}
+      old={cast.form.old}
+      start={cast.form.start}
+      done={cast.done}
+      cancel={() => ((cast.form = null), view.focus())}
     />
   {/if}
 
