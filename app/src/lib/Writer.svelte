@@ -9,7 +9,7 @@
   import { Live, type Link, type RoomInfo } from "./live";
   import { redo, selectAll, undo } from "@codemirror/commands";
   import { openSearchPanel } from "@codemirror/search";
-  import { beforeClose, type Head, api, type BuildResult, type Card, type Files, type Look, type Memo, type Summary, type Opened, type Settings } from "./api";
+  import { beforeClose, type Head, api, type BuildResult, type Card, type Files, type Memo, type Opened, type Settings } from "./api";
   import { focus, setCards, setDim, setFocus } from "./focus";
   import { blockAt, currentView, extensions, insertSnippet, typeBackslash, coverClicked, openCover, wrapSelection, unwrapSelection, setNumbers, setSource, setView } from "./editor";
   import type { Act } from "./ribbon";
@@ -24,10 +24,9 @@
   import Casting from "./Casting.svelte";
   import Memorize from "./Memorize.svelte";
   import SummaryForm from "./SummaryForm.svelte";
-  import { setSummaries, summaries } from "./summaries";
+  import { summaries } from "./summaries";
   import CharacterFormView from "./CharacterForm.svelte";
   import Ribbon from "./Ribbon.svelte";
-  import { PRESETS } from "./color";
   import { drag as dragPointer } from "./pointer";
   import Keys from "./Keys.svelte";
   import Guide from "./Guide.svelte";
@@ -37,13 +36,16 @@
   import Notes from "./Notes.svelte";
   import FileList from "./FileList.svelte";
   import LookForm from "./LookForm.svelte";
-  import { applyLook, installedFonts, pickLook } from "./look";
+  import { installedFonts } from "./look";
   import Temporary from "./Temporary.svelte";
   import Page from "./Page.svelte";
   import type { Desk, Side } from "./desk";
-  import { PlayCast } from "./cast.svelte";
-  import { PlayNotes } from "./notes.svelte";
-  import { PlayCover } from "./cover.svelte";
+  import { PlayCast } from "./playCast.svelte";
+  import { PlayNotes } from "./playNotes.svelte";
+  import { PlayCover } from "./playCover.svelte";
+  import { PlayLook } from "./playLook.svelte";
+  import { PlaySummaries } from "./playSummaries.svelte";
+  import { shortcut } from "./shortcuts";
   import Backstage from "./Backstage.svelte";
   import StatusBar from "./StatusBar.svelte";
 
@@ -53,9 +55,6 @@
     tr,
     close,
   }: { opened: Opened; settings: Settings; tr: boolean; close: (next?: string) => void } = $props();
-
-  /// What the theme key cycles through: the ready themes.
-  const THEMES = PRESETS.map(([name]) => name);
 
   let host = $state<HTMLDivElement>();
   let view: EditorView;
@@ -126,12 +125,6 @@
     e.preventDefault();
   }
 
-  let zoom = $state(Math.min(300, Math.max(50, first.page_zoom || 100)));
-  let theme = $state(first.theme || "paper");
-  /// The rest of the look; the page's zoom and theme have keys of their own.
-  let look = $state(pickLook(first));
-  let playFont = $state("");
-  let playSize = $state("");
   // svelte-ignore state_referenced_locally
   let sceneList = $state(first.scene_list);
   let sceneListWidth = $state(first.scene_list_width || 0);
@@ -149,9 +142,6 @@
   let files = $state<Files | null>(null);
   /// The temporary folder's warning, put away for this play.
   let tempSeen = $state(false);
-  let sums = $state<Summary[]>([]);
-  /// Alt+E: the scene being summed up.
-  let summaryForm = $state<{ at: number; title: string; text: string } | null>(null);
   /// The page as a sheet on a desk (F7), or the text across the window.
   let sheet = $state(true);
   let building = $state(false);
@@ -206,6 +196,8 @@
   const cast = new PlayCast(desk);
   const notes = new PlayNotes(desk, cast.call, untrack(() => opened.who) || first.author);
   const cover = new PlayCover(desk, cast.call, first.cover_last ?? {});
+  const look = new PlayLook(desk, first);
+  const sums = new PlaySummaries(desk);
 
   /// Why the play is read only: a reader of its project, or someone else
   /// writes it.
@@ -256,20 +248,15 @@
         const v = await api.view(doc.toString());
         // Typed on meanwhile: the next one is on its way.
         sceneAlign = v.scene_align;
-        playSize = v.play_font_size;
         heads = v.heads;
-        if (playFont !== v.play_font) {
-          playFont = v.play_font;
-          applyLook(shownLook());
-          requestAnimationFrame(() => view.requestMeasure());
-        }
+        look.fromPlay(v.play_font, v.play_font_size);
         if (view.state.doc === doc) view.dispatch({ effects: setView.of(v) });
         if (view.state.doc === doc) void cover.reread(doc, v.cover?.to ?? 0);
         if ((board || sceneList) && view.state.doc === doc) cards = await api.board(doc.toString());
         if (focused && view.state.doc === doc) await refocus();
         if (side === "notes" && view.state.doc === doc) await notes.refresh();
         if (side === "cast" && view.state.doc === doc) await cast.refresh();
-        if (view.state.doc === doc) await refreshSummaries();
+        if (view.state.doc === doc) await sums.refresh();
         locate();
       },
       now ? 0 : 140,
@@ -405,41 +392,6 @@
     view.focus();
   }
 
-  // ------------------------------------------------------------ summaries
-
-  async function refreshSummaries() {
-    const doc = view.state.doc;
-    const s = await api.summaries(doc.toString()).catch(() => [] as Summary[]);
-    if (view.state.doc !== doc) return;
-    sums = s;
-    view.dispatch({ effects: setSummaries.of(s) });
-  }
-
-  /// Alt+E: the summary of the cursor's scene.
-  async function summaryHere() {
-    if (locked) return;
-    try {
-      summaryForm = await api.summaryHere(view.state.doc.toString(), view.state.selection.main.head);
-    } catch (e) {
-      say(String(e));
-    }
-  }
-
-  async function summaryDone(text: string) {
-    const f = summaryForm!;
-    summaryForm = null;
-    try {
-      const c = await api.summarySet(view.state.doc.toString(), f.at, text);
-      // The heading's id (%@k3), when it had none: hidden on the page.
-      if (c) view.dispatch({ changes: { from: c.from, to: c.to, insert: c.insert }, userEvent: "input.summary" });
-      await refreshSummaries();
-      say(text.trim() ? l("Özet kaydedildi (PDF'e girmez).", "Summary kept (never printed).") : l("Özet silindi.", "Summary removed."));
-    } catch (e) {
-      say(String(e), true);
-    }
-    view.focus();
-  }
-
   /// The scenes for F4, as the board sees them.
   async function refocus() {
     const doc = view.state.doc;
@@ -468,15 +420,6 @@
 
   // ------------------------------------------------------------ settings
 
-  function setZoom(z: number) {
-    zoom = Math.round(Math.min(300, Math.max(50, z)) / 10) * 10;
-    api.set("page_zoom", zoom);
-    requestAnimationFrame(() => view.requestMeasure());
-  }
-
-  /// The play's own font, when it has one, wins on the page.
-  const shownLook = () => ({ ...look, page_font: playFont || look.page_font, theme, page_zoom: zoom });
-
   function setPlayFont(f: string) {
     if (locked) return;
     void cast.call(() => api.playFontWrite(view.state.doc.toString(), f));
@@ -493,23 +436,6 @@
     void cast.call(() => api.playFontSizeWrite(view.state.doc.toString(), s));
   }
 
-  function setTheme(t: string) {
-    theme = t;
-    applyLook(shownLook());
-    api.set("theme", t);
-  }
-
-  function setLook<K extends keyof Look>(key: K, value: Look[K]) {
-    if (key === "theme") setTheme(value as string);
-    else if (key === "page_zoom") setZoom(value as number);
-    else {
-      look[key] = value;
-      applyLook(shownLook());
-      api.set(key, value).catch((e) => say(String(e), true));
-      requestAnimationFrame(() => view.requestMeasure());
-    }
-  }
-
   // ------------------------------------------------------------ actions
 
   async function clip(what: "copy" | "cut" | "paste") {
@@ -522,6 +448,16 @@
         document.execCommand("paste");
       }
     } else document.execCommand(what);
+  }
+
+  /// A copy on its way to a file: said where, and opened.
+  function written(copy: Promise<string>, what: string) {
+    copy
+      .then(async (p) => {
+        say(`${what}: ${p}`);
+        await api.launch(p);
+      })
+      .catch((e) => say(String(e), true));
   }
 
   function key(id: string) {
@@ -575,13 +511,7 @@
         view.dispatch({ effects: setSource.of(source) });
         break;
       case "docx":
-        api
-          .docxExport(opened.path, view.state.doc.toString())
-          .then(async (p) => {
-            say(l(`Word belgesi yazıldı: ${p}`, `Word document written: ${p}`));
-            await api.launch(p);
-          })
-          .catch((e) => say(String(e), true));
+        written(api.docxExport(opened.path, view.state.doc.toString()), l("Word belgesi yazıldı", "Word document written"));
         break;
       case "scene-align":
         if (!locked) void cast.call(() => api.sceneAlignNext(view.state.doc.toString()));
@@ -598,6 +528,9 @@
       case "notes":
         notes.open();
         break;
+      case "notes-list":
+        // The keys go on in the list, not on the page.
+        return notesPanel?.focusList();
       case "files":
       case "look":
         side = side === id ? "" : id;
@@ -608,7 +541,7 @@
         cast.open();
         break;
       case "summary":
-        summaryHere();
+        sums.here();
         break;
       case "focus":
         focused = !focused;
@@ -643,38 +576,26 @@
         break;
       case "notes-pdf":
         say(l("Notlu PDF hazırlanıyor…", "Making the PDF with notes…"));
-        api
-          .notesPdf(view.state.doc.toString())
-          .then(async (p) => {
-            say(l(`Notlu PDF yazıldı: ${p}`, `PDF with notes written: ${p}`));
-            await api.launch(p);
-          })
-          .catch((e) => say(String(e), true));
+        written(api.notesPdf(view.state.doc.toString()), l("Notlu PDF yazıldı", "PDF with notes written"));
         break;
       case "notes-docx":
-        api
-          .notesDocx(view.state.doc.toString())
-          .then(async (p) => {
-            say(l(`Notlu Word belgesi yazıldı: ${p}`, `Word document with notes written: ${p}`));
-            await api.launch(p);
-          })
-          .catch((e) => say(String(e), true));
+        written(api.notesDocx(view.state.doc.toString()), l("Notlu Word belgesi yazıldı", "Word document with notes written"));
         break;
       case "zoom-in":
-        setZoom(zoom + 10);
+        look.setZoom(look.zoom + 10);
         break;
       case "zoom-out":
-        setZoom(zoom - 10);
+        look.setZoom(look.zoom - 10);
         break;
       case "zoom-reset":
-        setZoom(100);
+        look.setZoom(100);
         break;
       case "typewriter":
         typewriter = !typewriter;
         say(typewriter ? l("Daktilo: imleç ortada kalır.", "Typewriter: the cursor stays in the middle.") : l("Daktilo kapalı.", "Typewriter off."));
         break;
       case "theme":
-        setTheme(THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length]);
+        look.nextTheme();
         break;
       case "fold":
         folded = !folded;
@@ -700,7 +621,7 @@
         break;
       case "cover":
         if (side === "cover") side = "";
-        else void openCoverPanel(null);
+        else openCoverPanel(null);
         break;
       case "cover-look":
         openCoverPanel(cover.part?.startsWith("caststyle/") ? cover.part : "caststyle/names");
@@ -821,52 +742,11 @@
   }
 
   function onkey(e: KeyboardEvent) {
-    const mod = e.ctrlKey || e.metaKey;
-    const keys: Record<string, string> = {
-      F1: mod ? "fold" : "keys",
-      F2: "source",
-      F3: "typewriter",
-      F4: "focus",
-      F5: "build",
-      F6: "theme",
-      F7: "page",
-      F8: "dim",
-      F9: "casting",
-      F12: "pdf-panel",
-    };
-    let id = keys[e.key];
-    if (mod && !e.altKey) {
-      if (e.key === "=" || e.key === "+") id = "zoom-in";
-      if (e.key === "-") id = "zoom-out";
-      if (e.key === "0") id = "zoom-reset";
-      if (e.key === "g") id = "board";
-      if (e.key === "p") id = "commands";
-      if (e.key === "w") id = "close";
-      if (e.key === "n") id = "notes";
-      if (e.key === "k") id = "search";
-      if (e.key === "o") id = "cast";
-      if (e.key === "'") id = "pdf-show";
-      if (e.key === "N" && e.shiftKey) {
-        e.preventDefault();
-        notesPanel?.focusList();
-        return;
-      }
-      if (e.key === "b") id = "bold";
-      if (e.key === "i") id = "italic";
-      if (e.key === "u") id = "underline";
-    }
-    if (e.altKey && !mod && /^[iıİI]$/.test(e.key)) id = "cover";
-    if (e.altKey && !mod && (e.key === "p" || e.key === "P")) id = "cover-source";
-    if (e.altKey && !mod && (e.key === "n" || e.key === "N")) id = "note-here";
-    if (e.altKey && !mod && (e.key === "s" || e.key === "S")) id = "spelling";
-    if (e.altKey && !mod && (e.key === "e" || e.key === "E")) id = "summary";
-    if (e.altKey && !mod && (e.key === "b" || e.key === "B")) id = "split";
-    if (e.altKey && !mod && (e.key === "j" || e.key === "J")) id = "join";
     if (e.key === "Escape" && closeTop()) return;
-    if (id) {
-      e.preventDefault();
-      key(id);
-    }
+    const id = shortcut(e);
+    if (!id) return;
+    e.preventDefault();
+    key(id);
   }
 
   /// A click on the page: a note's dot opens the notes at it; with the notes
@@ -886,7 +766,7 @@
     if (!e.ctrlKey) return;
     // Ctrl+wheel: the page grows, the window and the ribbon don't.
     e.preventDefault();
-    setZoom(zoom + (e.deltaY < 0 ? 10 : -10));
+    look.setZoom(look.zoom + (e.deltaY < 0 ? 10 : -10));
   }
 
   /// A suggestion that is a form: a new scene or act (characters: soon).
@@ -969,7 +849,7 @@
   }
 
   onMount(() => {
-    applyLook(shownLook());
+    look.apply();
     void loadFiles();
     view = new EditorView({
       parent: host!,
@@ -1045,7 +925,7 @@
     void beforeClose(settled).then((off) => (unclose = off));
     document.addEventListener("visibilitychange", saveHidden);
     // For trying the app out from a script (DACTILE_DEV_EVAL).
-    if (import.meta.env.DEV) (window as any).__dactile = { view, key, run, move, openBoard, build, setZoom };
+    if (import.meta.env.DEV) (window as any).__dactile = { view, key, run, move, openBoard, build, setZoom: look.setZoom };
     // To the first line of dialogue, past the cover.
     api.view(opened.text).then((v) => {
       const first = v.blocks.find((b) => b.cls === "line" || b.cls === "scene");
@@ -1072,10 +952,10 @@
 
 <div class="writer">
   <Ribbon
-    font={playFont}
-    fonts={installedFonts(playFont)}
+    font={look.font}
+    fonts={installedFonts(look.font)}
     setFont={setPlayFont}
-    size={playSize}
+    size={look.size}
     setSize={setPlaySize}
     bind:this={ribbon}
     {tr}
@@ -1133,12 +1013,12 @@
         {numbers}
         {typewriter}
         {sceneAlign}
-        {zoom}
+        zoom={look.zoom}
         {onwheel}
         onclick={pageClick}
       />
       {#if board}
-        <Board {tr} {cards} {move} open={at} close={() => (board = false)} summaries={Object.fromEntries(sums.map((s) => [s.at, s.text]))} />
+        <Board {tr} {cards} {move} open={at} close={() => (board = false)} summaries={Object.fromEntries(sums.all.map((s) => [s.at, s.text]))} />
       {:else if memo}
         <Memorize {tr} {memo} close={() => ((memo = null), casting || view.focus())} />
       {:else if casting}
@@ -1187,7 +1067,7 @@
           <span class="grow"></span>
           <button title={l("Kapat", "Close")} onclick={() => key("look")}>✕</button>
         </div>
-        <div class="list"><LookForm {tr} look={{ ...look, theme, page_zoom: zoom }} set={setLook} /></div>
+        <div class="list"><LookForm {tr} look={look.settings} set={look.set} /></div>
       </aside>
     {:else if side === "cast"}
       <Cast
@@ -1265,12 +1145,12 @@
     {room}
     {link}
     {dirty}
-    {zoom}
-    {theme}
+    zoom={look.zoom}
+    theme={look.theme}
     takePen={() => live?.takePen()}
     dropPen={() => live?.dropPen()}
     again={() => close(opened.path)}
-    resetZoom={() => setZoom(100)}
+    resetZoom={() => look.setZoom(100)}
   />
 
   {#if backstage}
@@ -1288,13 +1168,13 @@
     />
   {/if}
 
-  {#if summaryForm}
+  {#if sums.form}
     <SummaryForm
       {tr}
-      title={summaryForm.title}
-      start={summaryForm.text}
-      done={summaryDone}
-      cancel={() => ((summaryForm = null), view.focus())}
+      title={sums.form.title}
+      start={sums.form.text}
+      done={sums.done}
+      cancel={() => ((sums.form = null), view.focus())}
     />
   {/if}
 
