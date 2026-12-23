@@ -8,6 +8,7 @@
     "build": "vite build",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "node --test test/*.test.ts",
+    "e2e": "cargo build --quiet -p dactile-server --manifest-path ../Cargo.toml && npm run build:web && playwright test",
     "wasm": "sh web/wasm.sh",
     "dev:web": "npm run wasm && vite -c vite.web.config.ts",
     "build:web": "npm run wasm && vite build -c vite.web.config.ts",
@@ -19,7 +20,7 @@
     "@codemirror/commands": "^6.8.0",
     "@codemirror/search": "^6.5.10",
     "@codemirror/state": "^6.5.2",
-    "@codemirror/view": "^6.36.4",
+    "@codemirror/view": "6.44.3",
     "@tauri-apps/api": "^2.5.0",
     "lib0": "^0.2.120",
     "pdfjs-dist": "^6.5.438",
@@ -28,6 +29,7 @@
     "yjs": "^13.6.33"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@sveltejs/ts-content-mapper": "^0.2.2",
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "@tauri-apps/cli": "^2.5.0",
