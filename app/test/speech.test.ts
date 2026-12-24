@@ -25,4 +25,6 @@ test("not a speaker's line, or one that goes on below", () => {
   assert.equal(at("\\bado girer.|"), null);
   assert.equal(at("Düz yazı.|"), null);
   assert.equal(at("\\ba Geldim|\nve oturdum."), null);
+  assert.equal(at("\\ba Geldim. \\ic{güler|"), null);
+  assert.equal(at("\\ba Yüzde \\{on.|")?.alias, "ba");
 });

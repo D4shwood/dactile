@@ -1,0 +1,102 @@
+// Writing as a person does it: keys, the menu, the ribbon, the clipboard.
+
+import type { Page } from "@playwright/test";
+import { clickIn, expect, onDisk, PLAY, type Site, test } from "./site";
+
+async function open(site: Site) {
+  const path = site.play("ada", "kar-masali");
+  const page = await site.enter("ada");
+  await page.getByRole("button", { name: /Kar Masalı.*Yazmaya devam/ }).click();
+  return { path, page };
+}
+
+/// The cursor at the end of the line that says `text`.
+async function endOf(page: Page, text: string) {
+  await clickIn(page, text);
+  await page.keyboard.press("End");
+}
+
+/// Saved with Ctrl+S, the play has `text` in it.
+async function saved(page: Page, path: string, text: string) {
+  await page.keyboard.press("Control+s");
+  await expect.poll(() => onDisk(path)).toContain(text);
+}
+
+/// Long enough for the page to be read again.
+const settle = (page: Page) => page.waitForTimeout(400);
+
+test("a speaker picked from the menu is answered on Enter", async ({ site }) => {
+  const { path, page } = await open(site);
+  await endOf(page, "Rüzgâr açtı");
+  await page.keyboard.press("Enter");
+  await settle(page);
+  // Enter in the empty line ends the dialogue.
+  await page.keyboard.press("Enter");
+  await settle(page);
+  await page.keyboard.type("\\ba", { delay: 80 });
+  await expect(page.locator(".cm-tooltip-autocomplete")).toBeVisible();
+  await settle(page);
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Peki.", { delay: 60 });
+  await settle(page);
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Hadi.");
+  await saved(page, path, "\\ba Peki.\n\\ad Hadi.\n");
+  // The line left reads as the page again, not as its source.
+  await expect(page.locator(".cm-content")).not.toContainText("\\ba");
+});
+
+test("Backspace takes back a line with no words", async ({ site }) => {
+  const { path, page } = await open(site);
+  await endOf(page, "Kapıyı kim açık bıraktı?");
+  await page.keyboard.press("Enter");
+  await settle(page);
+  await page.keyboard.press("Backspace");
+  await page.keyboard.type(" Ha?");
+  await saved(page, path, "\\ad Kapıyı kim açık bıraktı? Ha?\n\\ba Rüzgâr");
+});
+
+test("bold goes on and off with the same key", async ({ site }) => {
+  const { path, page } = await open(site);
+  await endOf(page, "Rüzgâr açtı");
+  await page.keyboard.type(" ");
+  await page.keyboard.press("Control+b");
+  await page.keyboard.type("Çok");
+  await page.keyboard.press("Control+b");
+  await page.keyboard.type(" soğuk");
+  await saved(page, path, "getirdi. \\textbf{Çok} soğuk\n");
+  await page.keyboard.press("Control+Shift+ArrowLeft");
+  await page.keyboard.press("Control+i");
+  await saved(page, path, "\\textit{soğuk}\n");
+  await page.keyboard.press("Control+i");
+  await saved(page, path, "getirdi. \\textbf{Çok} soğuk\n");
+});
+
+test("pasted text reads as it did, by the key and by the ribbon", async ({ site }) => {
+  const { path, page } = await open(site);
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.evaluate(() => navigator.clipboard.writeText(" %20 & #1"));
+  await endOf(page, "Kapıyı kim açık bıraktı?");
+  await page.keyboard.press("Control+v");
+  await endOf(page, "Rüzgâr açtı");
+  await page.getByRole("button", { name: /Yapıştır/ }).click();
+  await expect(page.locator(".cm-content")).toContainText("getirdi. ");
+  await saved(page, path, "getirdi. \\%20 \\& \\#1\n");
+  expect(onDisk(path)).toContain("bıraktı? \\%20 \\& \\#1\n");
+});
+
+test("a pasted note is applied and saved from the notes", async ({ site }) => {
+  const { path, page } = await open(site);
+  await clickIn(page, "Kapıyı kim açık bıraktı?");
+  await page.keyboard.press("Control+n");
+  await page.getByTitle("Panodan yapıştır").click();
+  await page.getByPlaceholder("Kimden (Claude, Atölye…)").fill("Atölye");
+  await page.locator("aside.notes textarea").fill("1: “Kapıyı kim açık bıraktı?” → “Kapıyı kim açtı?”");
+  await page.getByRole("button", { name: "Notlara çevir" }).click();
+  await page.getByRole("button", { name: /Tümünü uygula/ }).click();
+  await expect(page.locator(".cm-content")).toContainText("Kapıyı kim açtı?");
+  // The keyboard is in the notes, not in the play.
+  await page.keyboard.press("Control+s");
+  await expect(page.getByText("Kaydedildi", { exact: false }).first()).toBeVisible({ timeout: 2500 });
+  expect(onDisk(path)).toBe(PLAY.replace("açık bıraktı", "açtı"));
+});

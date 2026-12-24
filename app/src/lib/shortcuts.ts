@@ -1,5 +1,6 @@
 // The writer's keys: which action (`key` in Writer.svelte) a key press asks
-// for. The editor's own keys (typing, Ctrl+Z, Ctrl+S) are not among them.
+// for. The editor's own keys (typing, Ctrl+Z) are not among them; Ctrl+S is,
+// for when the keyboard is elsewhere, as in the notes.
 
 export type Press = Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey">;
 
@@ -21,6 +22,7 @@ const CTRL: Record<string, string> = {
   "+": "zoom-in",
   "-": "zoom-out",
   "0": "zoom-reset",
+  s: "save",
   g: "board",
   p: "commands",
   w: "close",

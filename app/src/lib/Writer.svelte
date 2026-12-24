@@ -11,7 +11,7 @@
   import { openSearchPanel } from "@codemirror/search";
   import { beforeClose, type Head, api, type BuildResult, type Card, type Files, type Memo, type Opened, type Settings } from "./api";
   import { focus, setCards, setDim, setFocus } from "./focus";
-  import { blockAt, currentView, extensions, insertSnippet, typeBackslash, coverClicked, openCover, wrapSelection, unwrapSelection, setNumbers, setSource, setView } from "./editor";
+  import { blockAt, currentView, extensions, insertSnippet, typeBackslash, coverClicked, openCover, pasteText, wrapSelection, unwrapSelection, setNumbers, setSource, setView } from "./editor";
   import type { Act } from "./ribbon";
   import { closeMenu, nextWord, recheck, showMenu, spelling } from "./spelling";
   import { completion, openMenu } from "./completion";
@@ -443,7 +443,7 @@
     if (what === "paste") {
       try {
         const text = await navigator.clipboard.readText();
-        view.dispatch(view.state.replaceSelection(text));
+        pasteText(view, text);
       } catch {
         document.execCommand("paste");
       }
@@ -745,6 +745,8 @@
     if (e.key === "Escape" && closeTop()) return;
     const id = shortcut(e);
     if (!id) return;
+    // Pressed in the play, the editor has saved already.
+    if (id === "save" && e.defaultPrevented) return;
     e.preventDefault();
     key(id);
   }

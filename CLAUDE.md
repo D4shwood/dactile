@@ -6,7 +6,7 @@ Dactile Web is here too, and its plan is `docs/web.md`. `server/`: `dactile-serv
 
 Checks: `cargo test --workspace`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo fmt --all --check`, `cargo build -p dactile-wasm --target wasm32-unknown-unknown`, `npm run check`, `npm run check:web`, `npm test` (the themes' contrast) and `npm run e2e` in `app/`, `tex/test/run.sh`. Ports: desktop dev 1420, web dev 1421 (passes `/api` on), server 1430.
 
-`npm run e2e` (`app/e2e/`, Playwright; `npx playwright install chromium` once) opens the built interface in a real browser against a gate of its own, in a temporary folder: saving, a project's play live on two pages, the exports. `@codemirror/view` is held at 6.44.3: 6.44.4 freezes the page when the play's last line is typed in.
+`npm run e2e` (`app/e2e/`, Playwright; `npx playwright install chromium` once) opens the built interface in a real browser against a gate of its own, in a temporary folder: saving, writing (keys, menu, clipboard, notes), a project's play live on two pages, the exports. `@codemirror/view` is held at 6.44.3: 6.44.4 freezes the page when the play's last line is typed in.
 
 Run the web locally: `DACTILE_DATA=<scratch> DACTILE_PASSWORD=<12+ chars> cargo run -p dactile-server`, and `npm run dev:web` in `app/`.
 

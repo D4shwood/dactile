@@ -33,8 +33,8 @@ export const setSource = StateEffect.define<boolean>();
 /// The PDF's draft line numbers beside the writing, or not.
 export const setNumbers = StateEffect.define<boolean>();
 /// The block at a position, or a range as the change leaves it (the cover, a
-/// block just put in), opened as its source.
-const openRaw = StateEffect.define<number | { from: number; to: number }>();
+/// block just put in), opened as its source; null closes it.
+const openRaw = StateEffect.define<number | { from: number; to: number } | null>();
 /// The cover's details and looks, to draw it as it prints; and the part
 /// picked in the cover panel, marked.
 export interface CoverLook {
@@ -583,20 +583,21 @@ function escapePasted(s: string, dialogue: boolean) {
     .join("");
 }
 
+/// Text from elsewhere, put in as it reads: a % prints as a %.
+export function pasteText(view: EditorView, text: string) {
+  if (view.state.readOnly) return;
+  const sel = view.state.selection.main;
+  const b = rendered(view.state, sel.from);
+  // Pasted TeX (it has macros in it) goes in as it is.
+  const insert = !b || /\\[a-zA-Z]/.test(text) ? text : escapePasted(text, b.cls === "line" || b.cls === "direction");
+  view.dispatch(view.state.replaceSelection(insert), { userEvent: "input.paste", scrollIntoView: true });
+}
+
 const pasting = EditorView.domEventHandlers({
   paste(e, view) {
     const text = e.clipboardData?.getData("text/plain");
-    const sel = view.state.selection.main;
-    const b = rendered(view.state, sel.from);
-    // Pasted TeX (it has macros in it) goes in as it is.
-    if (!text || !b || /\\[a-zA-Z]/.test(text)) return false;
-    const dialogue = b.cls === "line" || b.cls === "direction";
-    const insert = escapePasted(text, dialogue);
-    view.dispatch({
-      changes: { from: sel.from, to: sel.to, insert },
-      selection: { anchor: sel.from + insert.length },
-      userEvent: "input.paste",
-    });
+    if (!text) return false;
+    pasteText(view, text);
     e.preventDefault();
     return true;
   },
@@ -619,9 +620,15 @@ const pasting = EditorView.domEventHandlers({
 });
 
 /// Backspace or delete against a chip: the block opens as source instead.
+/// Backspace in a line with a speaker and no words takes the line back.
 function againstChip(view: EditorView, back: boolean) {
   const sel = view.state.selection.main;
   if (!sel.empty) return false;
+  const s = back && !inSource(view.state) ? speechHere(view.state) : null;
+  if (s && s.from > 0 && sel.head > s.name.from && view.state.doc.sliceString(s.name.to, s.to).trim() === "") {
+    view.dispatch({ changes: { from: s.from - 1, to: s.to }, userEvent: "delete.backward" });
+    return true;
+  }
   const b = rendered(view.state, sel.head);
   if (!b) return false;
   const pos = sel.head;
@@ -633,16 +640,26 @@ function againstChip(view: EditorView, back: boolean) {
 
 // ------------------------------------------------------------------ dialogue
 
+/// The cursor is in the block open as its source.
+function inSource(state: EditorState) {
+  const { raw } = state.field(page);
+  const { head } = state.selection.main;
+  return raw !== null && head >= raw.from && head <= raw.to;
+}
+
 /// The line of dialogue at the cursor. From the view, or from the text while
 /// the view is still for an older one: a key pressed right after a letter
-/// does what it would a moment later.
+/// does what it would a moment later. A speaker typed by hand (`\ad `)
+/// speaks as well as any other.
 function speechHere(state: EditorState): Speech | null {
   const p = state.field(page);
   const sel = state.selection.main;
   if (!sel.empty || !p.view || p.source) return null;
-  if (p.stale) {
-    if (p.raw && sel.head >= p.raw.from && sel.head <= p.raw.to) return null;
-    return speechAt(state.doc, sel.head, p.view.cast.map((c) => c.alias));
+  const typed = inSource(state);
+  if (p.stale || typed) {
+    const s = speechAt(state.doc, sel.head, p.view.cast.map((c) => c.alias));
+    // `\ad` may still be on its way to `\ada`.
+    return s && typed && state.doc.sliceString(s.name.to, s.name.to + 1) !== " " ? null : s;
   }
   const b = rendered(state, sel.head);
   if (!b || b.cls !== "line" || !b.alias) return null;
@@ -672,6 +689,7 @@ function newLine(view: EditorView) {
   view.dispatch({
     changes: { from: head, insert },
     selection: { anchor: head + insert.length },
+    effects: openRaw.of(null),
     userEvent: "input",
   });
   return true;
@@ -747,11 +765,22 @@ export function currentView(state: EditorState) {
   return state.field(page).view;
 }
 
-/// Inserts a snippet with `‸` for the cursor: on a line of its own after
-/// the cursor's line (`block`), or right at the cursor. Never in the cover.
-/// The selection between `open` and `close`; with none, the cursor between them.
+/// The selection between `open` and `close`; with none, the cursor between
+/// them. Asked again it stops: off the selection it is on, or, in the midst
+/// of writing, the cursor goes on after it.
 export function wrapSelection(view: EditorView, open: string, close: string) {
   const { from, to } = view.state.selection.main;
+  const doc = view.state.doc;
+  const text = doc.sliceString(from, to);
+  if (doc.sliceString(Math.max(0, from - open.length), from) === open && doc.sliceString(to, to + 1) === close) {
+    return unwrapSelection(view);
+  }
+  if (text.startsWith(open) && /^[^{}]*\}$/.test(text.slice(open.length))) return unwrapSelection(view);
+  if (from === to && doc.sliceString(to, to + 1) === close && groupAt(doc.lineAt(from).text.slice(0, from - doc.lineAt(from).from)).endsWith(open)) {
+    view.dispatch({ selection: { anchor: to + 1 }, userEvent: "select" });
+    view.focus();
+    return;
+  }
   view.dispatch({
     changes: [
       { from, insert: open },
@@ -762,6 +791,17 @@ export function wrapSelection(view: EditorView, open: string, close: string) {
     userEvent: "input",
   });
   view.focus();
+}
+
+/// `before` up to the brace still open at its end, and with it; "" with none.
+function groupAt(before: string) {
+  let depth = 0;
+  for (let i = before.length - 1; i >= 0; i--) {
+    if (before[i - 1] === "\\") continue;
+    if (before[i] === "}") depth++;
+    else if (before[i] === "{" && depth-- === 0) return before.slice(0, i + 1);
+  }
+  return "";
 }
 
 const LOOKS = /\\(?:textbf|textit|emph|underline|textsc|textsuperscript)\{$/;
@@ -794,6 +834,8 @@ export function unwrapSelection(view: EditorView) {
   view.focus();
 }
 
+/// Inserts a snippet with `‸` for the cursor: on a line of its own after
+/// the cursor's line (`block`), or right at the cursor. Never in the cover.
 export function insertSnippet(view: EditorView, s: string, block: boolean) {
   const state = view.state;
   const pos = state.selection.main.head;
