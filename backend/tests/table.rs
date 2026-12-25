@@ -16,6 +16,8 @@ const DESKTOP: &[&str] = &[
     "pdf",
     "full_screen",
     "pdf_print",
+    "typst_pdf",
+    "has_typst",
     "open_url",
     "door",
     "sign_out",

@@ -59,6 +59,8 @@ const DESKTOP = new Set([
   "pdf",
   "full_screen",
   "pdf_print",
+  "typst_pdf",
+  "has_typst",
   "open_url",
   "door",
   "sign_out",
@@ -333,6 +335,12 @@ export const api = {
   summarySet: (text: string, at: number, summary: string) =>
     invoke<Change | null>("summary_set", { text, at, summary }),
   docxExport: (path: string, text: string) => invoke<string>("docx_export", { path, text }),
+  /// The experimental PDF, set by the Typst built into the desktop, and
+  /// opened: where it is, and what of the play was left as it is written.
+  typstPdf: (path: string, text: string) =>
+    invoke<{ path: string; left: string }>("typst_pdf", { path, text, site: false }),
+  /// The desktop has Typst; the browser doesn't.
+  hasTypst: () => invoke<boolean>("has_typst"),
   notesPdf: (text: string) => invoke<string>("notes_pdf", { text }),
   notesDocx: (text: string) => invoke<string>("notes_docx", { text }),
   playFontSizeWrite: (text: string, size: string) => invoke<Made>("play_font_size_write", { text, size }),

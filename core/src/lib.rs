@@ -35,6 +35,7 @@ pub mod templates;
 pub mod tex;
 pub mod timing;
 pub mod trash;
+pub mod typst;
 pub mod word;
 pub mod writing;
 

@@ -58,7 +58,11 @@ plays and settings stay.
   `tr_TR.dic`) in `~/.local/share/hunspell` or `/usr/share/hunspell`; on
   Arch, `paru -S hunspell-tr`. Without one, everything else works.
 - **PDFs** need XeLaTeX (`texlive-xetex` and `texlive-latexextra`, or a full
-  TeX Live).
+  TeX Live). The desktop can also make one with nothing installed, by the
+  [Typst](https://typst.app) built into it: File → "PDF with Typst
+  (experimental)" writes `oyun - typst.pdf` beside the play and opens it. The
+  play stays `.tex`; TeX that Typst has no word for is printed as written and
+  named. It has no jump between text and PDF, notes copies or books yet.
 
 ## Using it
 

@@ -460,6 +460,19 @@
       .catch((e) => say(String(e), true));
   }
 
+  /// The PDF Typst makes, beside XeLaTeX's: an experiment. It opens by
+  /// itself; what it couldn't take over is said.
+  async function typstPdf() {
+    say(l("Typst ile PDF hazırlanıyor…", "Making the PDF with Typst…"));
+    try {
+      const { path, left } = await api.typstPdf(opened.path, view.state.doc.toString());
+      if (left) say(l(`PDF yazıldı, ama Typst şunları bilmiyor: ${left}`, `PDF written, but Typst doesn't know: ${left}`), true);
+      else say(`${l("PDF yazıldı", "PDF written")}: ${path}`);
+    } catch (e) {
+      say(String(e), true);
+    }
+  }
+
   function key(id: string) {
     switch (id) {
       case "save":
@@ -573,6 +586,9 @@
         break;
       case "notes-file":
         notes.fromFile();
+        break;
+      case "typst-pdf":
+        void typstPdf();
         break;
       case "notes-pdf":
         say(l("Notlu PDF hazırlanıyor…", "Making the PDF with notes…"));

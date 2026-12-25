@@ -35,6 +35,12 @@ toml = "1"
 # A linked site hands out the desktop built with it (site.rs, "update").
 tauri-plugin-updater = "2"
 semver = "1"
+# The experimental PDF (typeset.rs): Typst, built in. Here and not in the
+# backend, so neither the server nor the browser's build carries it.
+typst = "0.15.1"
+typst-layout = "0.15.1"
+typst-pdf = "0.15.1"
+typst-kit = { version = "0.15.1", features = ["scan-fonts"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # Names the window after the menu entry, so the desktop finds its icon.

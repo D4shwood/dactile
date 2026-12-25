@@ -32,6 +32,9 @@
   let info = $state<Preview | null>(null);
   onMount(() => void api.preview(opened.path).then((i) => (info = i), () => {}));
 
+  let typst = $state(false);
+  onMount(() => void api.hasTypst().then((has) => (typst = has), () => {}));
+
   // The play's own settings, kept beside it.
   let playSettings = $state<PlaySettings | null>(null);
   let templateName = $state("");
@@ -69,7 +72,7 @@
   <div class="backstage">
     <nav>
       <button class="back" onclick={close}>← {l("Geri", "Back")}</button>
-      {#each BACKSTAGE as e}
+      {#each BACKSTAGE.filter((e) => typst || !e.typst) as e}
         <button
           class={{ on: (e.act.do === "key" && e.act.id === "info" && page === "info") ||
             (e.act.do === "key" && e.act.id === "play-settings" && page === "settings") ||

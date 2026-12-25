@@ -4,6 +4,7 @@
 //! programs, its printer, its screen.
 
 mod site;
+mod typeset;
 
 use dactile_backend::{Ctx, Res, err, importing, play};
 use std::path::PathBuf;
@@ -240,6 +241,8 @@ pub fn run() {
             sign_out,
             text_only,
             local_plays,
+            typeset::typst_pdf,
+            typeset::has_typst,
             site::site_status,
             site::site_door,
             site::site_connect,

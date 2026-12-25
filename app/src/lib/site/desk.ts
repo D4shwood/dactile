@@ -80,6 +80,9 @@ const OWN: Record<string, (a: Args) => Promise<unknown>> = {
   launch: async (a) => tauri("launch", { path: await fetched(a) }),
   reveal: async (a) => tauri("reveal", { path: await fetched(a) }),
   pdf_print: async (a) => tauri("pdf_print", { ...a, path: await fetched(a) }),
+  // Made here, from the words on the page: the site has no Typst.
+  typst_pdf: (a) => tauri("typst_pdf", { ...a, site: true }),
+  has_typst: () => tauri("has_typst"),
   pick: () => tauri("site_upload", { kind: "play" }),
   pick_import: () => tauri("site_upload", { kind: "import" }),
 };

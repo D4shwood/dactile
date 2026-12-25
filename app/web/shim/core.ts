@@ -148,6 +148,9 @@ export async function invoke<T>(cmd: string, args: Args = {}): Promise<T> {
         if (SPEAKS.has(args.name)) await follow();
         return v;
       });
+    // Typst is built into the desktop alone.
+    case "has_typst":
+      return done(false);
     case "startup":
       return done(null);
     case "pick":
