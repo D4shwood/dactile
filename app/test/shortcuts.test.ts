@@ -1,7 +1,7 @@
 // The writer's keys (shortcuts.ts). Run: `npm test` in app/.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { shortcut, type Press } from "../src/lib/shortcuts.ts";
+import { shortcut, taken, type Press } from "../src/lib/shortcuts.ts";
 
 const press = (key: string, held: Partial<Press> = {}) =>
   shortcut({ key, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...held });
@@ -34,4 +34,9 @@ test("Alt+I opens the cover on either keyboard", () => {
 
 test("AltGr, which comes as Ctrl+Alt, types and does nothing else", () => {
   for (const k of ["n", "i", "e", "'"]) assert.equal(press(k, { ctrlKey: true, altKey: true }), undefined);
+});
+
+test("the editor's own keys give way to these, and only to these", () => {
+  for (const k of ["Mod-u", "Mod-i", "Mod-g"]) assert.equal(taken(k), true, k);
+  for (const k of ["Mod-z", "Mod-a", "Mod-f", "Mod-Enter", "Shift-Mod-k", "Enter", undefined]) assert.equal(taken(k), false, k);
 });

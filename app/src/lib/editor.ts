@@ -8,7 +8,8 @@
 
 import { speechAt, type Speech } from "./speech";
 import { WHO } from "./color";
-import { type ChangeDesc, EditorState, RangeSet, StateEffect, StateField, type Extension, type Range } from "@codemirror/state";
+import { taken } from "./shortcuts";
+import { type ChangeDesc, EditorState, RangeSet, StateEffect, StateField, type Extension, type Range, type Text } from "@codemirror/state";
 import {
   Decoration,
   type DecorationSet,
@@ -746,9 +747,7 @@ export function extensions(hooks: Hooks): Extension {
       { key: "Delete", run: (v) => againstChip(v, false) },
       // F3 is the typewriter here, not CodeMirror's find-next (which opens
       // the search panel when there is nothing to find).
-      ...searchKeymap.filter((b) => b.key !== "F3"),
-      ...(hooks.shared ? [] : historyKeymap),
-      ...defaultKeymap,
+      ...[...searchKeymap.filter((b) => b.key !== "F3"), ...(hooks.shared ? [] : historyKeymap), ...defaultKeymap].filter((b) => !taken(b.key)),
       indentWithTab,
     ]),
     EditorView.updateListener.of((u) => {
@@ -772,8 +771,12 @@ export function wrapSelection(view: EditorView, open: string, close: string) {
   const { from, to } = view.state.selection.main;
   const doc = view.state.doc;
   const text = doc.sliceString(from, to);
-  if (doc.sliceString(Math.max(0, from - open.length), from) === open && doc.sliceString(to, to + 1) === close) {
-    return unwrapSelection(view);
+  // On already, on its own or under others (\textbf{\textit{…}}): off.
+  const on = looksAround(doc, from, to).find((l) => doc.sliceString(l.open.from, l.open.to) === open);
+  if (on) {
+    view.dispatch({ changes: [on.open, on.close], userEvent: "input" });
+    view.focus();
+    return;
   }
   if (text.startsWith(open) && /^[^{}]*\}$/.test(text.slice(open.length))) return unwrapSelection(view);
   if (from === to && doc.sliceString(to, to + 1) === close && groupAt(doc.lineAt(from).text.slice(0, from - doc.lineAt(from).from)).endsWith(open)) {
@@ -787,7 +790,9 @@ export function wrapSelection(view: EditorView, open: string, close: string) {
       { from: to, insert: close },
     ],
     selection: { anchor: from + open.length, head: to + open.length },
-    effects: openRaw.of(from),
+    // Words already there show as they will read; an empty pair opens as
+    // source, for the cursor to have a place in it.
+    effects: from === to ? openRaw.of(from) : [],
     userEvent: "input",
   });
   view.focus();
@@ -806,21 +811,27 @@ function groupAt(before: string) {
 
 const LOOKS = /\\(?:textbf|textit|emph|underline|textsc|textsuperscript)\{$/;
 
-/// Takes off the formatting around the selection, or the one it holds whole.
+/// The formatting right around a range, from the nearest out: each one's
+/// opening and closing.
+function looksAround(doc: Text, from: number, to: number) {
+  const found: { open: { from: number; to: number }; close: { from: number; to: number } }[] = [];
+  for (; doc.sliceString(to, to + 1) === "}"; to++) {
+    const open = LOOKS.exec(doc.sliceString(Math.max(0, from - 20), from))?.[0];
+    if (!open) break;
+    found.push({ open: { from: from - open.length, to: from }, close: { from: to, to: to + 1 } });
+    from -= open.length;
+  }
+  return found;
+}
+
+/// Takes off all the formatting around the selection, or the one it holds
+/// whole.
 export function unwrapSelection(view: EditorView) {
   const { from, to } = view.state.selection.main;
   const doc = view.state.doc;
-  const before = LOOKS.exec(doc.sliceString(Math.max(0, from - 20), from));
-  if (before && doc.sliceString(to, to + 1) === "}") {
-    const open = before[0].length;
-    view.dispatch({
-      changes: [
-        { from: from - open, to: from },
-        { from: to, to: to + 1 },
-      ],
-      selection: { anchor: from - open, head: to - open },
-      userEvent: "input",
-    });
+  const around = looksAround(doc, from, to);
+  if (around.length) {
+    view.dispatch({ changes: around.flatMap((l) => [l.open, l.close]), userEvent: "input" });
   } else {
     const held = /^(\\[a-z]+\{)([^{}]*)\}$/.exec(doc.sliceString(from, to));
     if (held && LOOKS.test(held[1])) {

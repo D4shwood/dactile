@@ -48,12 +48,17 @@ struct Look {
     bold: bool,
     italic: bool,
     under: bool,
+    small_caps: bool,
+    /// Raised or lowered, as Word names it; "" on the line.
+    script: &'static str,
 }
 
 const PLAIN: Look = Look {
     bold: false,
     italic: false,
     under: false,
+    small_caps: false,
+    script: "",
 };
 const BOLD: Look = Look {
     bold: true,
@@ -73,8 +78,14 @@ fn run(text: &str, look: Look) -> String {
     if look.italic {
         props.push_str("<w:i/>");
     }
+    if look.small_caps {
+        props.push_str("<w:smallCaps/>");
+    }
     if look.under {
         props.push_str(r#"<w:u w:val="single"/>"#);
+    }
+    if !look.script.is_empty() {
+        props.push_str(&format!(r#"<w:vertAlign w:val="{}"/>"#, look.script));
     }
     let mut body = String::new();
     for (i, part) in text.split('\n').enumerate() {
@@ -144,23 +155,6 @@ fn special(s: &str) -> String {
     }
 }
 
-/// A footnote stays where it stands, in brackets; anything else the app doesn't
-/// know shows as it is.
-fn raw(text: &str, span: Range<usize>, doc: &Doc, dialogue: bool, look: Look) -> String {
-    let s = &text[span.clone()];
-    let note = ["\\dipnot", "\\footnote"]
-        .iter()
-        .find(|c| s.starts_with(**c))
-        .and_then(|c| tex::group(text, span.start + c.len()));
-    match note {
-        Some(g) => {
-            let inner = inline(text, g.inner_span.clone(), doc, dialogue, look);
-            format!("{}{inner}{}", run(" [", look), run("]", look))
-        }
-        None => run(s, look),
-    }
-}
-
 fn inline(text: &str, range: Range<usize>, doc: &Doc, dialogue: bool, look: Look) -> String {
     let mut out = String::new();
     for p in lex::inline(text, range, &doc.cast, dialogue) {
@@ -186,9 +180,30 @@ fn inline(text: &str, range: Range<usize>, doc: &Doc, dialogue: bool, look: Look
                 };
                 out.push_str(&inline(text, inner, doc, dialogue, look));
             }
-            Inline::Wrap { inner, .. } => out.push_str(&inline(text, inner, doc, dialogue, look)),
+            // A footnote stays where it stands, in brackets.
+            Inline::Wrap { name, inner } if name == "dipnot" || name == "footnote" => {
+                out.push_str(&run(" [", look));
+                out.push_str(&inline(text, inner, doc, dialogue, look));
+                out.push_str(&run("]", look));
+            }
+            Inline::Wrap { name, inner } => {
+                let mut look = look;
+                match name.as_str() {
+                    "textbf" => look.bold = true,
+                    "textit" => look.italic = true,
+                    // As in print: upright in the midst of italics.
+                    "emph" => look.italic = !look.italic,
+                    "underline" => look.under = true,
+                    "textsc" => look.small_caps = true,
+                    "textsuperscript" => look.script = "superscript",
+                    "textsubscript" => look.script = "subscript",
+                    _ => {}
+                }
+                out.push_str(&inline(text, inner, doc, dialogue, look));
+            }
             Inline::Special => out.push_str(&run(&special(&text[p.span]), look)),
-            Inline::Raw => out.push_str(&raw(text, p.span, doc, dialogue, look)),
+            // What the app doesn't know shows as it is.
+            Inline::Raw => out.push_str(&run(&text[p.span], look)),
         }
     }
     out
@@ -809,6 +824,20 @@ mod tests {
         // Without notes, no comments part.
         let plain = export(&play, PLAY).unwrap();
         assert!(!part(&plain, "[Content_Types].xml").contains("comments"));
+    }
+
+    #[test]
+    fn formatting_goes_over() {
+        let doc = Doc::new("");
+        let of = |t: &str| inline(t, 0..t.len(), &doc, true, PLAIN);
+        assert!(of("\\textbf{\\textit{\\underline{iki}}}").contains(
+            r#"<w:rPr><w:b/><w:i/><w:u w:val="single"/></w:rPr><w:t xml:space="preserve">iki<"#
+        ));
+        assert!(of("\\textsc{üç}").contains("<w:smallCaps/>"));
+        assert!(of("2\\textsuperscript{5}").contains(r#"<w:vertAlign w:val="superscript"/>"#));
+        let note = of("Kar\\dipnot{Ocakta.} yağar");
+        assert!(note.contains("> [<") && note.contains(">Ocakta.<") && note.contains(">]<"));
+        assert!(!of("\\underline{a}\\textsc{b}").contains('\\'));
     }
 
     #[test]

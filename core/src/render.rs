@@ -976,6 +976,7 @@ impl Builder<'_> {
                 Inline::Wrap { name, inner } => {
                     let (open, close, style) = match name.as_str() {
                         "textit" | "emph" | "textbf" => ('‹', '›', Style::Direction),
+                        "underline" => ('_', '_', Style::Under),
                         "dipnot" | "footnote" => ('[', ']', Style::Faint),
                         _ => ('«', '»', base),
                     };

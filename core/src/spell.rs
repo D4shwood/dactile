@@ -228,7 +228,10 @@ fn collect(
                 collect(text, inner.clone(), cast, dialogue, out)
             }
             Inline::Wrap { name, inner }
-                if matches!(name.as_str(), "textit" | "emph" | "textbf") =>
+                if matches!(
+                    name.as_str(),
+                    "textit" | "emph" | "textbf" | "underline" | "textsc"
+                ) =>
             {
                 collect(text, inner.clone(), cast, dialogue, out)
             }

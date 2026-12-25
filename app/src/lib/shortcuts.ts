@@ -48,6 +48,13 @@ const ALT: Record<string, string> = {
   j: "join",
 };
 
+/// Whether a key as CodeMirror names it ("Mod-u") is one of these: its own
+/// binding would run as well (Ctrl+U underlined and took back the last edit).
+export function taken(key: string | undefined): boolean {
+  const m = /^(Mod|Ctrl|Alt)-(.)$/.exec(key ?? "");
+  return !!m && shortcut({ key: m[2], ctrlKey: m[1] !== "Alt", metaKey: false, altKey: m[1] === "Alt", shiftKey: false }) !== undefined;
+}
+
 export function shortcut(e: Press): string | undefined {
   const mod = e.ctrlKey || e.metaKey;
   if (mod && e.key === "F1") return "fold";

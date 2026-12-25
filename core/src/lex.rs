@@ -465,6 +465,10 @@ fn is_known_command(name: &str) -> bool {
         "textit",
         "textbf",
         "emph",
+        "underline",
+        "textsc",
+        "textsuperscript",
+        "textsubscript",
         "ic",
         "beat",
         "input",
@@ -609,6 +613,10 @@ pub fn inline(text: &str, range: Range<usize>, cast: &Cast, in_dialogue: bool) -
                             | "textit"
                             | "emph"
                             | "textbf"
+                            | "underline"
+                            | "textsc"
+                            | "textsuperscript"
+                            | "textsubscript"
                             | "dipnot"
                             | "footnote"
                     ))

@@ -1,7 +1,7 @@
 // Writing as a person does it: keys, the menu, the ribbon, the clipboard.
 
 import type { Page } from "@playwright/test";
-import { clickIn, expect, onDisk, PLAY, type Site, test } from "./site";
+import { clickIn, expect, onDisk, PLAY, sheet, type Site, test } from "./site";
 
 async function open(site: Site) {
   const path = site.play("ada", "kar-masali");
@@ -70,6 +70,22 @@ test("bold goes on and off with the same key", async ({ site }) => {
   await saved(page, path, "\\textit{soğuk}\n");
   await page.keyboard.press("Control+i");
   await saved(page, path, "getirdi. \\textbf{Çok} soğuk\n");
+});
+
+test("formats go one in another, are seen, and come off one by one", async ({ site }) => {
+  const { path, page } = await open(site);
+  await endOf(page, "Rüzgâr açtı");
+  await page.keyboard.type(" Soğuk");
+  await page.keyboard.press("Control+Shift+ArrowLeft");
+  for (const k of ["b", "i", "u"]) await page.keyboard.press(`Control+${k}`);
+  await saved(page, path, "getirdi. \\textbf{\\textit{\\underline{Soğuk}}}\n");
+  // As it reads, not as it is written.
+  for (const look of ["strong", "em", "under"]) await expect(sheet(page).locator(`.cm-m-${look}`, { hasText: "Soğuk" }).first()).toBeVisible();
+  await expect(sheet(page)).not.toContainText("\\");
+  await page.keyboard.press("Control+b");
+  await saved(page, path, "getirdi. \\textit{\\underline{Soğuk}}\n");
+  await page.getByTitle("Biçimi temizle").first().click();
+  await saved(page, path, "getirdi. Soğuk\n");
 });
 
 test("pasted text reads as it did, by the key and by the ribbon", async ({ site }) => {

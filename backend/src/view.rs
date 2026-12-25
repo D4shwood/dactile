@@ -215,6 +215,10 @@ impl Out<'_> {
                     let cls = match name.as_str() {
                         "textit" | "emph" => "em",
                         "textbf" => "strong",
+                        "underline" => "under",
+                        "textsc" => "sc",
+                        "textsuperscript" => "sup",
+                        "textsubscript" => "sub",
                         _ => "wrap",
                     };
                     self.chip(p.span.start..inner.start, "hide", "");
@@ -529,6 +533,25 @@ mod tests {
         assert!(!source(PLAY, name).ends_with(' '));
         assert!(v.blocks.iter().any(|b| b.cls == "scene"));
         assert!(v.blocks.iter().any(|b| b.cls == "act"));
+    }
+
+    /// The ribbon's formats, one in another: only the words are left to see.
+    #[test]
+    fn formats_read_as_they_print() {
+        let text = "\\documentclass{tiyatro}\n\\karakter{SELİN}{se}\n\\begin{document}\n\\se \\textbf{\\underline{Kar}} x\\textsuperscript{2} \\textsc{yağar}\n\\end{document}\n";
+        let v = view(text);
+        let marks = || v.blocks.iter().flat_map(|b| &b.marks);
+        let of = |cls: &str| {
+            marks()
+                .filter(|m| m.cls == cls && m.label.is_none())
+                .map(|m| source(text, m))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(of("under"), ["Kar"]);
+        assert_eq!(of("strong"), ["\\underline{Kar}"]);
+        assert_eq!(of("sup"), ["2"]);
+        assert_eq!(of("sc"), ["yağar"]);
+        assert!(of("raw").is_empty());
     }
 
     #[test]

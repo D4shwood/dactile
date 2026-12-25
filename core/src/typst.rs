@@ -310,6 +310,10 @@ impl Writer<'_> {
                         "textbf" => self.wrap(run, "strong", text, inner, dialogue, line),
                         "textit" => self.wrap(run, "it", text, inner, dialogue, line),
                         "emph" => self.wrap(run, "emph", text, inner, dialogue, line),
+                        "underline" => self.wrap(run, "underline", text, inner, dialogue, line),
+                        "textsc" => self.wrap(run, "smallcaps", text, inner, dialogue, line),
+                        "textsuperscript" => self.wrap(run, "super", text, inner, dialogue, line),
+                        "textsubscript" => self.wrap(run, "sub", text, inner, dialogue, line),
                         // Another language: the fonts have its letters.
                         _ => self.inline_to(run, text, inner, dialogue, line),
                     },
@@ -322,10 +326,6 @@ impl Writer<'_> {
                     Inline::Raw => {
                         let name = &s[1..];
                         let around = match name {
-                            "textsc" => Some("smallcaps"),
-                            "textsuperscript" => Some("super"),
-                            "textsubscript" => Some("sub"),
-                            "underline" => Some("underline"),
                             "textnormal" | "textrm" | "textup" | "mbox" => Some(""),
                             _ => None,
                         };

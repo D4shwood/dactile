@@ -241,6 +241,18 @@
   .page :global(.cm-m-strong) {
     font-weight: 700;
   }
+  .page :global(.cm-m-sc) {
+    font-variant-caps: small-caps;
+  }
+  .page :global(.cm-m-sup),
+  .page :global(.cm-m-sub) {
+    font-size: 0.7em;
+    line-height: 0;
+    vertical-align: super;
+  }
+  .page :global(.cm-m-sub) {
+    vertical-align: sub;
+  }
   .page :global(.cm-c-verse) {
     color: var(--faint);
     font-size: 0.8em;
