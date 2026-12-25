@@ -194,6 +194,8 @@ fn runs(e: &Element, styles: &Styles, pstyle: &Style, out: &mut Vec<Run>) {
                     text,
                     italic,
                     bold,
+                    // The run's own: a link's style underlines too.
+                    under: rpr.and_then(|r| r.child("w:u")).is_some_and(toggle),
                     note: false,
                 });
             }

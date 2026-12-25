@@ -24,6 +24,7 @@ pub struct Run {
     pub text: String,
     pub italic: bool,
     pub bold: bool,
+    pub under: bool,
     /// A footnote where it is marked, not part of the words.
     pub note: bool,
 }
@@ -88,7 +89,9 @@ impl Para {
                 continue;
             }
             match runs.last_mut() {
-                Some(last) if last.italic == r.italic && last.bold == r.bold => {
+                Some(last)
+                    if (last.italic, last.bold, last.under) == (r.italic, r.bold, r.under) =>
+                {
                     last.text.push_str(&text)
                 }
                 _ => runs.push(Run { text, ..r }),

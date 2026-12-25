@@ -101,6 +101,7 @@ fn inline(s: &str) -> Vec<Run> {
                 text: std::mem::take(text),
                 italic,
                 bold,
+                under: false,
                 note: false,
             });
         }

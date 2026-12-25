@@ -11,6 +11,7 @@ use std::collections::HashMap;
 struct Style {
     italic: Option<bool>,
     bold: Option<bool>,
+    under: Option<bool>,
     heading: bool,
     title: bool,
 }
@@ -34,6 +35,7 @@ impl Styles {
                     st.bold = t
                         .attr("fo:font-weight")
                         .map(|v| v == "bold" || v.parse::<u32>().is_ok_and(|n| n >= 600));
+                    st.under = t.attr("style:text-underline-style").map(|v| v != "none");
                 }
                 let shown = s.attr("style:display-name").unwrap_or(name).to_lowercase();
                 st.heading = shown.starts_with("heading") || shown.starts_with("başlık");
@@ -54,6 +56,7 @@ impl Styles {
             };
             out.italic = out.italic.or(s.italic);
             out.bold = out.bold.or(s.bold);
+            out.under = out.under.or(s.under);
             out.heading |= s.heading;
             out.title |= s.title;
             at = parent.clone();
@@ -120,6 +123,7 @@ fn block(e: &Element, styles: &Styles, out: &mut Vec<Para>) {
                 let base = Run {
                     italic: st.italic.unwrap_or(false),
                     bold: st.bold.unwrap_or(false),
+                    under: st.under.unwrap_or(false),
                     ..Run::default()
                 };
                 runs(k, styles, &base, &mut p.runs);
@@ -183,6 +187,7 @@ fn runs(e: &Element, styles: &Styles, style: &Run, out: &mut Vec<Run>) {
                         text: String::new(),
                         italic: st.italic.unwrap_or(style.italic),
                         bold: st.bold.unwrap_or(style.bold),
+                        under: st.under.unwrap_or(style.under),
                         note: false,
                     };
                     runs(k, styles, &inner, out);

@@ -235,6 +235,40 @@ fn names_over_their_lines() {
     assert!(tex.contains("\nSON\n"));
 }
 
+/// Emphasis inside a line stays; a line all in bold is the document's way.
+#[test]
+fn bold_and_underline_in_a_line_stay() {
+    let r = |props: &str, text: &str| {
+        format!("<w:r><w:rPr>{props}</w:rPr><w:t xml:space=\"preserve\">{text}</w:t></w:r>")
+    };
+    let body = [
+        w_p(&w_r("BİRİNCİ PERDE")),
+        w_p(&w_r("1. Sahne: Ev")),
+        w_p(&[
+            r("<w:b/>", "SELİN: "),
+            w_r("Kapıyı "),
+            r("<w:b/>", "sen"),
+            w_r(" mi "),
+            r("<w:b/><w:u w:val=\"single\"/>", "açtın"),
+            r("<w:u w:val=\"none\"/>", "?"),
+        ]
+        .concat()),
+        w_p(&[w_r("OZAN: "), r("<w:b/>", "Ben açmadım.")].concat()),
+        w_p(&w_r("SELİN: Kim açtı?")),
+        w_p(&w_r("OZAN: Rüzgâr.")),
+    ]
+    .concat();
+    let doc = format!("<w:document xmlns:w=\"w\"><w:body>{body}</w:body></w:document>");
+    let bytes = zip_of(&[("word/document.xml", &doc), ("word/styles.xml", STYLES)]);
+    let d = shape(&read_bytes("oyun.docx", &bytes), Lang::Tr);
+    let t = d.tex();
+    assert!(
+        t.contains(r"Kapıyı \textbf{sen} mi \textbf{\underline{açtın}}?"),
+        "{t}"
+    );
+    assert!(t.contains(" Ben açmadım."), "{t}");
+}
+
 #[test]
 fn not_a_document() {
     let dir = std::env::temp_dir().join(format!("dactile-import-bad-{}", std::process::id()));

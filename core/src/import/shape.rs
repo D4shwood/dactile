@@ -1900,9 +1900,17 @@ fn heading_line(word: &str, rest: &str) -> String {
 
 /// Runs as TeX: in a line of dialogue a run in italics, or words in
 /// parentheses, are an inline direction (`\ic{…}`); one word in italics is
-/// emphasis.
+/// emphasis. Bold and underlined words stay so where only a part of the line
+/// is: a whole line of them is how that document sets its lines.
 fn inline(runs: &[Run], dialogue: bool) -> String {
     let mut out = String::new();
+    let part = |on: fn(&Run) -> bool| {
+        let mut said = runs
+            .iter()
+            .filter(|r| !r.note && r.text.contains(char::is_alphanumeric));
+        dialogue && said.clone().any(on) && said.any(|r| !on(r))
+    };
+    let (bold, under) = (part(|r| r.bold), part(|r| r.under));
     for r in runs {
         if r.note {
             out.push_str(&format!("\\dipnot{{{}}}", escape_pasted(&r.text, false)));
@@ -1936,7 +1944,23 @@ fn inline(runs: &[Run], dialogue: bool) -> String {
                 escape_pasted(r.text.trim(), false)
             ));
         } else if dialogue {
-            out.push_str(&parens(&r.text));
+            let t = r.text.trim();
+            let looks =
+                t.contains(char::is_alphanumeric) && !t.starts_with('(') && !t.contains('\n');
+            let mut said = parens(t);
+            if looks && under && r.under {
+                said = format!("\\underline{{{said}}}");
+            }
+            if looks && bold && r.bold {
+                said = format!("\\textbf{{{said}}}");
+            }
+            if t.is_empty() {
+                out.push_str(&r.text);
+            } else {
+                let lead = &r.text[..r.text.len() - r.text.trim_start().len()];
+                let trail = &r.text[r.text.trim_end().len()..];
+                out.push_str(&format!("{lead}{said}{trail}"));
+            }
         } else {
             out.push_str(&escape_pasted(&r.text, false));
         }
