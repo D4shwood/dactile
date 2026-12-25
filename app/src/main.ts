@@ -8,4 +8,10 @@ const report = (m: unknown) => invoke("log", { message: String(m) }).catch(() =>
 window.addEventListener("error", (e) => report(`${e.message} @ ${e.filename}:${e.lineno}\n${e.error?.stack ?? ""}`));
 window.addEventListener("unhandledrejection", (e) => report(`unhandled: ${e.reason?.stack ?? e.reason}`));
 
+// A file dropped where nothing takes it would open in the window's place.
+for (const on of ["dragover", "drop"] as const)
+  window.addEventListener(on, (e) => {
+    if (e.dataTransfer?.types.includes("Files")) e.preventDefault();
+  });
+
 export default mount(App, { target: document.getElementById("app")! });

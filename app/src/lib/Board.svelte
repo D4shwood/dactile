@@ -60,21 +60,28 @@
     over = null;
   }
 
-  const zone = (to: number) => ({
+  const zone = (at: (e: DragEvent) => number) => ({
     ondragover: (e: DragEvent) => {
+      const to = at(e);
       if (can(to)) {
         e.preventDefault();
         over = to;
       }
     },
-    ondragleave: () => {
-      if (over === to) over = null;
-    },
+    ondragleave: () => (over = null),
     ondrop: (e: DragEvent) => {
       e.preventDefault();
-      drop(to);
+      drop(at(e));
     },
   });
+
+  /// Onto a scene's card: before it by its upper half, after it by its
+  /// lower; the other side where that one is where the scene stands.
+  const onCard = (i: number, after: number) => (e: DragEvent) => {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const [near, far] = e.clientY > r.top + r.height / 2 ? [after, i] : [i, after];
+    return can(near) ? near : far;
+  };
 </script>
 
 <div class="board">
@@ -101,7 +108,7 @@
             ondragstart={() => (dragging = col.act)}
             ondragend={() => ((dragging = null), (over = null))}
             ondblclick={() => open(a.at)}
-            {...zone(headTarget(ci))}
+            {...zone(() => headTarget(ci))}
           >
             <div class="label">{a.label}</div>
             {#if a.title}<div class="title">{a.title}</div>{/if}
@@ -112,9 +119,9 @@
         {:else}
           <div class="act none">{tr ? "Perdesiz" : "No act"}</div>
         {/if}
-        {#each col.scenes as i}
+        {#each col.scenes as i, n}
           {const c = $derived(cards[i])}
-          <div class={["slot", { on: over === i }]} {...zone(i)}></div>
+          <div class={["slot", { on: over === i }]} {...zone(() => i)}></div>
           <div
             class={["card", { hidden: c.hidden, lifted: dragging === i }]}
             draggable="true"
@@ -125,7 +132,7 @@
             }}
             ondragend={() => ((dragging = null), (over = null))}
             ondblclick={() => open(c.at)}
-            {...zone(i)}
+            {...zone(onCard(i, col.scenes[n + 1] ?? endOf(ci)))}
           >
             <div class="label">{c.label}</div>
             <div class="title">{c.title || "—"}</div>
@@ -133,7 +140,7 @@
             <div class="lines">{c.lines} {tr ? "replik" : "lines"}</div>
           </div>
         {/each}
-        <div class={["slot end", { on: over === endOf(ci) }]} {...zone(endOf(ci))}></div>
+        <div class={["slot end", { on: over === endOf(ci) }]} {...zone(() => endOf(ci))}></div>
       </section>
     {/each}
   </div>

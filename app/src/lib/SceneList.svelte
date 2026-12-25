@@ -78,19 +78,30 @@
   const placeOf = (i: number) => (i < 0 ? cards.length : cardOf[i]);
   const can = (to: number) => dragging !== null && dragging >= 0 && to !== dragging && !!cards[dragging]?.places.includes(to);
 
+  /// The heading it would go before if let go on heading `i`. The heading
+  /// right below is where it stands already: then past that one.
+  function target(i: number): number | null {
+    const to = placeOf(i);
+    if (can(to)) return i;
+    if (dragging === null || dragging < 0 || i < 0 || to <= dragging) return null;
+    const next = cards.findIndex((c, n) => n > dragging! && (c.act || !cards[dragging!].act));
+    if (to !== next) return null;
+    const past = cards[dragging].places.find((p) => p > to);
+    return past === undefined ? null : cardOf.indexOf(past);
+  }
+
   const zone = (i: number) => ({
     ondragover: (e: DragEvent) => {
-      if (!can(placeOf(i))) return;
+      const t = target(i);
+      if (t === null) return;
       e.preventDefault();
-      over = i;
+      over = t;
     },
-    ondragleave: () => {
-      if (over === i) over = null;
-    },
+    ondragleave: () => (over = null),
     ondrop: (e: DragEvent) => {
       e.preventDefault();
-      const to = placeOf(i);
-      if (dragging !== null && can(to)) move(dragging, to);
+      const t = target(i);
+      if (dragging !== null && t !== null) move(dragging, placeOf(t));
       dragging = over = null;
     },
   });

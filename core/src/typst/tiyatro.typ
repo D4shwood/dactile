@@ -41,7 +41,7 @@
 #let entry(n, inset: 0pt, body) = block(width: 100%, above: 0pt, below: gap, inset: (y: inset), {
   if draft and n != none {
     place(left, dx: -38pt, box(width: 38pt - 8 * tp, align(right,
-      text(size: 6 * tp, font: ("DejaVu Sans Mono", "Liberation Mono"), str(n)))))
+      text(size: 6 * tp, font: ("DejaVu Sans Mono", "Liberation Mono", "Consolas"), str(n)))))
   }
   body
 })
