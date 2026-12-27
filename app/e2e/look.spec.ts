@@ -152,3 +152,73 @@ test("the start screen, the scene list and the map draw the play's scenes", asyn
   await page.getByRole("button", { name: /Kar Masalı.*Yazmaya devam/ }).click();
   await expect(page.locator(".cm-marker")).toHaveText("Kısa bir söz. Evet.");
 });
+
+test("one scene shows alone, and what is hidden is safe", async ({ site }) => {
+  const path = site.play("ada", "kar-masali", PLAY.slice(0, PLAY.indexOf("\\begin{document}")) + SCENES);
+  const page = await site.enter("ada");
+  await wear(page, { screen: "new", tone: "day" });
+  await page.getByRole("button", { name: /Kar Masalı.*Yazmaya devam/ }).click();
+  const text = page.locator(".cm-content");
+  const near = page.locator(".near");
+  await page.locator(".row.scene").nth(1).locator("button").click();
+  await page.keyboard.press("F4");
+  await expect(text).not.toContainText("Son söz bu.");
+  await expect(text).not.toContainText("Olur.");
+  await expect(text).toContainText("Kısa bir söz.");
+  await expect(page.locator(".cm-cover")).toHaveCount(0);
+  await expect(page.locator(".cm-line", { hasText: "Kısa bir söz." })).toBeInViewport();
+  await expect(near).toContainText("Ev");
+  await expect(near).toContainText("Yol");
+
+  // The keys stay in the scene: to its ends, and taking back from its start.
+  await page.keyboard.press("Control+End");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Control+Delete");
+  await page.keyboard.press("Control+Home");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Control+Backspace");
+  await page.keyboard.press("Backspace");
+  await expect(text).toContainText("Kısa bir söz.");
+  await page.keyboard.press("Control+s");
+  await page.waitForTimeout(400);
+  expect(onDisk(path)).toContain("\\ba Olur.\n\n#sahne Bahçe\n\\ba Kısa bir söz.\n\n#sahne Yol\n\\ad Son söz bu.");
+
+  // Typed at the scene's end, it stays in view.
+  await clickIn(page, "Kısa bir söz");
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Yeni söz.");
+  await expect(text).toContainText("Yeni söz.");
+
+  // Everything selected is this scene; deleted, the others are there.
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Delete");
+  await expect(text).not.toContainText("Kısa bir söz.");
+  await page.keyboard.press("Control+s");
+  await expect.poll(() => onDisk(path)).not.toContain("Kısa bir söz.");
+  expect(onDisk(path)).toContain("\\ba Olur.");
+  expect(onDisk(path)).toContain("\\ad Son söz bu.");
+  await page.keyboard.press("Control+z");
+  await expect(text).toContainText("Yeni söz.");
+
+  // On to the next, and by the search to the first, with its act's heading.
+  await near.getByRole("button", { name: /Sonraki/ }).click();
+  await expect(text).toContainText("Son söz bu.");
+  await expect(text).not.toContainText("Yeni söz.");
+  await expect(near.getByRole("button")).toHaveCount(1);
+  await page.keyboard.press("Control+f");
+  await page.keyboard.type("Olur.");
+  await page.keyboard.press("Enter");
+  await expect(text).toContainText("Olur.");
+  await expect(text).not.toContainText("Son söz bu.");
+  await expect(text).toContainText("PERDE");
+
+  // The cover's side, and all of it back.
+  await near.getByRole("button", { name: /Önceki/ }).click();
+  await expect(text).not.toContainText("Olur.");
+  await expect(page.locator(".cm-cover")).toBeVisible();
+  await page.getByRole("button", { name: "Tek sahne" }).click();
+  await expect(near).toHaveCount(0);
+  await expect(text).toContainText("Olur.");
+  await expect(text).toContainText("Son söz bu.");
+});

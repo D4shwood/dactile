@@ -1,6 +1,8 @@
 <script lang="ts">
   // The page the play is written on: the editor's place, a sheet on a desk
   // (or the text across the window), and how the play's text looks there.
+  import type { Snippet } from "svelte";
+
   let {
     host = $bindable(),
     gone,
@@ -12,6 +14,7 @@
     zoom,
     onwheel,
     onclick,
+    foot,
   }: {
     host?: HTMLDivElement;
     gone: boolean;
@@ -23,6 +26,8 @@
     zoom: number;
     onwheel: (e: WheelEvent) => void;
     onclick: (e: MouseEvent) => void;
+    /// Under the text.
+    foot?: Snippet;
   } = $props();
 </script>
 
@@ -30,6 +35,7 @@
   <div class={["page", { source, nonums: !numbers, typewriter }]} data-scene-align={sceneAlign} style={`--z: ${zoom / 100}`}>
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
     <div bind:this={host} {onclick}></div>
+    {@render foot?.()}
   </div>
 </div>
 

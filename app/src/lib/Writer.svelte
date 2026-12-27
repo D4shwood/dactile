@@ -10,7 +10,7 @@
   import { redo, selectAll, undo } from "@codemirror/commands";
   import { openSearchPanel } from "@codemirror/search";
   import { beforeClose, type Head, api, type BuildResult, type Card, type Files, type Memo, type Opened, type ScenePart, type Settings } from "./api";
-  import { focus, markLine, setCards, setDim, setFocus } from "./focus";
+  import { focus, markLine, neighbours, selectShown, setCards, setDim, setFocus, type Unit } from "./focus";
   import { blockAt, currentView, extensions, insertSnippet, typeBackslash, coverClicked, openCover, pasteText, wrapSelection, unwrapSelection, setNumbers, setSource, setView } from "./editor";
   import type { Act } from "./ribbon";
   import { closeMenu, nextWord, recheck, showMenu, spelling } from "./spelling";
@@ -32,6 +32,7 @@
   import Keys from "./Keys.svelte";
   import Guide from "./Guide.svelte";
   import SceneList from "./SceneList.svelte";
+  import SceneNav from "./SceneNav.svelte";
   import SceneMap from "./SceneMap.svelte";
   import { keepPlace, placeIn } from "./scenes";
   import Pdf from "./Pdf.svelte";
@@ -155,6 +156,8 @@
   let board = $state(false);
   /// F4 and F8.
   let focused = $state(false);
+  /// The scenes on either side of the only one on show.
+  let near = $state<{ prev: Unit | null; next: Unit | null } | null>(null);
   /// F9.
   let casting = $state(false);
   let memo = $state<Memo | null>(null);
@@ -425,7 +428,7 @@
   async function refocus() {
     const doc = view.state.doc;
     const c = await api.board(doc.toString());
-    if (focused && view.state.doc === doc) view.dispatch({ effects: [setCards.of({ cards: c, tr }), setFocus.of(true)] });
+    if (focused && view.state.doc === doc) view.dispatch({ effects: [setCards.of({ cards: c, tr, only: modern }), setFocus.of(true)] });
   }
 
   // ------------------------------------------------------------ the board
@@ -470,6 +473,20 @@
   /// A heading of the list beside the page: its top comes to the window's.
   function goHead(at: number) {
     view.dispatch({ selection: { anchor: at }, effects: EditorView.scrollIntoView(at, { y: "start", yMargin: 60 }) });
+    view.focus();
+  }
+
+  /// The cursor's line back in the middle, what was above it having gone or
+  /// come back.
+  function toCursor() {
+    view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main.head, { y: "center" }) });
+  }
+
+  /// The scene before or after, with one on show: from its top, its act's
+  /// heading too.
+  function goUnit(u: Unit) {
+    const at = u.card && !u.card.act ? u.card.at : (heads.find((h) => h.from >= u.from && h.from <= u.to)?.from ?? u.to);
+    view.dispatch({ selection: { anchor: at }, effects: EditorView.scrollIntoView(u.from, { y: "start", yMargin: 60 }) });
     view.focus();
   }
 
@@ -523,7 +540,7 @@
         else redo(view);
         break;
       case "select-all":
-        selectAll(view);
+        if (!selectShown(view)) selectAll(view);
         break;
       case "copy":
       case "cut":
@@ -587,9 +604,13 @@
         break;
       case "focus":
         focused = !focused;
-        if (focused) void refocus();
-        else view.dispatch({ effects: setFocus.of(false) });
-        say(focused ? l("Sahne odağı: yalnız bu sahne.", "Scene focus: this scene only.") : l("Sahne odağı kapalı.", "Scene focus off."));
+        if (focused) void refocus().then(modern ? toCursor : undefined);
+        else {
+          view.dispatch({ effects: setFocus.of(false) });
+          if (modern) toCursor();
+        }
+        if (modern) say(focused ? l("Tek sahne: ötekiler gizli.", "One scene: the others are hidden.") : l("Bütün sahneler görünüyor.", "Every scene shows."));
+        else say(focused ? l("Sahne odağı: yalnız bu sahne.", "Scene focus: this scene only.") : l("Sahne odağı kapalı.", "Scene focus off."));
         break;
       case "dim":
         dimmed = !dimmed;
@@ -648,6 +669,8 @@
         break;
       case "classic":
         look.set("screen", "classic");
+        // One scene on show: the old look folds the others instead.
+        if (focused) void refocus();
         break;
       case "text":
         // Back to the page from whatever covers it.
@@ -977,6 +1000,7 @@
             },
           }),
           EditorView.updateListener.of((u) => {
+            if (u.docChanged || u.selectionSet || u.startState.field(focus) !== u.state.field(focus)) near = neighbours(u.state);
             if (u.selectionSet) {
               locate();
               if (view?.hasFocus) {
@@ -1116,7 +1140,11 @@
         zoom={look.zoom}
         {onwheel}
         onclick={pageClick}
-      />
+      >
+        {#snippet foot()}
+          {#if near}<SceneNav {tr} {near} go={goUnit} />{/if}
+        {/snippet}
+      </Page>
       {#if board}
         <Board {tr} {cards} {move} open={at} close={() => (board = false)} summaries={sceneNotes} />
       {:else if memo}
