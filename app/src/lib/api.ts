@@ -45,9 +45,19 @@ import type { LeftOff } from "./bindings/LeftOff";
 import type { Made } from "./bindings/Made";
 import type { Item } from "./bindings/Item";
 import type { Checked } from "./bindings/Checked";
+import type { Wall } from "./bindings/Wall";
 import type { RoleRow } from "./bindings/RoleRow";
 import type { SceneRow } from "./bindings/SceneRow";
-export type { PlayCard, TemplateCard, PartLook, CoverForm, Settings, Viewer, Folder, Spot, Files, Preview, Opened, Saved, Mark, Block, CastRow, Cover, Head, View, Card, Change, Merged, NoteCard, BuildResult, KeyView, KeysView, GuideGroup, Roles, Cue, Memo, Shown, PlayLine, Written, PlaySettings, Summary, ScenePart, LeftOff, Made, Item, Checked, RoleRow, SceneRow };
+export type { PlayCard, TemplateCard, PartLook, CoverForm, Settings, Viewer, Folder, Spot, Files, Preview, Opened, Saved, Mark, Block, CastRow, Cover, Head, View, Card, Change, Merged, NoteCard, BuildResult, KeyView, KeysView, GuideGroup, Roles, Cue, Memo, Shown, PlayLine, Written, PlaySettings, Summary, ScenePart, LeftOff, Made, Item, Checked, RoleRow, SceneRow, Wall };
+
+/// A card or a note on the corkboard: its key, or a scene's heading while it
+/// has none.
+type BoardEnd = { key: string; at: number | null };
+export type BoardEdit =
+  | { kind: "hang"; what: BoardEnd; pos: [number, number] }
+  | { kind: "note"; key: string; text: string; pos: [number, number] }
+  | { kind: "thread"; a: BoardEnd; b: BoardEnd; color: string; text: string; behind: BoardEnd[] }
+  | { kind: "unthread"; a: string; b: string };
 
 import type { Spots } from "./pdf/places";
 
@@ -127,6 +137,7 @@ export interface Look {
   app_font: Settings["app_font"];
   page_face: string;
   names: Settings["names"];
+  board: Settings["board"];
 }
 
 
@@ -351,6 +362,9 @@ export const api = {
   /// "" for the scene's own colour again.
   sceneColor: (text: string, at: number, color: string) =>
     invoke<Change | null>("scene_color", { text, at, color }),
+  corkboard: (text: string) => invoke<Wall>("corkboard", { text }),
+  /// The changes are made in this order, each after the ones before it.
+  corkboardEdit: (text: string, edit: BoardEdit) => invoke<Change[]>("corkboard_edit", { text, edit }),
   summaries: (text: string) => invoke<Summary[]>("summaries", { text }),
   summaryHere: (text: string, at: number) =>
     invoke<{ at: number; title: string; text: string }>("summary_here", { text, at }),

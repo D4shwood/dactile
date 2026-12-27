@@ -32,6 +32,62 @@ pub struct Casting {
     pub actors: BTreeMap<String, String>,
 }
 
+/// A note pinned to the corkboard, of no scene.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Note {
+    pub text: String,
+    pub pos: [i32; 2],
+}
+
+/// A thread between two pins: scenes by their id, notes by their key.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Thread {
+    pub a: String,
+    pub b: String,
+    /// One of `SCENE_COLORS`.
+    #[serde(default)]
+    pub color: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub text: String,
+    /// The cards it passes behind.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub behind: Vec<String>,
+}
+
+impl Thread {
+    pub fn between(&self, a: &str, b: &str) -> bool {
+        (self.a == a && self.b == b) || (self.a == b && self.b == a)
+    }
+}
+
+/// The play's corkboard: what was hung by hand.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Corkboard {
+    /// Where a scene's card hangs, by the scene's id.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub cards: BTreeMap<String, [i32; 2]>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub notes: BTreeMap<String, Note>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub threads: Vec<Thread>,
+}
+
+impl Corkboard {
+    /// What a note's key starts with; no scene's id does.
+    pub const NOTE: &str = "note:";
+
+    pub fn is_empty(&self) -> bool {
+        *self == Corkboard::default()
+    }
+
+    pub fn new_note(&self) -> String {
+        (1..)
+            .map(|n| format!("{}{n}", Self::NOTE))
+            .find(|k| !self.notes.contains_key(k))
+            .unwrap_or_default()
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Sidecar {
     /// Words per minute for the running time; the default when absent.
@@ -64,6 +120,8 @@ pub struct Sidecar {
     /// The colours chosen for scenes (one of `SCENE_COLORS`), by the same id.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub colors: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "Corkboard::is_empty")]
+    pub corkboard: Corkboard,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub castings: Vec<Casting>,
     /// What this Dactile doesn't know (a newer one wrote it): kept as it was.

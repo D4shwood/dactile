@@ -103,7 +103,7 @@
   <button class="play" title={l("Bütün oyunlar", "All the plays")} onclick={() => key("home")}>{name}{dirty ? " *" : ""}</button>
   <nav class="places" aria-label={l("Oyunun bölümleri", "The play's parts")}>
     <button aria-current={section === "text"} onclick={() => key("text")}>{l("Metin", "Text")}</button>
-    <button aria-current={section === "board"} onclick={() => section !== "board" && key("board")}>{l("Kartlar", "Cards")}</button>
+    <button aria-current={section === "board"} onclick={() => section !== "board" && key("board")}>{l("Mantar pano", "Corkboard")}</button>
     <button aria-current={section === "casting"} onclick={() => section !== "casting" && key("casting")}>{l("Kişiler", "Characters")}</button>
   </nav>
   <div class="tools">

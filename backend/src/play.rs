@@ -101,6 +101,8 @@ pub struct Settings {
     pub page_face: String,
     #[ts(type = "\"side\" | \"top\"")]
     pub names: String,
+    #[ts(type = "\"cork\" | \"plain\"")]
+    pub board: String,
     pub scene_list: bool,
     pub scene_list_width: u16,
     pub line_numbers: bool,
@@ -154,6 +156,7 @@ pub fn settings(cfg: &Config) -> Settings {
         app_font: cfg.app_font.clone(),
         page_face: cfg.page_face.clone(),
         names: cfg.names.clone(),
+        board: cfg.board.clone(),
         scene_list: cfg.scene_list,
         scene_list_width: cfg.scene_list_width,
         line_numbers: cfg.line_numbers,
@@ -601,6 +604,7 @@ fn change(cfg: &mut Config, key: &str, value: &serde_json::Value) -> anyhow::Res
         "tone" => cfg.tone = one_of(value, &["auto", "day", "night", "own"]),
         "app_font" => cfg.app_font = one_of(value, &["sans", "literata"]),
         "names" => cfg.names = one_of(value, &["side", "top"]),
+        "board" => cfg.board = one_of(value, &["cork", "plain"]),
         "ribbon_height" => cfg.ribbon_height = value.as_u64().unwrap_or(0).min(400) as u16,
         "pdf_width" => cfg.pdf_width = value.as_u64().unwrap_or(0).min(4000) as u16,
         "cover_last" => {

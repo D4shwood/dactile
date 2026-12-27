@@ -1,6 +1,6 @@
 <script lang="ts">
   // What a scene offers, from the list and from its card: its colour, its
-  // summary, and on a card a step earlier or later.
+  // summary, and from the board the way to it.
   import { SCENE_COLORS, sceneColor } from "./scenes";
   import { onScreen } from "./pointer";
 
@@ -11,8 +11,7 @@
     y,
     paint,
     sum,
-    earlier,
-    later,
+    go,
     close,
   }: {
     tr: boolean;
@@ -22,8 +21,8 @@
     y: number;
     paint: (color: string) => void;
     sum: () => void;
-    earlier?: (() => void) | null;
-    later?: (() => void) | null;
+    /// To the scene; the list goes there by a click.
+    go?: () => void;
     close: () => void;
   } = $props();
 
@@ -51,11 +50,8 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="scrim" onclick={close} oncontextmenu={(e) => (e.preventDefault(), close())}></div>
 <div class="menu" role="menu" tabindex="-1" aria-label={l("Sahne", "Scene")} {@attach ready} style:left="{x}px" style:top="{y}px" {onkeydown}>
+  {#if go}<button role="menuitem" onclick={act(go)}>{l("Sahneye git", "Go to the scene")}</button>{/if}
   <button role="menuitem" onclick={act(sum)}>{l("Özet yaz", "Write a summary")}</button>
-  {#if earlier !== undefined}
-    <button role="menuitem" disabled={!earlier} onclick={act(earlier ?? close)}>{l("Öne al", "Move earlier")}</button>
-    <button role="menuitem" disabled={!later} onclick={act(later ?? close)}>{l("Sona doğru al", "Move later")}</button>
-  {/if}
   <hr />
   {#each SCENE_COLORS as [c, t, e] (c)}
     <button class="paint" role="menuitemradio" aria-checked={color === c} style:--c={sceneColor(c, 0)} onclick={act(() => paint(c))}>{l(t, e)}</button>
@@ -106,10 +102,6 @@
   }
   .menu:focus {
     outline: none;
-  }
-  .menu button:disabled {
-    opacity: 0.45;
-    cursor: default;
   }
   hr {
     width: 100%;

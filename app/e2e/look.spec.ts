@@ -1,6 +1,6 @@
 // The new look and the old: each wears its own, and goes back to it.
 
-import { type Page } from "@playwright/test";
+import { type Locator, type Page } from "@playwright/test";
 import { clickIn, expect, onDisk, PLAY, sheet, test } from "./site";
 
 /// Settings changed as the interface does it, then the page opened again.
@@ -74,7 +74,7 @@ test("the new look writes, and every command is under More", async ({ site }) =>
 
   await page.getByRole("button", { name: "Ad üstte" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-names", "top");
-  await page.getByRole("button", { name: "Kartlar" }).click();
+  await page.getByRole("button", { name: "Mantar pano" }).click();
   await expect(page.locator(".board .card").first()).toBeVisible();
   await page.getByRole("button", { name: "Kişiler", exact: true }).click();
   await expect(page.locator(".board")).toHaveCount(0);
@@ -227,43 +227,139 @@ test("one scene shows alone, and what is hidden is safe", async ({ site }) => {
   await expect(text).toContainText("Son söz bu.");
 });
 
-test("the cards move, wear their scenes' colours and keep summaries", async ({ site }) => {
+test("the corkboard keeps cards, notes and threads where they are hung", async ({ site }) => {
   const path = site.play("ada", "kar-masali", PLAY.slice(0, PLAY.indexOf("\\begin{document}")) + SCENES);
   const page = await site.enter("ada");
   await wear(page, { screen: "new", tone: "night" });
-  await page.getByRole("button", { name: /Kar Masalı.*Yazmaya devam/ }).click();
-  await page.getByRole("button", { name: "Kartlar" }).click();
+  const board = async () => {
+    await page.getByRole("button", { name: /Kar Masalı.*Yazmaya devam/ }).click();
+    await page.getByRole("button", { name: "Mantar pano" }).click();
+  };
+  await board();
   const card = (title: string) => page.locator(".board .card", { hasText: title });
+  const pin = (title: string) => page.getByRole("button", { name: new RegExp(`${title}: `) });
+  const thread = (words: string) => page.getByRole("list", { name: "İpler" }).getByRole("button", { name: words, exact: true });
+  const middle = async (l: Locator) => {
+    const b = (await l.boundingBox())!;
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  };
+  type At = { x: number; y: number };
+  const drag = async (a: At, b: At) => {
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(b.x, b.y, { steps: 8 });
+    await page.mouse.up();
+  };
   const order = () => [...onDisk(path).matchAll(/^#sahne (\S+)/gm)].map((m) => m[1]);
+  await expect(page.locator(".board")).toHaveClass(/cork/);
   await expect(page.locator(".board .card b")).toHaveText(["1. Ev", "2. Bahçe", "3. Yol"]);
   await expect(card("Bahçe")).toContainText("Kısa bir söz.");
 
-  // Dragged past the last one, on its right half; then a step back by hand.
-  const box = (await card("Yol").boundingBox())!;
-  await card("Ev").dragTo(card("Yol"), { targetPosition: { x: box.width - 8, y: 60 } });
-  await expect.poll(order).toEqual(["Bahçe", "Yol", "Ev"]);
-  await expect(page.locator(".board .card b")).toHaveText(["1. Bahçe", "2. Yol", "3. Ev"]);
-  await card("Ev").locator(".pin").click();
-  await page.getByRole("menuitem", { name: "Öne al" }).click();
-  await expect.poll(order).toEqual(["Bahçe", "Ev", "Yol"]);
-  await expect(page.locator(".board .card b")).toHaveText(["1. Bahçe", "2. Ev", "3. Yol"]);
+  // Hung elsewhere, it stays there, and the play's order is as it was.
+  const from = await middle(card("Yol"));
+  await drag(from, { x: from.x + 60, y: from.y + 230 });
+  const near = async (title: string, at: At) => {
+    const m = await middle(card(title));
+    return Math.hypot(m.x - at.x, m.y - at.y) < 6;
+  };
+  await expect.poll(() => near("Yol", { x: from.x + 60, y: from.y + 230 })).toBe(true);
 
-  await card("Bahçe").locator(".pin").click();
-  await expect(page.getByRole("menuitem", { name: "Öne al" })).toBeDisabled();
+  // From pin to pin a thread, all of it kept though done at one go.
+  await drag(await middle(pin("Ev")), await middle(pin("Yol")));
+  await expect(page.getByRole("textbox", { name: "İpin yazısı" })).toBeFocused();
+  await page.keyboard.type("Kapı açık");
+  await page.getByRole("button", { name: "Mavi" }).click();
+  await page.getByRole("button", { name: "Kartların arkasına at" }).click();
+  await expect(page.getByRole("button", { name: "Kartların önüne al" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "İp" })).toHaveCount(0);
+  await expect(page.locator(".board")).toHaveCount(1);
+  await expect(thread("1. Ev – 3. Yol: Kapı açık")).toBeAttached();
+
+  // A note, by a double click where there is nothing; emptied, it goes.
+  const wall = (await page.locator(".wall").boundingBox())!;
+  const at = { x: wall.x + 200, y: wall.y + wall.height - 90 };
+  await page.mouse.dblclick(at.x, at.y);
+  await page.keyboard.type("Buzu kim kırdı?");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".card.note")).toHaveText("Buzu kim kırdı?");
+  await page.getByRole("button", { name: "+ Not" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".card.note")).toHaveCount(1);
+
+  // The pin's menu: colour and summary.
+  await pin("Bahçe").click();
   await page.getByRole("menuitemradio", { name: "Yeşil" }).click();
-  await expect(card("Bahçe")).toHaveAttribute("style", /--scene-green/);
-  await card("Yol").click({ button: "right" });
+  await expect(pin("Bahçe")).toHaveAttribute("style", /--scene-green/);
+  await pin("Bahçe").click();
   await page.getByRole("menuitem", { name: "Özet yaz" }).click();
   await expect(page.locator("form textarea")).toBeFocused();
-  await page.keyboard.type("Ada yola çıkar.");
+  await page.keyboard.type("Ada bahçeye çıkar.");
   await page.getByRole("button", { name: "Kaydet", exact: true }).click();
-  await expect(card("Yol")).toContainText("Ada yola çıkar.");
-  await expect(card("Yol")).not.toContainText("Son söz bu.");
+  await expect(card("Bahçe")).toContainText("Ada bahçeye çıkar.");
+  await expect(card("Bahçe")).not.toContainText("Kısa bir söz.");
 
-  // A click goes to the scene.
-  await card("Yol").click();
+  // The other wall, and everything where it was when the play is opened again.
+  await page.getByRole("button", { name: "Sade", exact: true }).click();
+  await expect(page.locator(".board")).toHaveClass(/plain/);
+  const yol = await middle(card("Yol"));
+  await page.keyboard.press("Control+s");
+  await expect.poll(() => onDisk(path)).toMatch(/^#sahne Yol %@k/m);
+  await page.reload();
+  await board();
+  await expect(page.locator(".board")).toHaveClass(/plain/);
+  await expect(thread("1. Ev – 3. Yol: Kapı açık")).toBeAttached();
+  await expect(page.locator(".card.note")).toHaveText("Buzu kim kırdı?");
+  await expect.poll(() => near("Yol", yol)).toBe(true);
+  expect(order()).toEqual(["Ev", "Bahçe", "Yol"]);
+
+  // Taken off, it goes; a double click goes to the scene.
+  await thread("1. Ev – 3. Yol: Kapı açık").evaluate((b: HTMLElement) => b.click());
+  await page.getByRole("button", { name: "İpi çıkar" }).click();
+  await expect(page.getByRole("list", { name: "İpler" })).toHaveCount(0);
+  await card("Yol").dblclick();
   await expect(page.locator(".board")).toHaveCount(0);
   await expect(page.locator(".row.scene").nth(2)).toHaveClass(/ on/);
+});
+
+test("a thread on the corkboard is taken by hand and dropped behind a card", async ({ site }) => {
+  site.play("ada", "kar-masali", PLAY.slice(0, PLAY.indexOf("\\begin{document}")) + SCENES);
+  const page = await site.enter("ada");
+  await wear(page, { screen: "new", tone: "day" });
+  await page.getByRole("button", { name: /Kar Masalı.*Yazmaya devam/ }).click();
+  await page.getByRole("button", { name: "Mantar pano" }).click();
+  const middle = async (l: Locator) => {
+    const b = (await l.boundingBox())!;
+    return [b.x + b.width / 2, b.y + b.height / 2] as const;
+  };
+  const a = await middle(page.locator(".pin").nth(0));
+  const b = await middle(page.locator(".pin").nth(2));
+  await page.mouse.move(...a);
+  await page.mouse.down();
+  await page.mouse.move(...b, { steps: 8 });
+  await page.mouse.up();
+  await page.keyboard.press("Escape");
+  // Where it hangs: the lowest point under the middle, found by its cursor.
+  const wall = page.locator(".wall");
+  const x = (a[0] + b[0]) / 2;
+  let y = a[1];
+  await expect(async () => {
+    y += 3;
+    await page.mouse.move(x, y);
+    await expect(wall).toHaveClass(/over/, { timeout: 60 });
+  }).toPass({ intervals: [0] });
+  await page.waitForTimeout(400);
+  const hold = async () => {
+    await page.mouse.down();
+    await page.mouse.move(x, y + 30, { steps: 5 });
+    await expect(page.locator(".card.under")).toHaveCount(1);
+    await page.mouse.up();
+  };
+  await hold();
+  await expect(page.locator(".hint")).toContainText("İp kartın arkasına geçti");
+  await page.getByRole("list", { name: "İpler" }).getByRole("button").evaluate((b: HTMLElement) => b.click());
+  await page.getByRole("button", { name: "Kartların önüne al" }).click();
+  await expect(page.locator(".hint")).toContainText("İp öne geldi");
 });
 
 test("the characters stand against the scenes, as long as those run", async ({ site }) => {

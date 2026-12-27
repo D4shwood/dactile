@@ -5,8 +5,8 @@
 use crate::notes::NoteCard;
 use crate::play::{BuildResult, Card, Change, Home, Open, Opened, Preview, Saved, Settings};
 use crate::{
-    casting, complete, cover, importing, notes, people, play, plays, scenes, shape, spell, summary,
-    view,
+    casting, complete, corkboard, cover, importing, notes, people, play, plays, scenes, shape,
+    spell, summary, view,
 };
 use dactile::config::Config;
 use dactile::notes::Notes;
@@ -490,6 +490,15 @@ pub fn scene_parts(app: &Shared, text: String) -> Res<Vec<shape::ScenePart>> {
 pub fn scene_color(app: &Shared, text: String, at: usize, color: String) -> Res<Option<Change>> {
     let (path, _) = sidecar(app)?;
     shape::set_color(&text, at, &color, &path).map_err(err)
+}
+
+pub fn corkboard(app: &Shared, text: String) -> Res<corkboard::Wall> {
+    Ok(corkboard::wall(&text, &sidecar(app)?.1))
+}
+
+pub fn corkboard_edit(app: &Shared, text: String, edit: corkboard::Edit) -> Res<Vec<Change>> {
+    let (path, _) = sidecar(app)?;
+    corkboard::edit(&text, &edit, &path).map_err(err)
 }
 
 pub fn scene_split(app: &Shared, text: String, at: usize) -> Res<people::Made> {
@@ -1034,6 +1043,8 @@ commands! {
         summary_set(text: String, at: usize, summary: String);
         scene_parts(text: String);
         scene_color(text: String, at: usize, color: String);
+        corkboard(text: String);
+        corkboard_edit(text: String, edit: corkboard::Edit);
         scene_split(text: String, at: usize);
         docx_export(path: String, text: String);
         notes_pdf(text: String);

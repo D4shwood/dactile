@@ -4,6 +4,7 @@
 pub mod casting;
 pub mod commands;
 pub mod complete;
+pub mod corkboard;
 pub mod cover;
 pub mod importing;
 pub mod notes;

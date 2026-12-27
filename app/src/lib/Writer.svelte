@@ -9,7 +9,7 @@
   import { Live, type Link, type RoomInfo } from "./live";
   import { redo, selectAll, undo } from "@codemirror/commands";
   import { openSearchPanel } from "@codemirror/search";
-  import { beforeClose, type Head, api, type BuildResult, type Card, type Files, type Memo, type Opened, type ScenePart, type Settings } from "./api";
+  import { beforeClose, type Head, api, type BoardEdit, type BuildResult, type Card, type Files, type Memo, type Opened, type ScenePart, type Settings } from "./api";
   import { focus, markLine, neighbours, selectShown, setCards, setDim, setFocus, type Unit } from "./focus";
   import { blockAt, currentView, extensions, insertSnippet, typeBackslash, coverClicked, openCover, pasteText, wrapSelection, unwrapSelection, setNumbers, setSource, setView } from "./editor";
   import type { Act } from "./ribbon";
@@ -38,7 +38,7 @@
   import Pdf from "./Pdf.svelte";
   import type { Spots } from "./pdf/places";
   import Board from "./Board.svelte";
-  import Cards from "./Cards.svelte";
+  import Corkboard from "./Corkboard.svelte";
   import Notes from "./Notes.svelte";
   import FileList from "./FileList.svelte";
   import LookForm from "./LookForm.svelte";
@@ -437,6 +437,24 @@
   async function openBoard() {
     cards = await api.board(view.state.doc.toString());
     board = !board;
+  }
+
+  /// What is done on the corkboard. A scene it needs an id for is given one
+  /// in the text; when others write meanwhile it is asked again of the play
+  /// as it is now.
+  async function hang(make: () => Promise<BoardEdit>) {
+    try {
+      for (let n = 0; n < 5; n++) {
+        const doc = view.state.doc;
+        const changes = await api.corkboardEdit(doc.toString(), await make());
+        if (!changes.length) return;
+        if (view.state.doc !== doc) continue;
+        for (const c of changes) view.dispatch({ changes: { from: c.from, to: c.to, insert: c.insert }, userEvent: "input.board" });
+        return await refresh(true);
+      }
+    } catch (e) {
+      say(String(e), true);
+    }
   }
 
   async function move(card: number, to: number) {
@@ -1148,7 +1166,20 @@
         {/snippet}
       </Page>
       {#if board && modern}
-        <Cards {tr} {cards} {parts} {locked} {move} {paint} sum={sums.of} open={at} summaries={sceneNotes} />
+        <Corkboard
+          {tr}
+          {cards}
+          {parts}
+          {locked}
+          {paint}
+          summaries={sceneNotes}
+          look={look.settings.board}
+          wear={(b) => look.set("board", b)}
+          load={() => api.corkboard(view.state.doc.toString())}
+          edit={hang}
+          sum={sums.of}
+          open={at}
+        />
       {:else if board}
         <Board {tr} {cards} {move} open={at} close={() => (board = false)} summaries={sceneNotes} />
       {:else if memo}
