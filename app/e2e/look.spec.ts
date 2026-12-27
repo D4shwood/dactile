@@ -343,7 +343,7 @@ test("a thread on the corkboard is pulled by hand and swings back", async ({ sit
   // It goes behind the cards, one of them in the middle; brought in front.
   await page.getByRole("button", { name: "Kartların önüne al" }).click();
   await page.keyboard.press("Escape");
-  const path = () => page.locator("svg.front path").last().getAttribute("d");
+  const path = () => page.locator("svg.front path").first().getAttribute("d");
   const still = await path();
   // Its middle, found by the cursor.
   const x = (a[0] + b[0]) / 2;

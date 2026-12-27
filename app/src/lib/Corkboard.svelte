@@ -47,7 +47,7 @@
   const W = 200;
   const H = 134;
   /// Where the pin goes through, on the card.
-  const PIN = { x: W / 2, y: 5 };
+  const PIN = { x: W / 2, y: 9 };
   /// The colours a thread can be, core's names.
   /// The last is the string's on cork, by day and by night.
   const DYES: [string, string, string, string][] = [
@@ -242,7 +242,10 @@
     const r = ropes.get(key);
     if (!r) return;
     const d = r.path;
-    for (const line of lines.get(key)?.children ?? []) line.setAttribute("d", d);
+    const g = lines.get(key);
+    // Its twist is seen when it hangs still, and costs most to draw.
+    g?.classList.toggle("moving", !r.still);
+    for (const line of g?.children ?? []) if (r.still || !line.classList.contains("twist")) line.setAttribute("d", d);
     const paper = papers.get(key);
     if (!paper) return;
     const p = r.middle(hung.map(edges));
@@ -320,17 +323,36 @@
     return best;
   }
 
+  /// A mouse tells where it is many times a frame; once is enough. `now`
+  /// does what is still waiting.
+  function perFrame(f: (e: PointerEvent) => void) {
+    let e: PointerEvent | null = null;
+    let id = 0;
+    const now = () => {
+      cancelAnimationFrame(id);
+      id = 0;
+      const was = e;
+      e = null;
+      if (was) f(was);
+    };
+    const on = (m: PointerEvent) => {
+      e = m;
+      id ||= requestAnimationFrame(now);
+    };
+    return Object.assign(on, { now });
+  }
+
   let over = $state(false);
   let last: Point | null = null;
   /// A hand going by moves the strings, and one within reach can be taken.
-  function pass(e: PointerEvent) {
+  const pass = perFrame((e) => {
     if (e.buttons || e.pointerType !== "mouse" || !inner) return;
     const p = at(e);
     if (last && !calm.matches) for (const r of ropes.values()) r.brush(p, p.x - last.x, p.y - last.y);
     last = p;
     over = !onControl(e.target) && !!reach(p, 8);
     wake();
-  }
+  });
   const onControl = (t: EventTarget | null) => !!(t as HTMLElement).closest?.(".pin, .tied, textarea.on, .note button");
 
   /// The card a pulled string would be tied to, or a held one thrown behind.
@@ -349,15 +371,16 @@
     const on = view!;
     on.setPointerCapture(e.pointerId);
     busy = true;
-    const move = (m: PointerEvent) => {
+    const move = perFrame((m) => {
       const p = at(m);
       moved ||= Math.hypot(p.x - from.x, p.y - from.y) > 4;
       if (!moved) return;
       r.hold(t, p);
       under = (!locked && cardUnder(p)?.id) || null;
       wake();
-    };
+    });
     const up = (m: PointerEvent) => {
+      move.now();
       on.removeEventListener("pointermove", move);
       on.removeEventListener("pointerup", up);
       on.removeEventListener("pointercancel", up);
@@ -434,7 +457,7 @@
     let moved = false;
     let before = e.clientX;
     el.setPointerCapture(e.pointerId);
-    const move = (m: PointerEvent) => {
+    const move = perFrame((m) => {
       if (!moved && (locked || Math.hypot(m.clientX - from.x, m.clientY - from.y) < 5)) return;
       if (!moved) {
         // On top of the others from now on.
@@ -445,8 +468,9 @@
       h.y = Math.max(0, y + m.clientY - from.y);
       if (!calm.matches) swing = swing * 0.7 + Math.max(-7, Math.min(7, (m.clientX - before) * 0.5)) * 0.3;
       before = m.clientX;
-    };
+    });
     const up = (m: PointerEvent) => {
+      move.now();
       el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerup", up);
       el.removeEventListener("pointercancel", up);
@@ -489,14 +513,15 @@
     const from = { x: e.clientX, y: e.clientY };
     let moved = false;
     el.setPointerCapture(e.pointerId);
-    const move = (m: PointerEvent) => {
+    const move = perFrame((m) => {
       if (!moved && Math.hypot(m.clientX - from.x, m.clientY - from.y) < 5) return;
       moved = busy = true;
       loose = { from: h.id, to: at(m) };
       const c = cardUnder(loose.to);
       under = c && c.id !== h.id ? c.id : null;
-    };
+    });
     const up = (m: PointerEvent) => {
+      move.now();
       el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerup", up);
       el.removeEventListener("pointercancel", up);
@@ -602,13 +627,35 @@
 
 {#snippet string(key: string, color: string, faint: boolean)}
   <g class={{ faint }} style:--c={cork ? strung(color) : sceneColor(color, 0)} {@attach drawn(lines, key)}>
-    {#if cork}<path class="shade" /><path class="edge" />{/if}
+    {#if cork}<path class="edge" />{/if}
     <path />
     {#if cork}<path class="twist" />{/if}
   </g>
 {/snippet}
+<!-- A push pin, its point where the threads are tied: needle, collar, waist
+     and head in the scene's colour, the light and the dark laid over it. -->
+{#snippet pushpin()}
+  <svg class="pushpin" viewBox="-17 -30 40 40" aria-hidden="true">
+    <g transform="rotate(24)">
+      <path d="M-.9 -5 L.9 -5 L.6 0 L-.6 0Z" fill="url(#pin-steel)" />
+      <g transform="translate(0 5)">
+        {#each ["var(--c, #d9d4c8)", "url(#pin-round)"] as fill (fill)}
+          <path {fill} d="M-6 -9.6 A6 2.5 0 0 0 6 -9.6 L6 -10.6 A6 2.5 0 0 0 -6 -10.6Z" />
+        {/each}
+        <ellipse cx="0" cy="-10.6" rx="6" ry="2.5" fill="var(--c, #d9d4c8)" />
+        <ellipse cx="0" cy="-10.6" rx="6" ry="2.5" fill="rgba(0, 0, 0, 0.2)" />
+        {#each ["var(--c, #d9d4c8)", "url(#pin-round)"] as fill (fill)}
+          <path {fill} d="M-3.4 -10.4 C-2.5 -13.5 -2.7 -16 -4.2 -19 L4.2 -19 C2.7 -16 2.5 -13.5 3.4 -10.4 A3.4 1.4 0 0 1 -3.4 -10.4Z" />
+          <path {fill} d="M-6.8 -21.4 L-6.8 -19.6 A6.8 2.9 0 0 0 6.8 -19.6 L6.8 -21.4Z" />
+        {/each}
+        <ellipse cx="0" cy="-21.4" rx="6.8" ry="2.9" fill="var(--c, #d9d4c8)" />
+        <ellipse cx="0" cy="-21.4" rx="6.8" ry="2.9" fill="url(#pin-top)" />
+      </g>
+    </g>
+  </svg>
+{/snippet}
 {#snippet strings(front: boolean)}
-  <svg class={{ front }} aria-hidden="true">
+  <svg class={["strings", { front }]} aria-hidden="true">
     {#each threads.filter((t) => t.front === front) as t (name(t))}
       {#key cork}{@render string(name(t), t.color, dim(t))}{/key}
     {/each}
@@ -617,6 +664,25 @@
 {/snippet}
 
 <div class={["board", look]}>
+  {#if cork}
+    <svg class="unseen" aria-hidden="true">
+      <linearGradient id="pin-round">
+        <stop offset="0" stop-color="#000" stop-opacity="0.16" />
+        <stop offset="0.24" stop-color="#fff" stop-opacity="0.62" />
+        <stop offset="0.42" stop-color="#fff" stop-opacity="0.08" />
+        <stop offset="1" stop-color="#000" stop-opacity="0.5" />
+      </linearGradient>
+      <linearGradient id="pin-top" x1="0" y1="0" x2="1" y2="0.6">
+        <stop offset="0" stop-color="#fff" stop-opacity="0.7" />
+        <stop offset="0.55" stop-color="#fff" stop-opacity="0.18" />
+        <stop offset="1" stop-color="#000" stop-opacity="0.12" />
+      </linearGradient>
+      <linearGradient id="pin-steel">
+        <stop offset="0" stop-color="#c9c9c6" />
+        <stop offset="1" stop-color="#4c4a46" />
+      </linearGradient>
+    </svg>
+  {/if}
   <div class="bar">
     {#if !locked}<button class="add" onclick={pinHere}>+ {l("Not", "Note")}</button>{/if}
     <span class="hint" role="status">{hint}</span>
@@ -692,7 +758,7 @@
             {#if h.id !== NEW}
               {const p = $derived(partOf(h))}
               <button
-                class={["pin", { under: under === h.id }]}
+                class={["pin", { under: under === h.id, carried: carried === h.id }]}
                 style:transform="translate({h.x + PIN.x}px, {h.y + PIN.y}px)"
                 style:--c={p && sceneColor(p.color, h.scene!)}
                 disabled={locked}
@@ -700,7 +766,7 @@
                 aria-label={p ? l(`${named(h)}: rengi, özeti`, `${named(h)}: its colour, summary`) : l(`${named(h)}: yaz`, `${named(h)}: write`)}
                 onpointerdown={(e) => pull(e, h)}
                 onkeydown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), offer(h, e.currentTarget))}
-              ></button>
+              >{#if cork}{@render pushpin()}{/if}</button>
             {/if}
           {/each}
         </div>
@@ -813,24 +879,11 @@
   .wall.over .card {
     cursor: grab;
   }
-  /* Real cork's grain, a tile that meets itself, in a wooden frame with the
-     light from the upper left; dimmed when the rest is. */
+  /* Real cork's grain, a tile that meets itself, in a wooden frame; dimmed
+     when the rest is. Nothing on it throws a shadow. */
   .cork .place {
     border: 11px solid;
     border-color: #80573a #6a4529 #5b3a21 #744d31;
-    box-shadow: inset 0 0 0 1px #3a2412;
-  }
-  .cork .place::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: 7;
-    background: radial-gradient(130% 120% at 22% 0%, rgba(255, 244, 220, 0.13), rgba(255, 244, 220, 0) 45%, rgba(30, 16, 4, 0.13));
-    box-shadow:
-      inset 0 0 0 1px rgba(40, 22, 8, 0.7),
-      inset 3px 6px 9px rgba(30, 16, 4, 0.5),
-      inset -1px -1px 4px rgba(30, 16, 4, 0.3);
-    pointer-events: none;
   }
   .cork .wall {
     background: url("./cork.webp") 0 0 / 640px local #b08a5e;
@@ -847,14 +900,14 @@
   }
   /* Threads, cards and pins each drawn apart: a thread that swings has
      nothing drawn again but itself, and neither has a card that is carried. */
-  svg,
+  .strings,
   .layer {
     position: absolute;
     top: 0;
     left: 0;
     will-change: transform;
   }
-  svg {
+  .strings {
     width: 100%;
     height: 100%;
     pointer-events: none;
@@ -866,32 +919,30 @@
   .pins {
     z-index: 4;
   }
-  svg.front {
+  .strings.front {
     z-index: 3;
   }
-  path {
+  .strings path {
     fill: none;
     stroke: var(--c);
     stroke-width: 2;
     stroke-linecap: round;
   }
-  .cork path {
+  .cork .strings path {
     stroke-width: 2.6;
   }
   .cork .edge {
     stroke: color-mix(in srgb, var(--c) 60%, #1a0c04);
     stroke-width: 3.8;
   }
-  .cork .shade {
-    stroke: rgba(20, 10, 0, 0.24);
-    stroke-width: 4.6;
-    transform: translate(2px, 5px);
-  }
   .cork .twist {
     stroke: rgba(255, 255, 255, 0.24);
     stroke-width: 1.6;
     stroke-linecap: butt;
     stroke-dasharray: 1.6 3.4;
+  }
+  .moving .twist {
+    display: none;
   }
   g.faint,
   .paper.faint {
@@ -902,6 +953,7 @@
     top: 0;
     left: 0;
     z-index: 3;
+    will-change: transform;
     pointer-events: none;
     padding: 1px 8px;
     font-size: 13px;
@@ -911,7 +963,6 @@
   .cork .paper {
     color: #161616;
     background: #fbfaf5;
-    box-shadow: 0 1px 2px rgba(20, 10, 0, 0.4);
   }
   .card {
     position: absolute;
@@ -922,9 +973,9 @@
     flex-direction: column;
     width: var(--w);
     height: var(--h);
-    padding: 22px 15px 10px;
+    padding: 24px 15px 9px;
     background: color-mix(in srgb, var(--page) 90%, var(--chrome-fg));
-    transform-origin: 50% 5px;
+    transform-origin: 50% 9px;
     cursor: grab;
     touch-action: none;
   }
@@ -1007,20 +1058,12 @@
   /* Paper on cork is paper by day and by night. */
   .cork .card {
     color: #1a1a1a;
-    background: linear-gradient(168deg, #fffefa, #f7f4ea 70%, #efebdd);
-    box-shadow:
-      0 1px 1px rgba(20, 10, 0, 0.4),
-      1px 3px 5px rgba(20, 10, 0, 0.22),
-      2px 15px 11px -9px rgba(20, 10, 0, 0.55);
-  }
-  .cork .card.carried {
-    box-shadow:
-      0 1px 2px rgba(20, 10, 0, 0.25),
-      8px 22px 26px rgba(20, 10, 0, 0.36);
+    background: #fbfaf5;
+    border: 1px solid #d9d2c0;
   }
   .cork .note {
-    background: linear-gradient(172deg, #f5dc6a, #fce98d 16%, #fbe67f 72%, #f3d968);
-    border: 0;
+    background: #fbe88a;
+    border-color: #d8c25c;
   }
   .cork .card .first,
   .cork .card i {
@@ -1050,17 +1093,24 @@
   .pin.under::after {
     inset: 7px;
   }
-  /* A push pin from above: its foot, its head, and the shadow it throws. */
+  .pin.carried {
+    will-change: transform;
+  }
   .cork .pin::after {
-    inset: 8px;
-    background:
-      radial-gradient(circle at 37% 30%, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0) 16%),
-      radial-gradient(circle at 44% 42%, rgba(255, 255, 255, 0.3) 24%, rgba(0, 0, 0, 0.3) 37%, rgba(0, 0, 0, 0) 45%),
-      radial-gradient(circle at 42% 38%, rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0) 52%, rgba(0, 0, 0, 0.42) 74%),
-      var(--c, #d9d4c8);
-    box-shadow:
-      1px 1px 1px rgba(20, 10, 0, 0.5),
-      4px 7px 5px rgba(20, 10, 0, 0.42);
+    content: none;
+  }
+  .pushpin {
+    position: absolute;
+    top: -19px;
+    left: -3px;
+    width: 48px;
+    height: 48px;
+    pointer-events: none;
+    transform-origin: 20px 36px;
+  }
+  .pin:hover:not(:disabled) .pushpin,
+  .pin.under .pushpin {
+    transform: scale(1.14);
   }
   .tied {
     position: absolute;
