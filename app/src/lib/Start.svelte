@@ -769,6 +769,10 @@
             {l(t, e)}
           </label>
         {/each}
+        <label class={["ui-card", { on: look.screen === "new" }]}>
+          <input type="checkbox" checked={look.screen === "new"} onchange={(e) => setLook("screen", e.currentTarget.checked ? "new" : "classic")} />
+          {l("Yeni görünümü dene (yapım aşamasında)", "Try the new look (still being made)")}
+        </label>
       </div>
       <LookForm {tr} {look} set={setLook} />
       {#if lookError}<p class="error">{lookError}</p>{/if}

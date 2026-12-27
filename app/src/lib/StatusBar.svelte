@@ -32,6 +32,7 @@
     link: Link;
     dirty: boolean;
     zoom: number;
+    /// Empty in the new look, which has no ribbon either.
     theme: string;
     takePen: () => void;
     dropPen: () => void;
@@ -72,8 +73,10 @@
     <span class="muted">{dirty ? l("kaydedilmedi", "unsaved") : l("kaydedildi", "saved")}</span>
   {/if}
   <button class="zoom" title="Ctrl+0" onclick={resetZoom}>{zoom}%</button>
-  <span class="muted">{theme}</span>
-  <span class="muted">Alt: {l("şerit harfleri", "ribbon letters")}</span>
+  {#if theme}
+    <span class="muted">{theme}</span>
+    <span class="muted">Alt: {l("şerit harfleri", "ribbon letters")}</span>
+  {/if}
 </footer>
 
 <style>
@@ -86,6 +89,12 @@
     font-size: 12px;
     background: var(--chrome);
     border-top: 1px solid var(--chrome-line);
+  }
+  .status > * {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .status .grow {
     flex: 1;

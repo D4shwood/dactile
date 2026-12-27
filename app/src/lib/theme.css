@@ -35,6 +35,9 @@
   --on-claret: #fbf6ee;
   --link: #a03a40;
   --selection: #d2c4a6;
+  /* A highlighter over the line being written, and its full colour. */
+  --marker: #f0dfae;
+  --mark: #c9a02c;
 
   --serif: "EB Garamond", "Libertinus Serif", "Noto Serif", "DejaVu Serif", Georgia, serif;
   --sans: "Inter", "Noto Sans", "Cantarell", system-ui, sans-serif;
@@ -111,6 +114,15 @@ textarea {
 :root[data-mode="dark"] {
   --sh-1: 0 1px 2px rgba(0, 0, 0, 0.5);
   --sh-2: 0 8px 28px rgba(0, 0, 0, 0.55);
+}
+
+/* The new look is flat and square. */
+:root[data-screen="new"] {
+  --r-sm: 0;
+  --r-md: 0;
+  --r-lg: 0;
+  --sh-1: none;
+  --sh-2: none;
 }
 
 .ui-btn {

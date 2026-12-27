@@ -10,7 +10,7 @@
   import { redo, selectAll, undo } from "@codemirror/commands";
   import { openSearchPanel } from "@codemirror/search";
   import { beforeClose, type Head, api, type BuildResult, type Card, type Files, type Memo, type Opened, type Settings } from "./api";
-  import { focus, setCards, setDim, setFocus } from "./focus";
+  import { focus, markLine, setCards, setDim, setFocus } from "./focus";
   import { blockAt, currentView, extensions, insertSnippet, typeBackslash, coverClicked, openCover, pasteText, wrapSelection, unwrapSelection, setNumbers, setSource, setView } from "./editor";
   import type { Act } from "./ribbon";
   import { closeMenu, nextWord, recheck, showMenu, spelling } from "./spelling";
@@ -27,6 +27,7 @@
   import { summaries } from "./summaries";
   import CharacterFormView from "./CharacterForm.svelte";
   import Ribbon from "./Ribbon.svelte";
+  import TopLine from "./TopLine.svelte";
   import { drag as dragPointer } from "./pointer";
   import Keys from "./Keys.svelte";
   import Guide from "./Guide.svelte";
@@ -59,7 +60,7 @@
 
   let host = $state<HTMLDivElement>();
   let view: EditorView;
-  let ribbon: Ribbon | undefined = $state();
+  let ribbon: Ribbon | TopLine | undefined = $state();
   let version = $state("");
   let dirty = $state(false);
   /// A project's play, written live with the others: its room (`live.ts`).
@@ -201,6 +202,8 @@
   const cover = new PlayCover(desk, cast.call, first.cover_last ?? {});
   const look = new PlayLook(desk, first);
   const sums = new PlaySummaries(desk);
+  /// The new look: one line of words at the top, no ribbon.
+  const modern = $derived(look.settings.screen === "new");
 
   /// Why the play is read only: a reader of its project, or someone else
   /// writes it.
@@ -614,7 +617,19 @@
         say(typewriter ? l("Daktilo: imleç ortada kalır.", "Typewriter: the cursor stays in the middle.") : l("Daktilo kapalı.", "Typewriter off."));
         break;
       case "theme":
-        look.nextTheme();
+        if (modern) look.turnTone();
+        else look.nextTheme();
+        break;
+      case "names":
+        look.set("names", look.settings.names === "top" ? "side" : "top");
+        break;
+      case "classic":
+        look.set("screen", "classic");
+        break;
+      case "text":
+        // Back to the page from whatever covers it.
+        board = casting = false;
+        memo = null;
         break;
       case "fold":
         folded = !folded;
@@ -910,6 +925,7 @@
           }),
           summaries,
           focus,
+          markLine,
           mouse,
           spelling({
             tr: () => tr,
@@ -980,7 +996,23 @@
 
 <svelte:window onkeydown={onkey} />
 
-<div class="writer">
+<div class={["writer", { modern }]}>
+  {#if modern}
+    <TopLine
+      bind:this={ribbon}
+      {tr}
+      name={opened.name.replace(/\.tex$/, "")}
+      {dirty}
+      section={board ? "board" : casting || memo ? "casting" : "text"}
+      single={focused}
+      onTop={look.settings.names === "top"}
+      dark={look.dark}
+      notes={notes.fresh}
+      {side}
+      {run}
+      file={() => openBackstage("info")}
+    />
+  {:else}
   <Ribbon
     font={look.font}
     fonts={installedFonts(look.font)}
@@ -1003,6 +1035,7 @@
       requestAnimationFrame(() => view.requestMeasure());
     }}
   />
+  {/if}
 
   {#if files?.temporary && !tempSeen}
     <Temporary
@@ -1176,7 +1209,7 @@
     {link}
     {dirty}
     zoom={look.zoom}
-    theme={look.theme}
+    theme={modern ? "" : look.theme}
     takePen={() => live?.takePen()}
     dropPen={() => live?.dropPen()}
     again={() => close(opened.path)}
@@ -1262,6 +1295,12 @@
     display: flex;
     flex-direction: column;
     height: 100%;
+  }
+  /* The words under the thumb (TopLine.svelte) keep their place. */
+  @media (max-width: 900px) {
+    .modern {
+      padding-bottom: 44px;
+    }
   }
   .body {
     flex: 1;

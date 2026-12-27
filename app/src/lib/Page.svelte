@@ -536,6 +536,110 @@
     font: 11px var(--sans);
     color: var(--faint);
   }
+  /* ---- the new look (look.ts): no sheet on a desk, all that is said from
+     one straight edge, the names in the margin before it ---- */
+  :global(:root[data-screen="new"]) .desk {
+    padding-top: 12px;
+    background: var(--page);
+  }
+  :global(:root[data-screen="new"]) .page {
+    box-shadow: none;
+  }
+  :global(:root[data-screen="new"] .cm-marker) {
+    background: var(--marker);
+    box-shadow:
+      0.25em 0 var(--marker),
+      -0.25em 0 var(--marker);
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+  :global(:root[data-screen="new"]) .page :global(.cm-cursor) {
+    border-left-color: var(--fg);
+  }
+  :global(:root[data-screen="new"]) .page:not(.source) :global(.cm-c-name) {
+    padding-right: 1.4em;
+    box-sizing: border-box;
+    text-align: right;
+    font-weight: 700;
+    letter-spacing: 0;
+    width: calc(8.5em / 0.82);
+    /* The space after the command stands in the margin, not before the speech. */
+    margin-right: -0.32em;
+  }
+  /* A line shown as it is typed keeps to the speech's edge. */
+  :global(:root[data-screen="new"]) .page:not(.source) :global(.cm-line.cm-raw) {
+    padding-left: calc(8.5em / 0.82);
+    background: var(--marker);
+  }
+  :global(:root[data-screen="new"] .cm-raw .cm-marker) {
+    background: none;
+    box-shadow: none;
+  }
+  :global(:root[data-screen="new"]) .page:not(.source) :global(:is(.cm-b-direction, .cm-b-stage, .cm-b-middir, .cm-b-act, .cm-b-scene):not(.cm-raw)) {
+    padding-left: 8.5em;
+    padding-right: 0;
+    text-align: left;
+    text-indent: 0;
+  }
+  :global(:root[data-screen="new"]) .page :global(.cm-c-act) {
+    margin: 1.4em 0 0;
+    font-size: 1em;
+    font-weight: 400;
+    letter-spacing: 0;
+    color: var(--muted);
+  }
+  :global(:root[data-screen="new"]) .page :global(.cm-c-scene) {
+    margin: 1em 0 0.5em;
+    font-size: 1.45em;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+  :global(:root[data-screen="new"]) .page :global(.cm-summary) {
+    max-width: none;
+    margin: 0;
+    padding-left: calc(8.5em / 0.9);
+    text-align: left;
+    color: var(--muted);
+  }
+  :global(:root[data-screen="new"][data-names="top"]) .page:not(.source) :global(.cm-b-line) {
+    text-indent: 0;
+  }
+  :global(:root[data-screen="new"][data-names="top"]) .page:not(.source) :global(.cm-c-name) {
+    /* Room for the space after the command: the speech starts at the edge. */
+    width: calc(100% - 0.6em);
+    margin: 0;
+    padding: 0.4em 0 0;
+    text-align: left;
+  }
+  @media (max-width: 720px) {
+    :global(:root[data-screen="new"]) .page {
+      width: auto;
+      max-width: none;
+      padding: 1em 14px;
+    }
+    :global(:root[data-screen="new"]) .page :global(.cm-line[data-n])::before {
+      content: none;
+    }
+    :global(:root[data-screen="new"]) .page:not(.source) :global(.cm-b-line) {
+      padding-left: 5em;
+      text-indent: -5em;
+    }
+    :global(:root[data-screen="new"][data-names="top"]) .page:not(.source) :global(.cm-b-line) {
+      text-indent: 0;
+    }
+    :global(:root[data-screen="new"]) .page:not(.source) :global(.cm-line.cm-raw) {
+      padding-left: calc(5em / 0.82);
+    }
+    :global(:root[data-screen="new"][data-names="side"]) .page:not(.source) :global(.cm-c-name) {
+      width: calc(5em / 0.7);
+      padding-right: 0.8em;
+      font-size: 0.7em;
+      overflow-wrap: anywhere;
+    }
+    :global(:root[data-screen="new"]) .page:not(.source) :global(:is(.cm-b-direction, .cm-b-stage, .cm-b-middir, .cm-b-act, .cm-b-scene):not(.cm-raw)) {
+      padding-left: 5em;
+    }
+  }
   .page :global(.cm-panels) {
     background: var(--chrome);
     color: var(--chrome-fg);

@@ -289,6 +289,34 @@
   .edge:hover {
     background: var(--chrome-line);
   }
+  :global(:root[data-screen="new"]) .scene-list {
+    font-size: 14px;
+    background: var(--chrome);
+    border-right: 0;
+  }
+  :global(:root[data-screen="new"]) .bar {
+    font-size: 13px;
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  :global(:root[data-screen="new"]) .go {
+    padding-block: 5px;
+    color: var(--chrome-fg);
+  }
+  :global(:root[data-screen="new"]) .row.top .go {
+    color: var(--chrome-muted);
+    font-weight: 400;
+  }
+  :global(:root[data-screen="new"]) .row {
+    border-radius: 0;
+  }
+  :global(:root[data-screen="new"]) .row.on {
+    background: var(--chrome-2);
+  }
+  :global(:root[data-screen="new"]) .row.on .go {
+    font-weight: 700;
+  }
   .rail {
     position: absolute;
     inset: 0 auto 0 0;

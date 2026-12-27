@@ -2,7 +2,7 @@
 // zoom and theme (which have keys of their own), and the play's own font.
 import { api, type Look, type Settings } from "./api";
 import { PRESETS } from "./color";
-import { applyLook, pickLook } from "./look";
+import { applyLook, lookSeed, pickLook } from "./look";
 import type { Desk } from "./desk";
 
 /// What the theme key cycles through: the ready themes.
@@ -60,11 +60,22 @@ export class PlayLook {
     api.set("theme", t);
   };
 
+  /// The look is a dark one now.
+  get dark(): boolean {
+    return lookSeed(this.settings).mode === "dark";
+  }
+
+  /// The new look from day to night and back.
+  turnTone = () => this.set("tone", this.dark ? "day" : "night");
+
   nextTheme = () => this.setTheme(THEMES[(THEMES.indexOf(this.theme) + 1) % THEMES.length]);
 
   set = <K extends keyof Look>(key: K, value: Look[K]) => {
-    if (key === "theme") this.setTheme(value as string);
-    else if (key === "page_zoom") this.setZoom(value as number);
+    if (key === "theme") {
+      this.setTheme(value as string);
+      // A theme picked in the new look is worn there too.
+      if (this.rest.screen === "new" && this.rest.tone !== "own") this.set("tone", "own");
+    } else if (key === "page_zoom") this.setZoom(value as number);
     else {
       this.rest[key] = value;
       this.apply();

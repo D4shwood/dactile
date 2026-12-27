@@ -1,7 +1,7 @@
 // The new look and the old: each wears its own, and goes back to it.
 
 import { type Page } from "@playwright/test";
-import { expect, test } from "./site";
+import { clickIn, expect, onDisk, sheet, test } from "./site";
 
 /// Settings changed as the interface does it, then the page opened again.
 async function wear(page: Page, settings: Record<string, string>) {
@@ -47,4 +47,44 @@ test("the new look brings its font and follows the system's day and night", asyn
   await wear(page, { screen: "classic" });
   expect(await loaded(page)).toEqual([]);
   expect(await style(page, "--page")).toBe(old);
+});
+
+test("the new look writes, and every command is under More", async ({ site }) => {
+  const path = site.play("ada", "kar-masali");
+  const page = await site.enter("ada");
+  await wear(page, { screen: "new", tone: "night" });
+  await page.getByRole("button", { name: /Kar Masalı.*Yazmaya devam/ }).click();
+
+  // What is said is marked where the cursor is; the name before it is not.
+  await clickIn(page, "Rüzgâr açtı");
+  await expect(page.locator(".cm-marker")).toHaveText("Rüzgâr açtı, kar getirdi.");
+  await page.keyboard.press("End");
+  await page.keyboard.type(" Bak.");
+  await expect(page.locator(".cm-marker")).toHaveText("Rüzgâr açtı, kar getirdi. Bak.");
+
+  // Alt alone opens the list, with the search ready.
+  await page.keyboard.press("Alt");
+  await expect(page.getByPlaceholder("Komut ara")).toBeFocused();
+  await expect(page.getByRole("button", { name: "Sahne yönergesi" })).toBeVisible();
+  await page.keyboard.type("replik içi");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("güler");
+  await page.keyboard.press("Control+s");
+  await expect.poll(() => onDisk(path)).toContain("\\ba Rüzgâr açtı, kar getirdi. Bak.\\ic{güler}\n");
+
+  await page.getByRole("button", { name: "Ad üstte" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-names", "top");
+  await page.getByRole("button", { name: "Kartlar" }).click();
+  await expect(page.locator(".board .card").first()).toBeVisible();
+  await page.getByRole("button", { name: "Kişiler", exact: true }).click();
+  await expect(page.locator(".board")).toHaveCount(0);
+  await page.getByRole("button", { name: "Metin" }).click();
+  await expect(sheet(page)).toBeVisible();
+  await page.getByRole("button", { name: "Gündüz" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-mode", "light");
+
+  // And the old look is one press away.
+  await page.getByRole("button", { name: "Daha" }).click();
+  await page.getByRole("button", { name: "Eski görünüme dön" }).click();
+  await expect(page.getByRole("button", { name: "⌂" })).toBeVisible();
 });

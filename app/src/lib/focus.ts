@@ -86,6 +86,26 @@ function here(state: EditorState, f: Focus): DecorationSet {
   return Decoration.set(out);
 }
 
+const marker = Decoration.mark({ class: "cm-marker" });
+
+/// The new look's highlighter: over what is said on the cursor's line, not
+/// over the speaker's name, and not while something is selected.
+export const markLine = StateField.define<DecorationSet>({
+  create: (state) => marked(state),
+  update: (deco, tr) => (tr.docChanged || tr.selection || currentView(tr.state) !== currentView(tr.startState) ? marked(tr.state) : deco),
+  provide: (f) => EditorView.decorations.from(f),
+});
+
+function marked(state: EditorState): DecorationSet {
+  const at = state.selection.main;
+  if (!at.empty) return Decoration.none;
+  const line = state.doc.lineAt(at.head);
+  const cls = blockAt(currentView(state), at.head)?.cls;
+  if (cls !== "line" && cls !== "direction") return Decoration.none;
+  const from = line.from + (/^\s*\\[\p{L}]+\s*/u.exec(line.text)?.[0].length ?? 0);
+  return from < line.to ? Decoration.set(marker.range(from, line.to)) : Decoration.none;
+}
+
 export const focus = StateField.define<Focus>({
   create: () => ({ on: false, dim: false, tr: true, cards: [], scene: -1, deco: Decoration.none, here: Decoration.none }),
   update(f, tr) {
