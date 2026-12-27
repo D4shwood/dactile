@@ -72,16 +72,23 @@ export async function useSite(on: boolean) {
 type Args = Record<string, any>;
 
 /// A file of the site's, kept on this computer for one of its programs.
-const fetched = (a: Args) => tauri<string>("site_fetch", { path: a.path });
+const fetched = async (a: Args) => (madeHere.has(a.path) ? (a.path as string) : tauri<string>("site_fetch", { path: a.path }));
+
+/// The PDFs Typst made here of the site's plays: files of this computer's.
+const madeHere = new Set<string>();
 
 /// The desktop's own commands, for a play of the site's.
 const OWN: Record<string, (a: Args) => Promise<unknown>> = {
-  pdf: (a) => tauri("site_file", { path: a.path }),
+  pdf: (a) => tauri(madeHere.has(a.path) ? "pdf" : "site_file", { path: a.path }),
   launch: async (a) => tauri("launch", { path: await fetched(a) }),
   reveal: async (a) => tauri("reveal", { path: await fetched(a) }),
   pdf_print: async (a) => tauri("pdf_print", { ...a, path: await fetched(a) }),
   // Made here, from the words on the page: the site has no Typst.
-  typst_pdf: (a) => tauri("typst_pdf", { ...a, site: true }),
+  typst_build: async (a) => {
+    const made = await tauri<{ kind: string; pdf?: string }>("typst_build", { ...a, site: true });
+    if (made.pdf) madeHere.add(made.pdf);
+    return made;
+  },
   has_typst: () => tauri("has_typst"),
   pick: () => tauri("site_upload", { kind: "play" }),
   pick_import: () => tauri("site_upload", { kind: "import" }),

@@ -241,7 +241,7 @@ pub fn run() {
             sign_out,
             text_only,
             local_plays,
-            typeset::typst_pdf,
+            typeset::typst_build,
             typeset::has_typst,
             site::site_status,
             site::site_door,

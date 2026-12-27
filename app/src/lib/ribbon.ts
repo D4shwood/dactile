@@ -219,7 +219,7 @@ export const BACKSTAGE: Entry[] = [
   { tr: "Bilgi", en: "Info", key: "", act: k("info") },
   { tr: "Kaydet", en: "Save", key: "Ctrl+S", act: k("save") },
   { tr: "PDF derle", en: "Build the PDF", key: "F5", act: k("build") },
-  { tr: "Typst ile PDF (deneysel)", en: "PDF with Typst (experimental)", key: "", act: k("typst-pdf"), typst: true },
+  { tr: "XeLaTeX ile PDF", en: "PDF with XeLaTeX", key: "", act: k("xelatex-pdf"), typst: true },
   { tr: "Dosyalarım", en: "My files", key: "", act: k("files") },
   { tr: "Görünüş ayarları", en: "Appearance", key: "", act: k("look") },
   { tr: "Oyun ayarları", en: "Play settings", key: "", act: k("play-settings") },

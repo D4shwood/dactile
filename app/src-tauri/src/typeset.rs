@@ -1,16 +1,20 @@
-//! The PDF Typst makes of a play: an experiment beside XeLaTeX's, with
-//! nothing to install, as Typst is built in. The core writes the source
-//! (`dactile::typst`); here it is set and saved. It sees that one source and
-//! the computer's fonts, and no other file.
+//! The desktop's PDF of a play, made by Typst: nothing to install, as it is
+//! built in. The core writes the source (`dactile::typst`); here it is set
+//! and saved. It sees that one source and the computer's fonts, and no other
+//! file. A play with TeX that Typst has no word for is XeLaTeX's, where there
+//! is one.
 
 use dactile::lang::l;
 use dactile_backend::Res;
 use serde::Serialize;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
+use std::time::Instant;
 use typst::diag::{FileError, FileResult};
 use typst::foundations::{Bytes, Datetime, Duration};
-use typst::syntax::{FileId, Source};
+use typst::layout::{Frame, FrameItem, Point};
+use typst::syntax::{FileId, Source, Span};
 use typst::text::{Font, FontBook};
 use typst::utils::LazyHash;
 use typst::{Library, LibraryExt, World};
@@ -59,11 +63,87 @@ impl World for Play {
     }
 }
 
-/// Typst source as a PDF's bytes.
-fn set(source: String) -> Result<Vec<u8>, String> {
+/// Where a line of the play is in the PDF, or a part of it: the line, the
+/// page (both from 1), and x, y, width and height in points from the page's
+/// top left.
+type Spot = (usize, usize, f32, f32, f32, f32);
+
+/// What a line of text reaches above its baseline and below it, in its size.
+const ABOVE: f32 = 0.75;
+const BELOW: f32 = 0.25;
+
+/// Walks the pages for the play's lines: Typst keeps, for each letter, where
+/// in the source it came from.
+struct Finder<'a> {
+    made: &'a dactile::typst::Made,
+    source: &'a Source,
+    known: HashMap<Span, Option<usize>>,
+    spots: Vec<Spot>,
+}
+
+impl Finder<'_> {
+    fn line(&mut self, span: Span) -> Option<usize> {
+        *self.known.entry(span).or_insert_with(|| {
+            let at = self.source.find(span)?.range().start;
+            self.made.line(at)
+        })
+    }
+
+    fn walk(&mut self, frame: &Frame, page: usize, at: Point) {
+        for (pos, item) in frame.items() {
+            let pos = at + *pos;
+            match item {
+                FrameItem::Group(g) => {
+                    let moved = Point::new(g.transform.tx, g.transform.ty);
+                    self.walk(&g.frame, page, pos + moved);
+                }
+                FrameItem::Text(t) => {
+                    let size = t.size.to_pt() as f32;
+                    let (mut x, y) = (pos.x.to_pt() as f32, pos.y.to_pt() as f32);
+                    for g in &t.glyphs {
+                        let wide = g.x_advance.at(t.size).to_pt() as f32;
+                        if let Some(line) = self.line(g.span.0) {
+                            self.add(
+                                line,
+                                page,
+                                x,
+                                y - ABOVE * size,
+                                wide,
+                                (ABOVE + BELOW) * size,
+                            );
+                        }
+                        x += wide;
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// A letter: with the one before it, if it goes on from there.
+    fn add(&mut self, line: usize, page: usize, x: f32, y: f32, w: f32, h: f32) {
+        if let Some(last) = self.spots.last_mut()
+            && (last.0, last.1, last.3, last.5) == (line, page, y, h)
+            && (x - (last.2 + last.4)).abs() < h
+        {
+            last.4 = x + w - last.2;
+        } else {
+            self.spots.push((line, page, x, y, w, h));
+        }
+    }
+}
+
+struct Set {
+    pdf: Vec<u8>,
+    pages: usize,
+    spots: Vec<Spot>,
+}
+
+/// The play's Typst source as a PDF.
+fn set(made: &dactile::typst::Made) -> Result<Set, String> {
     let world = Play {
         library: LazyHash::new(Library::default()),
-        source: Source::detached(source),
+        source: Source::detached(made.source.as_str()),
     };
     let first = |errors: &[typst::diag::SourceDiagnostic]| {
         format!(
@@ -80,36 +160,83 @@ fn set(source: String) -> Result<Vec<u8>, String> {
         ..Default::default()
     };
     let pdf = typst_pdf::pdf(&document, &options).map_err(|e| first(&e));
+    let mut finder = Finder {
+        made,
+        source: &world.source,
+        known: HashMap::new(),
+        spots: Vec::new(),
+    };
+    for (i, page) in document.pages().iter().enumerate() {
+        finder.walk(&page.frame, i + 1, Point::zero());
+    }
     // What it remembers for the next time, not for ever.
     typst::comemo::evict(5);
-    pdf
+    Ok(Set {
+        pdf: pdf?,
+        pages: document.pages().len(),
+        spots: finder.spots,
+    })
 }
 
-/// Where a site's play has its PDF here, as the site's own files do.
+/// Where a site's play has its PDF here: apart from the files fetched from
+/// the site, and from another project's play of the same name.
 fn here(play: &Path) -> Result<PathBuf, String> {
+    use std::hash::{Hash, Hasher};
+    let mut hash = std::hash::DefaultHasher::new();
+    play.hash(&mut hash);
     let dir = dactile::build::cache()
         .map_err(|e| e.to_string())?
-        .join("site");
+        .join("site")
+        .join(format!("{:016x}", hash.finish()));
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     Ok(dir.join(play.file_name().unwrap_or_default()))
 }
 
-/// What the window is told: where the PDF is, and what of the play was left
-/// as it is written.
+/// What the window is told.
 #[derive(Debug, Serialize)]
-pub struct Built {
-    path: String,
-    left: String,
+#[serde(tag = "kind", rename_all = "kebab-case")]
+pub enum Typeset {
+    Built {
+        pdf: String,
+        pages: usize,
+        seconds: f32,
+        spots: Vec<Spot>,
+        /// What of the play was left as it is written.
+        left: String,
+    },
+    /// Not made: it is for XeLaTeX, because of `left`.
+    Tex { left: String },
 }
 
-fn build(play: &Path, text: &str) -> Res<Built> {
+/// Sets `play` as it stands in `text`. `tex`: XeLaTeX can be had instead.
+fn build(play: &Path, text: &str, tex: bool) -> Res<Typeset> {
+    let start = Instant::now();
     let made = dactile::typst::source(text);
-    let pdf = set(made.source)?;
-    let out = dactile::typst::target(play);
-    dactile::file::write_atomic_bytes(&out, &pdf).map_err(|e| format!("{e:#}"))?;
-    Ok(Built {
-        path: out.display().to_string(),
-        left: dactile::typst::said(&made.left),
+    let mut left = dactile::typst::said(&made.left);
+    // A class of the play's own comes before Dactile's, and only TeX reads it.
+    if left.is_empty() && play.with_file_name("tiyatro.cls").exists() {
+        left = "tiyatro.cls".into();
+    }
+    if tex && !left.is_empty() {
+        return Ok(Typeset::Tex { left });
+    }
+    // A fault in the typesetter is this PDF's, not the window's.
+    let set = std::panic::catch_unwind(|| set(&made)).unwrap_or_else(|_| {
+        Err(l("Typst bu oyunda takıldı.", "Typst failed on this play.").to_string())
+    });
+    let set = match set {
+        Ok(set) => set,
+        Err(left) if tex => return Ok(Typeset::Tex { left }),
+        Err(e) => return Err(e),
+    };
+    let pdf = dactile::build::pdf_path(play);
+    dactile::file::write_atomic_bytes(&pdf, &set.pdf).map_err(|e| format!("{e:#}"))?;
+    Ok(Typeset::Built {
+        pdf: pdf.display().to_string(),
+        pages: set.pages,
+        seconds: start.elapsed().as_secs_f32(),
+        spots: set.spots,
+        left,
     })
 }
 
@@ -119,19 +246,14 @@ pub fn has_typst() -> bool {
     true
 }
 
-/// The play as it stands on the page, set by Typst and opened: beside the
-/// play, or, for a site's (`site`), in this computer's cache.
+/// The play as it stands on the page, set by Typst: beside the play, or, for
+/// a site's (`site`), in this computer's cache. The site always has XeLaTeX.
 #[tauri::command]
-pub async fn typst_pdf(path: String, text: String, site: bool) -> Res<Built> {
+pub async fn typst_build(path: String, text: String, site: bool) -> Res<Typeset> {
     tauri::async_runtime::spawn_blocking(move || {
         let play = PathBuf::from(path);
         let play = if site { here(&play)? } else { play };
-        // A fault in the typesetter is this PDF's, not the window's.
-        let built = std::panic::catch_unwind(|| build(&play, &text)).map_err(|_| {
-            l("Typst bu oyunda takıldı.", "Typst failed on this play.").to_string()
-        })??;
-        dactile::build::launch(Path::new(&built.path)).map_err(|e| e.to_string())?;
-        Ok(built)
+        build(&play, &text, site || dactile::build::has_tex())
     })
     .await
     .map_err(|e| e.to_string())?
@@ -141,20 +263,76 @@ pub async fn typst_pdf(path: String, text: String, site: bool) -> Res<Built> {
 mod tests {
     use super::*;
 
+    const EXAMPLE: &str = include_str!("../../../examples/ornek-oyun.tex");
+
+    fn folder(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("dactile-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
     #[test]
     fn the_example_is_set() {
-        let text = include_str!("../../../examples/ornek-oyun.tex");
-        let dir = std::env::temp_dir().join(format!("dactile-typst-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = folder("typst");
         for (mode, to) in [("draft", "[draft]"), ("final", "[final]")] {
             let play = dir.join(format!("{mode}.tex"));
-            let built = build(&play, &text.replacen("[draft]", to, 1)).unwrap();
-            assert_eq!(built.left, "");
-            let pdf = std::fs::read(&built.path).unwrap();
-            assert!(pdf.starts_with(b"%PDF"));
-            assert!(built.path.ends_with(" - typst.pdf"));
+            let text = EXAMPLE.replacen("[draft]", to, 1);
+            let Typeset::Built { pdf, left, .. } = build(&play, &text, true).unwrap() else {
+                panic!("not for XeLaTeX");
+            };
+            assert_eq!(left, "");
+            assert_eq!(Path::new(&pdf), dir.join(format!("{mode}.pdf")));
+            assert!(std::fs::read(&pdf).unwrap().starts_with(b"%PDF"));
         }
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn what_typst_doesnt_know_is_for_tex() {
+        let dir = folder("for-tex");
+        let play = dir.join("oyun.tex");
+        let text = EXAMPLE.replacen(
+            "\\end{document}",
+            "\\rotatebox{90}{Yan}\n\\end{document}",
+            1,
+        );
+        let Typeset::Tex { left } = build(&play, &text, true).unwrap() else {
+            panic!("set by Typst");
+        };
+        assert!(left.contains("rotatebox"), "{left}");
+        assert!(!dir.join("oyun.pdf").exists());
+        // With no XeLaTeX about, it is made all the same.
+        let made = build(&play, &text, false).unwrap();
+        assert!(matches!(made, Typeset::Built { left, .. } if left.contains("rotatebox")));
+        std::fs::write(dir.join("tiyatro.cls"), "").unwrap();
+        assert!(matches!(
+            build(&play, EXAMPLE, true).unwrap(),
+            Typeset::Tex { .. }
+        ));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Every line that is said is on a page, inside it and down it in order.
+    #[test]
+    fn the_lines_are_found_on_the_pages() {
+        let made = dactile::typst::source(EXAMPLE);
+        let set = set(&made).unwrap();
+        let mut last = (0, 0.0);
+        let mut found = 0;
+        for (i, _) in EXAMPLE
+            .lines()
+            .enumerate()
+            .skip_while(|(_, l)| !l.starts_with("#perde"))
+            .filter(|(_, l)| ["\\se ", "\\oz ", "\\ih "].iter().any(|a| l.starts_with(a)))
+        {
+            let spot = set.spots.iter().find(|s| s.0 == i + 1);
+            let spot = spot.unwrap_or_else(|| panic!("line {} isn't there", i + 1));
+            assert!(spot.1 <= set.pages && spot.2 > 80.0 && spot.3 > 60.0 && spot.4 > 1.0);
+            assert!((spot.1, spot.3) > last, "line {}: {spot:?} {last:?}", i + 1);
+            last = (spot.1, spot.3);
+            found += 1;
+        }
+        assert!(found > 5, "{found}");
     }
 
     /// Everything the look has a word for, at once: it must at least be set.
@@ -198,6 +376,6 @@ Son.
 ";
         let made = dactile::typst::source(text);
         assert_eq!(made.left, []);
-        assert!(set(made.source).unwrap().starts_with(b"%PDF"));
+        assert!(set(&made).unwrap().pdf.starts_with(b"%PDF"));
     }
 }

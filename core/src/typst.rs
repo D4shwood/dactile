@@ -1,5 +1,4 @@
-//! A play as Typst source, for the PDF Typst makes of it (an experiment
-//! beside XeLaTeX's): the same parts in the same order, in the class's look
+//! A play as Typst source, for the PDF the desktop makes of it: the same parts in the same order, in the class's look
 //! (`typst/tiyatro.typ`). The play itself stays TeX; what of it is TeX this
 //! has no word for is printed as it stands and named in `Made::left`.
 //!
@@ -14,7 +13,6 @@ use crate::outline::roman;
 use crate::render::Doc;
 use crate::tex;
 use std::ops::Range;
-use std::path::{Path, PathBuf};
 
 const LOOK: &str = include_str!("typst/tiyatro.typ");
 /// The class's fonts, the first one installed.
@@ -31,13 +29,50 @@ pub struct Made {
     pub source: String,
     /// The commands left as they are: each once, with its first line (from 1).
     pub left: Vec<(String, usize)>,
+    /// Where in `source` what a line of the play prints starts.
+    lines: Vec<(usize, From)>,
 }
 
-/// Where its PDF goes: `oyun - typst.pdf` beside the play, never over
-/// XeLaTeX's.
-pub fn target(play: &Path) -> PathBuf {
-    let stem = play.file_stem().unwrap_or_default().to_string_lossy();
-    play.with_file_name(format!("{stem} - typst.pdf"))
+/// A line of the play, from 1.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct From {
+    line: usize,
+    /// The contents repeating a heading, not the heading itself.
+    again: bool,
+}
+
+impl Made {
+    /// The line of the play, from 1, behind a byte of the source; nothing for
+    /// what the look prints by itself, for names taken from the cast, and for
+    /// the contents.
+    pub fn line(&self, at: usize) -> Option<usize> {
+        let i = self.lines.partition_point(|(from, _)| *from <= at);
+        let from = self.lines[i.checked_sub(1)?].1;
+        (!from.again).then_some(from.line)
+    }
+}
+
+/// Stands around a line's number in the code while it is being put together;
+/// `strip` takes them out. A string of the play's can't hold one (`quoted`).
+const MARK: char = '\u{2}';
+
+fn mark(line: usize, again: bool) -> String {
+    format!("{MARK}{}{line}{MARK}", if again { "-" } else { "" })
+}
+
+/// The code without its marks, and where each stood.
+fn strip(code: &str) -> (String, Vec<(usize, From)>) {
+    let mut out = String::with_capacity(code.len());
+    let mut lines = Vec::new();
+    for (i, part) in code.split(MARK).enumerate() {
+        if i % 2 == 0 {
+            out.push_str(part);
+        } else if let Ok(line) = part.trim_start_matches('-').parse() {
+            let again = part.starts_with('-');
+            lines.push((out.len(), From { line, again }));
+        }
+    }
+    (out, lines)
 }
 
 /// A Typst string.
@@ -58,6 +93,12 @@ fn quoted(s: &str) -> String {
     out
 }
 
+/// A string that prints, as content: Typst keeps where content came from,
+/// which a bare string loses.
+fn printed(s: &str) -> String {
+    format!("[#{}]", quoted(s))
+}
+
 /// A run of Typst code that prints: strings and calls, one after another.
 struct Run {
     code: String,
@@ -66,15 +107,23 @@ struct Run {
     spaced: bool,
     /// After a comment: TeX skips its line end and the next line's indent.
     joined: bool,
+    /// The play's line it is at, and whether it only repeats it.
+    from: From,
 }
 
 impl Run {
-    fn new() -> Run {
+    fn new(from: From) -> Run {
         Run {
             code: String::new(),
             spaced: true,
             joined: false,
+            from,
         }
+    }
+
+    fn print(&mut self, s: &str) {
+        self.code.push_str(&mark(self.from.line, self.from.again));
+        self.call(&printed(s));
     }
 
     fn call(&mut self, code: &str) {
@@ -86,7 +135,7 @@ impl Run {
     /// Characters as they are to be printed.
     fn literal(&mut self, s: &str) {
         if !s.is_empty() {
-            self.call(&quoted(s));
+            self.print(s);
             self.spaced = false;
         }
     }
@@ -94,11 +143,19 @@ impl Run {
     /// Source text: its spaces and line ends as one space, its groups' braces
     /// gone, quotes as TeX's fonts join them.
     fn text(&mut self, s: &str) {
-        let s = if std::mem::take(&mut self.joined) {
+        let kept = if std::mem::take(&mut self.joined) {
             s.trim_start()
         } else {
             s
         };
+        self.from.line += s[..s.len() - kept.len()].matches('\n').count();
+        for (i, part) in kept.split_inclusive('\n').enumerate() {
+            self.from.line += usize::from(i > 0);
+            self.text_of_line(part);
+        }
+    }
+
+    fn text_of_line(&mut self, s: &str) {
         let mut out = String::new();
         let mut chars = s.chars().peekable();
         while let Some(c) = chars.next() {
@@ -121,7 +178,7 @@ impl Run {
             self.spaced = false;
         }
         if !out.is_empty() {
-            self.call(&quoted(&out));
+            self.print(&out);
         }
     }
 
@@ -239,10 +296,17 @@ impl Writer<'_> {
             .unwrap_or_default()
     }
 
+    fn run(&self, line: usize) -> Run {
+        Run::new(From {
+            line,
+            again: self.bare,
+        })
+    }
+
     /// `range` of `text` (the play, or a value out of it) as code; `line` is
     /// its first line, from 1.
     fn inline(&mut self, text: &str, range: Range<usize>, dialogue: bool, line: usize) -> String {
-        let mut run = Run::new();
+        let mut run = self.run(line);
         self.inline_to(&mut run, text, range, dialogue, line);
         run.done()
     }
@@ -263,7 +327,7 @@ impl Writer<'_> {
         dialogue: bool,
         line: usize,
     ) {
-        let mut in_it = Run::new();
+        let mut in_it = self.run(line);
         in_it.spaced = run.spaced;
         self.inline_to(&mut in_it, text, inner, dialogue, line);
         run.spaced = in_it.spaced;
@@ -284,6 +348,7 @@ impl Writer<'_> {
             for p in lex::inline(text, at..range.end, &self.doc.cast, dialogue) {
                 let line = line + text[range.start..p.span.start].matches('\n').count();
                 let s = &text[p.span.clone()];
+                run.from.line = line;
                 match p.kind {
                     Inline::Text => run.text(s),
                     Inline::Ref(alias) => {
@@ -291,7 +356,7 @@ impl Writer<'_> {
                         run.text(&name);
                     }
                     Inline::Ic { inner } => {
-                        let mut in_it = Run::new();
+                        let mut in_it = self.run(line);
                         self.inline_to(&mut in_it, text, inner, dialogue, line);
                         run.call(&format!("paren({})", in_it.done()));
                         run.spaced = false;
@@ -414,7 +479,7 @@ impl Writer<'_> {
                 }
             }
             done = end;
-            let line = text[..c.span.start].matches('\n').count() + 1;
+            let line = line_of(text, c.span.start);
             if c.name == "renewcommand"
                 && let [name, word] = groups[..]
                 && let name = name.trim().trim_start_matches('\\')
@@ -422,9 +487,11 @@ impl Writer<'_> {
             {
                 let word = tex::unescape_text(word).replace('~', "\u{a0}");
                 self.words.push((name.to_string(), word));
-            } else if !KNOWN.contains(&c.name) {
+            } else if !KNOWN.contains(&c.name)
+                || c.name == "documentclass" && groups.first().is_none_or(|g| g.trim() != "tiyatro")
+            {
                 let what = match (c.name, groups.first()) {
-                    ("usepackage" | "renewcommand" | "newcommand", Some(g)) => {
+                    ("documentclass" | "usepackage" | "renewcommand" | "newcommand", Some(g)) => {
                         format!("\\{}{{{}}}", c.name, g.trim())
                     }
                     _ => format!("\\{}", c.name),
@@ -442,7 +509,7 @@ impl Writer<'_> {
             out.pop();
         }
         for c in &cast.characters {
-            let line = self.text[..c.span.start].matches('\n').count() + 1;
+            let line = line_of(self.text, c.span.start);
             let speaker = self.value(&cast::upper_tr(&c.script), line);
             let script = self.value(&c.script, line);
             out.push_str(&format!(
@@ -492,16 +559,21 @@ impl Writer<'_> {
         const LINE: [&str; 5] = ["right", "small", "normal", "0pt", "0pt"];
         let text = self.text;
         let get = |name: &str| info::get(text, name).filter(|v| !v.trim().is_empty());
+        let at: Vec<(&str, usize)> = tex::commands(text, self.doc.parts.preamble.clone())
+            .into_iter()
+            .map(|c| (c.name, line_of(text, c.span.start)))
+            .collect();
+        let line = |name: &str| at.iter().find(|(n, _)| *n == name).map_or(1, |(_, l)| *l);
         let mut parts = Vec::new();
-        let title = self.value(&get("title").unwrap_or_default(), 1);
+        let title = self.value(&get("title").unwrap_or_default(), line("title"));
         let own = ["center", "Huge", "smallcaps", "0pt", "0.5cm - 2.4pt"];
         parts.push(self.part("coverstyle", "title", own, &title));
-        let author = self.value(&get("author").unwrap_or_default(), 1);
+        let author = self.value(&get("author").unwrap_or_default(), line("author"));
         let own = ["center", "Large", "normal", "0pt", "0pt"];
         parts.push(self.part("coverstyle", "author", own, &author));
         if let Some(who) = get("editedby") {
             let by = quoted(&format!("{}: ", self.word("editedbylocalizedtext")));
-            let body = format!("{{{by}; {}}}", self.value(&who, 1));
+            let body = format!("{{{by}; {}}}", self.value(&who, line("editedby")));
             let own = ["center", "normal", "normal", "0.3cm", "0pt"];
             parts.push(self.part("coverstyle", "editedby", own, &body));
         }
@@ -514,13 +586,13 @@ impl Writer<'_> {
             .collect();
         if !info::is_final(text) {
             let word = quoted(&format!("{} ", self.word("draftlocalizedtext")));
-            let draft = self.value(&get("draft").unwrap_or_default(), 1);
+            let draft = self.value(&get("draft").unwrap_or_default(), line("draft"));
             let own = ["center", "small", "normal", "0.5cm", "0pt"];
             parts.push(self.part("coverstyle", "draft", own, &format!("{{{word}; {draft}}}")));
         } else if !stars.is_empty() {
             let names: Vec<String> = stars
                 .iter()
-                .map(|c| self.value(c.display_name(), 1))
+                .map(|c| self.value(c.display_name(), line_of(text, c.span.start)))
                 .collect();
             let body = format!("({},).join(linebreak())", names.join(", "));
             let own = ["center", "Large", "bold", "0pt", "0pt"];
@@ -535,7 +607,7 @@ impl Writer<'_> {
             ("email", "email"),
         ] {
             if let Some(v) = get(field) {
-                let mut body = self.value(&v, 1);
+                let mut body = self.value(&v, line(field));
                 if name == "copyright" {
                     body = format!("{{\"© \"; {body}}}");
                 }
@@ -568,7 +640,7 @@ impl Writer<'_> {
         let own = ["center", "Large", "smallcaps", "0pt", "1cm + 4.4pt"];
         let title = self.part("caststyle", "title", own, &title);
         let full = |w: &mut Self, c: &cast::Character| {
-            let name = w.value(c.display_name(), 1);
+            let name = w.value(c.display_name(), line_of(w.text, c.span.start));
             if c.star {
                 w.cast_look("stars", "large", "boldsmallcaps", &name)
             } else {
@@ -577,12 +649,14 @@ impl Writer<'_> {
         };
         let mut rows = String::new();
         for row in cast.rows() {
-            let (names, desc, group) = match row {
+            let (names, desc, line, group) = match row {
                 Row::Character(i) if cast.characters[i].kind == cast::Kind::Cast => {
                     let c = &cast.characters[i];
+                    let line = line_of(self.text, c.span.start);
                     (
                         vec![full(self, c)],
                         c.desc.clone().unwrap_or_default(),
+                        line,
                         false,
                     )
                 }
@@ -594,10 +668,11 @@ impl Writer<'_> {
                         .iter()
                         .map(|&m| full(self, &cast.characters[m]))
                         .collect();
-                    (names, g.desc.clone(), true)
+                    let line = line_of(self.text, g.span.start);
+                    (names, g.desc.clone(), line, true)
                 }
             };
-            let desc = self.value(&desc, 1);
+            let desc = self.value(&desc, line);
             let desc = self.cast_look("descriptions", "normal", "normal", &desc);
             rows.push_str(&format!(
                 "\n  (names: ({}), desc: {desc}, group: {group}),",
@@ -619,7 +694,7 @@ impl Writer<'_> {
     fn said(&mut self, b: usize, said: Range<usize>) -> String {
         let text = self.text;
         let block = &self.doc.blocks[b];
-        let mut run = Run::new();
+        let mut run = self.run(line_of(text, said.start));
         let mut from = said.start;
         for at in lex::line_breaks(text, block)
             .into_iter()
@@ -683,12 +758,12 @@ impl Writer<'_> {
         let without_notes = info::has_option(text, "nonotes");
         let mut out = String::new();
         // Prose: its source lines are one paragraph, up to a blank line.
-        let mut prose = Run::new();
+        let mut prose = self.run(1);
         // The director's notes, left out of this copy.
         let mut hiding = false;
         let (mut acts, mut sections) = (0, 0);
         let end = |prose: &mut Run, out: &mut String| {
-            let run = std::mem::replace(prose, Run::new());
+            let run = std::mem::replace(prose, Run::new(prose.from));
             if !run.code.is_empty() {
                 out.push_str(&format!("#par({})\n", run.done()));
             }
@@ -715,6 +790,7 @@ impl Writer<'_> {
                 Kind::Other | Kind::Unknown { .. } | Kind::Comment
             ) {
                 end(&mut prose, &mut out);
+                out.push_str(&mark(line, false));
             }
             match &block.kind {
                 Kind::Line { alias, text: t } => {
@@ -726,7 +802,7 @@ impl Writer<'_> {
                         .iter()
                         .map(|a| doc.cast.inline_name(a).unwrap_or_else(|| a.clone()))
                         .collect();
-                    let mut run = Run::new();
+                    let mut run = self.run(line);
                     run.text(&format!("{} ", who.join(", ")));
                     let told = self.told(t.clone(), true);
                     out.push_str(&format!("#direction({number}, {{{}{told}}})\n", run.code));
@@ -748,7 +824,7 @@ impl Writer<'_> {
                         (false, false) => "exittext",
                         (false, true) => "exitpluraltext",
                     });
-                    let verb = quoted(&format!(" {verb}."));
+                    let verb = printed(&format!(" {verb}."));
                     let and = quoted(&format!(" {} ", self.word("andtext")));
                     let who: Vec<String> = aliases
                         .iter()
@@ -763,23 +839,27 @@ impl Writer<'_> {
                     }
                 }
                 Kind::Beat => {
-                    out.push_str(&format!("#beat({})\n", quoted(self.word("beattext"))));
+                    out.push_str(&format!("#beat({})\n", printed(self.word("beattext"))));
                 }
                 Kind::Act { title, .. } => {
                     if acts > 0 {
-                        let word = quoted(self.word("curtainlocalizedtext"));
+                        let word = printed(self.word("curtainlocalizedtext"));
                         out.push_str(&format!("#curtain({word})\n"));
                     }
                     acts += 1;
                     let head = format!("{} {}", self.word("acttitlename"), roman(acts));
+                    let again = mark(line, true);
+                    let itself = mark(line, false);
                     if title.trim().is_empty() {
-                        let head = quoted(&head);
-                        out.push_str(&format!("#perde({head}, {head}, none)\n"));
+                        let head = printed(&head);
+                        out.push_str(&format!("#perde({again}{head}, {itself}{head}, none)\n"));
                     } else {
                         let head = format!("{head}{}", self.word("actseparator"));
-                        let (head, over) = (quoted(&head), quoted(head.trim_end()));
+                        let (head, over) = (printed(&head), printed(head.trim_end()));
                         let (plain, shown) = self.both(title, line);
-                        out.push_str(&format!("#perde({{{head}; {plain}}}, {over}, {shown})\n"));
+                        out.push_str(&format!(
+                            "#perde({{{again}{head}; {plain}}}, {itself}{over}, {shown})\n"
+                        ));
                     }
                 }
                 Kind::Scene { place, .. } => {
@@ -791,14 +871,14 @@ impl Writer<'_> {
                     } else {
                         format!("{} {}", self.word("scenetitlename"), scene.label)
                     };
-                    let head = self.value(&head, line);
+                    let (again, head) = self.both(&head, line);
                     let (plain, shown) = if place.trim().is_empty() {
-                        (head.clone(), head)
+                        (again, head)
                     } else {
                         let (plain, shown) = self.both(place, line);
                         (
-                            format!("{{{head}; \" – \"; {plain}}}"),
-                            format!("{{{head}; \" – \"; {shown}}}"),
+                            format!("{{{again}; [#\" – \"]; {plain}}}"),
+                            format!("{{{head}; [#\" – \"]; {shown}}}"),
                         )
                     };
                     let who: String = scene
@@ -816,11 +896,14 @@ impl Writer<'_> {
                     }
                     sections += 1;
                     let (plain, shown) = if title.trim().is_empty() {
-                        let word = quoted(self.word(match which {
+                        let word = printed(self.word(match which {
                             Section::Preface => "prefacename",
                             Section::Notes => "notesname",
                         }));
-                        (word.clone(), word)
+                        (
+                            format!("{}{word}", mark(line, true)),
+                            format!("{}{word}", mark(line, false)),
+                        )
                     } else {
                         self.both(title, line)
                     };
@@ -841,7 +924,7 @@ impl Writer<'_> {
         }
         end(&mut prose, &mut out);
         for word in ["curtainlocalizedtext", "scriptendlocalizedtext"] {
-            out.push_str(&format!("#curtain({})\n", quoted(self.word(word))));
+            out.push_str(&format!("#curtain({})\n", printed(self.word(word))));
         }
         out
     }
@@ -892,11 +975,12 @@ pub fn source(text: &str) -> Made {
         let v = tex::unescape_text(&info::get(text, name).unwrap_or_default());
         quoted(v.replace("\\\\", " ").trim())
     };
-    let people = w.people();
-    let body = w.body();
-    let source = format!(
+    // A name is where it is said, not where the cast has it.
+    let (people, _) = strip(&w.people());
+    let (body, mut lines) = strip(&w.body());
+    let mut source = format!(
         "#let draft = {}\n#let body-size = {size}\n{people}{LOOK}\n\
-         #show: play.with(title: {}, author: {}, fonts: ({fonts}), lang: {})\n{body}",
+         #show: play.with(title: {}, author: {}, fonts: ({fonts}), lang: {})\n",
         !info::is_final(text),
         plain("title"),
         plain("author"),
@@ -906,9 +990,14 @@ pub fn source(text: &str) -> Made {
             "tr"
         }),
     );
+    for (at, _) in &mut lines {
+        *at += source.len();
+    }
+    source.push_str(&body);
     Made {
         source,
         left: w.left,
+        lines,
     }
 }
 
@@ -943,8 +1032,39 @@ mod tests {
     }
 
     /// The play's own part of the source, after the look.
-    fn body(m: &Made) -> &str {
-        m.source.split("#show: play.with").nth(1).unwrap()
+    fn body(m: &Made) -> String {
+        let b = m.source.split("#show: play.with").nth(1).unwrap();
+        b.replace("[#\"", "\"").replace("\"]", "\"")
+    }
+
+    #[test]
+    fn what_is_printed_knows_its_line() {
+        let text = "\\documentclass{tiyatro}\n\\title{Kar}\n\\karakter{SELİN}{se}\n\\begin{document}\n\\maketitle\n#önsöz\nBir\niki\n\n#perde Buz\n#sahne Yer\n\\se Üç\ndört \\textbf{beş}\n\\beat\n\\end{document}\n";
+        let m = source(text);
+        let all = |s: &str| {
+            m.source
+                .match_indices(&format!("[#\"{s}\"]"))
+                .map(|(i, _)| m.line(i + 2))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(all("Kar"), [Some(2)]);
+        assert_eq!(all("SELİN")[0], None);
+        assert_eq!(all("ÖNSÖZ"), [None, Some(6)]);
+        assert_eq!(all("Bir"), [Some(7)]);
+        assert_eq!(all("iki"), [Some(8)]);
+        assert_eq!(all("Buz"), [None, Some(10)]);
+        assert_eq!(all("Sahne 1"), [None, Some(11)]);
+        assert_eq!(all("Üç"), [Some(12)]);
+        assert_eq!(all("dört "), [Some(13)]);
+        assert_eq!(all("beş"), [Some(13)]);
+        assert_eq!(all("Sus."), [Some(14)]);
+        assert!(!m.source.contains(MARK));
+    }
+
+    #[test]
+    fn another_class_is_named() {
+        let m = source("\\documentclass{article}\n\\begin{document}\nBir.\n\\end{document}\n");
+        assert_eq!(m.left[0].0, "\\documentclass{article}");
     }
 
     #[test]

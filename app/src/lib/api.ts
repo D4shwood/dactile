@@ -47,6 +47,8 @@ import type { RoleRow } from "./bindings/RoleRow";
 import type { SceneRow } from "./bindings/SceneRow";
 export type { PlayCard, TemplateCard, PartLook, CoverForm, Settings, Viewer, Folder, Spot, Files, Preview, Opened, Saved, Mark, Block, CastRow, Cover, Head, View, Card, Change, Merged, NoteCard, BuildResult, KeyView, KeysView, GuideGroup, Roles, Cue, Memo, Shown, PlayLine, Written, PlaySettings, Summary, Made, Item, Checked, RoleRow, SceneRow };
 
+import type { Spots } from "./pdf/places";
+
 const DESKTOP = new Set([
   "import_read",
   "startup",
@@ -59,7 +61,7 @@ const DESKTOP = new Set([
   "pdf",
   "full_screen",
   "pdf_print",
-  "typst_pdf",
+  "typst_build",
   "has_typst",
   "open_url",
   "door",
@@ -95,6 +97,12 @@ function invoke<T>(name: string, args?: Record<string, unknown>): Promise<T> {
 }
 
 
+
+/// Typst's answer (`typeset.rs`): the PDF with where each line is in it, or
+/// `tex`, that the play is for XeLaTeX because of what `left` names.
+export type Typeset =
+  | { kind: "built"; pdf: string; pages: number; seconds: number; spots: Spots; left: string }
+  | { kind: "tex"; left: string };
 
 /// How the app and its page look.
 export interface Look {
@@ -337,8 +345,7 @@ export const api = {
   docxExport: (path: string, text: string) => invoke<string>("docx_export", { path, text }),
   /// The experimental PDF, set by the Typst built into the desktop, and
   /// opened: where it is, and what of the play was left as it is written.
-  typstPdf: (path: string, text: string) =>
-    invoke<{ path: string; left: string }>("typst_pdf", { path, text, site: false }),
+  typstBuild: (path: string, text: string) => invoke<Typeset>("typst_build", { path, text, site: false }),
   /// The desktop has Typst; the browser doesn't.
   hasTypst: () => invoke<boolean>("has_typst"),
   notesPdf: (text: string) => invoke<string>("notes_pdf", { text }),

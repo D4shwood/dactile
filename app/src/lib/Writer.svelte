@@ -32,6 +32,7 @@
   import Guide from "./Guide.svelte";
   import SceneList from "./SceneList.svelte";
   import Pdf from "./Pdf.svelte";
+  import type { Spots } from "./pdf/places";
   import Board from "./Board.svelte";
   import Notes from "./Notes.svelte";
   import FileList from "./FileList.svelte";
@@ -146,6 +147,8 @@
   let sheet = $state(true);
   let building = $state(false);
   let built = $state<BuildResult | null>(null);
+  // Where its lines are, if Typst made it.
+  let spots = $state.raw<Spots | null>(null);
   let board = $state(false);
   /// F4 and F8.
   let focused = $state(false);
@@ -327,7 +330,9 @@
     return false;
   }
 
-  async function build() {
+  /// F5: Typst's on the desktop, unless the play has TeX only XeLaTeX knows;
+  /// `tex`: XeLaTeX's in any case.
+  async function build(tex = false) {
     if (building) return;
     if (!(await save()) && !locked) return;
     side = "pdf";
@@ -335,7 +340,18 @@
     keepCursor();
     building = true;
     try {
-      built = await api.build();
+      const made = !tex && (await api.hasTypst()) ? await api.typstBuild(opened.path, view.state.doc.toString()) : null;
+      if (made?.kind === "built") {
+        const { kind, pdf, pages, seconds } = made;
+        spots = made.spots;
+        built = { kind, pdf, pages, seconds };
+        if (made.left) say(l(`Typst şunları bilmiyor, yazıldığı gibi bastı: ${made.left}`, `Typst doesn't know these and printed them as written: ${made.left}`), true);
+        return;
+      }
+      if (made) say(l(`XeLaTeX ile derleniyor, Typst şunu bilmiyor: ${made.left}`, `Building with XeLaTeX, as Typst doesn't know: ${made.left}`));
+      const result = await api.build();
+      spots = null;
+      built = result;
       if (built.kind === "failed") say(l("PDF çıkmadı.", "No PDF."), true);
     } catch (e) {
       say(String(e), true);
@@ -460,19 +476,6 @@
       .catch((e) => say(String(e), true));
   }
 
-  /// The PDF Typst makes, beside XeLaTeX's: an experiment. It opens by
-  /// itself; what it couldn't take over is said.
-  async function typstPdf() {
-    say(l("Typst ile PDF hazırlanıyor…", "Making the PDF with Typst…"));
-    try {
-      const { path, left } = await api.typstPdf(opened.path, view.state.doc.toString());
-      if (left) say(l(`PDF yazıldı, ama Typst şunları bilmiyor: ${left}`, `PDF written, but Typst doesn't know: ${left}`), true);
-      else say(`${l("PDF yazıldı", "PDF written")}: ${path}`);
-    } catch (e) {
-      say(String(e), true);
-    }
-  }
-
   function key(id: string) {
     switch (id) {
       case "save":
@@ -587,8 +590,8 @@
       case "notes-file":
         notes.fromFile();
         break;
-      case "typst-pdf":
-        void typstPdf();
+      case "xelatex-pdf":
+        void build(true);
         break;
       case "notes-pdf":
         say(l("Notlu PDF hazırlanıyor…", "Making the PDF with notes…"));
@@ -1073,7 +1076,7 @@
           requestAnimationFrame(() => view.requestMeasure());
         }}
       ></div>
-      <Pdf bind:this={pdf} {tr} result={built} {building} close={() => ((side = ""), view.focus())} {goto} {say} />
+      <Pdf bind:this={pdf} {tr} result={built} {spots} {building} close={() => ((side = ""), view.focus())} {goto} {say} />
     {:else if side === "files"}
       <aside class="files">
         <div class="head">

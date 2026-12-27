@@ -10,6 +10,7 @@
   import Icon from "./pdf/Icon.svelte";
   import { centimetres, clampZoom, MAX_COPIES, printProblem, stepOf, stepZoom, Trail, type Mode } from "./pdf/layout";
   import { Lens } from "./pdf/lens";
+  import { lineAt, placesOf, type Spots } from "./pdf/places";
   import Search from "./pdf/Search.svelte";
   import { Sheets, type Fit, type Place } from "./pdf/sheets";
   import Side from "./pdf/Side.svelte";
@@ -20,6 +21,7 @@
   let {
     tr,
     result,
+    spots,
     building,
     close,
     goto,
@@ -27,6 +29,8 @@
   }: {
     tr: boolean;
     result: BuildResult | null;
+    /// Where the lines are, in a PDF of Typst's; null for XeLaTeX's.
+    spots: Spots | null;
     building: boolean;
     close: () => void;
     goto: (line: number, quiet?: boolean) => void;
@@ -157,7 +161,7 @@
     }
   });
 
-  // ------------------------------------------------------- SyncTeX
+  // ------------------------------------------------------- the lines
 
   // A line asked for before the PDF was on the screen.
   let waiting: [number, number] | null = null;
@@ -173,8 +177,9 @@
       return;
     }
     try {
-      const places = await api.syncView(line, column);
+      const places = spots ? placesOf(spots, line) : await api.syncView(line, column);
       const first = places[0];
+      if (!first) return;
       const top = await sheets.pageTop(first.page);
       const rect = (p: SyncPlace) => [p.x, top - p.y - p.height, p.x + p.width, top - p.y];
       moved = Date.now();
@@ -196,7 +201,9 @@
   async function toSource(page: number, x: number, top: number, quiet = false, stay = quiet) {
     if (result?.kind !== "built") return;
     try {
-      goto(await api.syncEdit(result.pdf, page, x, top), stay);
+      const line = spots ? lineAt(spots, page, x, top) : await api.syncEdit(result.pdf, page, x, top);
+      if (line) goto(line, stay);
+      else if (!quiet) say(l("PDF'in bu yeri bir satıra bağlı değil.", "This place in the PDF has no line."), true);
     } catch (e) {
       if (!quiet) say(String(e), true);
     }

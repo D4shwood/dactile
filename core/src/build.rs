@@ -665,6 +665,13 @@ fn in_box(program: &str, reads: &[&Path], writes: &[&Path], start: Option<&Path>
 /// file `APPIMAGE` names: left set, that file would be Dactile's.
 const APPIMAGE_OWN: [&str; 4] = ["APPIMAGE", "APPDIR", "ARGV0", "OWD"];
 
+/// Whether XeLaTeX is on this computer.
+pub fn has_tex() -> bool {
+    let name = format!("xelatex{}", std::env::consts::EXE_SUFFIX);
+    std::env::var_os("PATH")
+        .is_some_and(|dirs| std::env::split_paths(&dirs).any(|d| d.join(&name).is_file()))
+}
+
 /// A program of the system's. An AppImage's start script points the
 /// libraries, Perl, Python and GTK at what is inside it, for the app alone:
 /// XeLaTeX or a PDF viewer would load those instead of their own. So a child
