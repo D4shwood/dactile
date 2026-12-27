@@ -3,13 +3,17 @@
   // app's margin: a click goes there, the cursor's one is marked. It folds
   // away to a strip, an act folds its scenes, its edge is dragged wider, and
   // a scene or act is dragged to another place, as on the board.
-  import { drag } from "./pointer";
-  import type { Card, Head } from "./api";
+  import type { Card, Head, ScenePart } from "./api";
+  import { SCENE_COLORS, sayTime, sceneColor } from "./scenes";
+  import { drag, onScreen } from "./pointer";
 
   let {
     tr,
     heads,
     cards,
+    parts = null,
+    notes = {},
+    paint,
     at,
     open,
     width,
@@ -23,6 +27,12 @@
     heads: Head[];
     /// The board's cards, for where a heading may go.
     cards: Card[];
+    /// The new look: how long each scene is, and its colour.
+    parts?: ScenePart[] | null;
+    /// Summaries by where their scene starts.
+    notes?: Record<number, string>;
+    /// A scene's colour chosen, "" for its own again.
+    paint: (at: number, color: string) => void;
     at: number;
     open: boolean;
     /// In pixels, dragged by hand; 0 is its own.
@@ -59,6 +69,22 @@
   function fold(i: number) {
     const n = actOf[i];
     folded = folded.includes(n) ? folded.filter((f) => f !== n) : [...folded, n];
+  }
+
+  // ------------------------------------------------ lengths and colours
+
+  const partAt = $derived(new Map((parts ?? []).map((p, i) => [p.at, { ...p, i }])));
+  /// How long each act runs: its scenes, up to the next act.
+  const actSecs = $derived.by(() => {
+    const sums: Record<number, number> = {};
+    heads.forEach((h, i) => (sums[actOf[i]] = (sums[actOf[i]] ?? 0) + (partAt.get(h.from)?.secs ?? 0)));
+    return sums;
+  });
+  let painting = $state<{ at: number; color: string; x: number; y: number } | null>(null);
+  function choose(color: string) {
+    const p = painting!;
+    painting = null;
+    paint(p.at, color);
   }
 
   // ---------------------------------------------------------- dragging
@@ -134,8 +160,9 @@
     <div class="rows" bind:this={list}>
       {#each heads as h, i (h.from)}
         {#if shown(i)}
+          {const p = $derived(partAt.get(h.from))}
           <div
-            class={["row", { top: h.depth === 0, on: i === here, hidden: h.hidden, over: over === i, dragging: dragging !== null && dragging === cardOf[i] }]}
+            class={["row", { scene: !!p, top: h.depth === 0, on: i === here, hidden: h.hidden, over: over === i, dragging: dragging !== null && dragging === cardOf[i] }]}
             draggable={!locked && cards.length > 0}
             ondragstart={(e) => {
               dragging = cardOf[i];
@@ -145,13 +172,29 @@
             ondragend={() => (dragging = over = null)}
             role="listitem"
             {...zone(i)}
+            style:--c={p && sceneColor(p.color, p.i)}
+            style:--m={p && p.secs / 60}
+            oncontextmenu={(e) => {
+              if (!p || locked) return;
+              e.preventDefault();
+              painting = { at: p.at, color: p.color, x: e.clientX, y: e.clientY };
+            }}
           >
             {#if h.depth === 0}
               <button class="fold" title={folded.includes(actOf[i]) ? l("Sahneleri göster", "Show its scenes") : l("Sahneleri katla", "Fold its scenes")} onclick={() => fold(i)}>
                 {folded.includes(actOf[i]) ? "▸" : "▾"}
               </button>
             {/if}
-            <button class="go" title={h.label} onclick={() => go(h.from)}>{h.label}</button>
+            {#if p}
+              <button class="go" title={h.label} onclick={() => go(h.from)}>
+                <b>{p.label}{p.place ? `${/^\d/.test(p.label) ? "." : ":"} ${p.place}` : ""}</b>
+                <i>{sayTime(p.secs, tr)}</i>
+                <small>{notes[p.at] || p.first}</small>
+              </button>
+            {:else}
+              <button class="go" title={h.label} onclick={() => go(h.from)}>{h.label}</button>
+              {#if parts && h.depth === 0 && actSecs[actOf[i]]}<i class="sum">{sayTime(actSecs[actOf[i]], tr)}</i>{/if}
+            {/if}
           </div>
         {/if}
       {/each}
@@ -169,7 +212,111 @@
   <button class="rail" title={l("Sahneleri göster", "Show the scenes")} aria-label={l("Sahneleri göster", "Show the scenes")} onclick={toggle}>›</button>
 {/if}
 
+{#if painting}
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <div class="scrim" onclick={() => (painting = null)} oncontextmenu={(e) => (e.preventDefault(), (painting = null))}></div>
+  <div
+    class="paints"
+    role="menu"
+    tabindex="-1"
+    aria-label={l("Sahnenin rengi", "The scene's colour")}
+    {@attach onScreen}
+    style:left="{painting.x}px"
+    style:top="{painting.y}px"
+    onkeydown={(e) => e.key === "Escape" && (painting = null)}
+  >
+    {#each SCENE_COLORS as [c, t, e] (c)}
+      <button role="menuitemradio" aria-checked={painting.color === c} style:--c={sceneColor(c, 0)} onclick={() => choose(c)}>{l(t, e)}</button>
+    {/each}
+    <button role="menuitemradio" class="own" aria-checked={!painting.color} onclick={() => choose("")}>{l("Kendiliğinden", "Automatic")}</button>
+  </div>
+{/if}
+
 <style>
+  .scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+  }
+  .paints {
+    position: fixed;
+    z-index: 41;
+    display: flex;
+    flex-direction: column;
+    width: 180px;
+    padding: 6px 0;
+    background: var(--page);
+    border: 1px solid var(--chrome-fg);
+  }
+  .paints button {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    padding: 6px 14px;
+    color: var(--chrome-fg);
+    font: 14px var(--sans);
+    text-align: left;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+  .paints button::before {
+    content: "";
+    width: 14px;
+    height: 14px;
+    background: var(--c, none);
+  }
+  .paints button:hover,
+  .paints button:focus-visible {
+    background: var(--chrome-2);
+  }
+  .paints [aria-checked="true"] {
+    font-weight: 700;
+  }
+  /* A scene in the new look: as tall as it is long, its colour beside it. */
+  .row.scene {
+    align-items: stretch;
+    height: max(46px, calc(var(--m) * 15px));
+    margin-bottom: 2px;
+    border-top: 0;
+    box-shadow: inset 10px 0 color-mix(in srgb, var(--c) 75%, var(--chrome));
+  }
+  .row.scene.on {
+    box-shadow: inset 10px 0 var(--c);
+  }
+  .row.scene.over {
+    border-top: 2px solid var(--mark);
+  }
+  .row.scene .go {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto 1fr;
+    gap: 0 10px;
+    padding: 5px 12px 0 22px;
+  }
+  .scene b,
+  .scene small {
+    overflow: hidden;
+    font-weight: inherit;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .scene small {
+    grid-column: 1 / 3;
+    color: var(--chrome-muted);
+    font-size: 13px;
+    font-weight: 400;
+  }
+  .row i {
+    color: var(--chrome-muted);
+    font-style: normal;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+  }
+  .sum {
+    padding-right: 12px;
+    font-size: 13px;
+  }
   .scene-list {
     position: absolute;
     inset: 0 auto 0 0;

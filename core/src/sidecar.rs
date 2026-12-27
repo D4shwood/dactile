@@ -61,12 +61,20 @@ pub struct Sidecar {
     /// A line or two about each scene, by the id at its heading (`%@k3`).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub summaries: BTreeMap<String, String>,
+    /// The colours chosen for scenes (one of `SCENE_COLORS`), by the same id.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub colors: BTreeMap<String, String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub castings: Vec<Casting>,
     /// What this Dactile doesn't know (a newer one wrote it): kept as it was.
     #[serde(flatten)]
     pub other: BTreeMap<String, toml::Value>,
 }
+
+/// What a scene's colour can be; the screen has each in every theme.
+pub const SCENE_COLORS: &[&str] = &[
+    "red", "orange", "yellow", "green", "teal", "blue", "purple", "pink",
+];
 
 fn is_zero(n: &usize) -> bool {
     *n == 0
@@ -147,6 +155,15 @@ impl Sidecar {
                 c.actors.insert(new.to_string(), a);
             }
         }
+    }
+
+    /// The colour chosen for the scene with this id, "" for none (or one a
+    /// newer Dactile knows).
+    pub fn color(&self, id: Option<&str>) -> String {
+        id.and_then(|id| self.colors.get(id))
+            .filter(|c| SCENE_COLORS.contains(&c.as_str()))
+            .cloned()
+            .unwrap_or_default()
     }
 
     /// The casting in use, if there is one.

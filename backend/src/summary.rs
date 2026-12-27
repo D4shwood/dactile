@@ -98,28 +98,35 @@ pub fn here(text: &str, at: usize, side: &Sidecar) -> Result<Here, String> {
     })
 }
 
+/// The id of the scene whose heading is at `at`, by which what is kept
+/// beside the play finds it; a heading without one is given it (the change
+/// to make), or with `make` off there is none.
+pub(crate) fn id_for(text: &str, at: usize, make: bool) -> Option<(String, Option<Change>)> {
+    let at = byte_at(text, at);
+    if let Some(id) = structure::id_in(&text[at..line_end(text, at)]) {
+        return Some((id.to_string(), None));
+    }
+    if !make {
+        return None;
+    }
+    let id = structure::new_id(text);
+    let e = structure::give_id(text, at, &id);
+    let from = unit_at(text, e.range.start);
+    let change = Change {
+        from,
+        to: unit_at(text, e.range.end),
+        at: from,
+        insert: e.text,
+    };
+    Some((id, Some(change)))
+}
+
 /// The summary written for the heading at `at`: kept beside the play, the
 /// heading given an id first when it has none (the change to make).
 pub fn set(text: &str, at: usize, summary: &str, play: &Path) -> anyhow::Result<Option<Change>> {
-    let at = byte_at(text, at);
-    let end = line_end(text, at);
     let summary = summary.trim();
-    let mut change = None;
-    let id = match structure::id_in(&text[at..end]) {
-        Some(id) => id.to_string(),
-        None if summary.is_empty() => return Ok(None),
-        None => {
-            let id = structure::new_id(text);
-            let e = structure::give_id(text, at, &id);
-            let from = unit_at(text, e.range.start);
-            change = Some(Change {
-                from,
-                to: unit_at(text, e.range.end),
-                at: from,
-                insert: e.text,
-            });
-            id
-        }
+    let Some((id, change)) = id_for(text, at, !summary.is_empty()) else {
+        return Ok(None);
     };
     let mut side = Sidecar::load(play)?;
     if summary.is_empty() {

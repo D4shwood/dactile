@@ -16,7 +16,8 @@
   import Projects from "./Projects.svelte";
   import SiteShelf from "./SiteShelf.svelte";
   import { localPlays } from "./site/desk";
-  import { applyLook, pickLook } from "./look";
+  import { applyLook, lookSeed, pickLook } from "./look";
+  import Plays from "./Plays.svelte";
   import Temporary from "./Temporary.svelte";
   import { getVersion } from "@tauri-apps/api/app";
 
@@ -227,6 +228,8 @@
   let want = $state<string | null>(null);
 
   async function startForm(kind: PlayForm["kind"]) {
+    // The form is beside the list of files.
+    if (modern) section = "open";
     const p = chosen!;
     const s =
       kind === "fork"
@@ -403,6 +406,22 @@
     if (!chosen && plays.length) choose(plays[0]);
   });
 
+  /// The new look's words along the top, for the same places.
+  const TOP: [Section, string, string][] = [
+    ["home", "Oyunlar", "Plays"],
+    ["new", "Yeni oyun", "New play"],
+    ["projects", "Projeler", "Projects"],
+    ["site", "Sitede", "On the site"],
+    ["open", "Dosyalar", "Files"],
+    ["settings", "Ayarlar", "Settings"],
+    ["keys", "Tuşlar", "Keys"],
+  ];
+  const modern = $derived(look.screen === "new");
+  const night = $derived(lookSeed(look).mode === "dark");
+  // Projects are the site's: in the browser. The desktop reaches a site's
+  // through "On the site".
+  const isHere = (id: Section) => (id !== "projects" || !!door) && (id !== "site" || !door) && (local || SITE_ONLY.includes(id));
+
   const SIDE: [Section, string, string, string][] = [
     ["home", "⌂", "Giriş", "Home"],
     ["new", "✚", "Yeni", "New"],
@@ -414,7 +433,21 @@
   ];
 </script>
 
-<div class="start">
+<div class={["start", { modern }]}>
+  {#if modern}
+    <header class="top">
+      <strong>Dactile</strong>
+      <nav aria-label="Dactile">
+        {#each TOP.filter(([id]) => isHere(id)) as [id, t, e] (id)}
+          <button aria-current={section === id} onclick={() => (section = id)}>{l(t, e)}</button>
+        {/each}
+      </nav>
+      <span class="grow"></span>
+      {#if door?.name}<span class="me">{door.name}</span>{/if}
+      <button onclick={() => setLook("tone", night ? "day" : "night")}>{night ? l("Gündüz", "Day") : l("Gece", "Night")}</button>
+      {#if door}<button onclick={() => api.signOut()}>{l("Çıkış", "Sign out")}</button>{/if}
+    </header>
+  {:else}
   <nav class="side">
     <!-- The terminal app's masthead: the name spaced out, a typewriter's
          cursor blinking after it, and what it is typing itself out. -->
@@ -422,9 +455,7 @@
       <div class="name">D A C T I L E<span class="caret"></span></div>
       <div class="what">Dynamic Stagewright</div>
     </div>
-    <!-- Projects are the site's: in the browser. The desktop reaches a
-         site's through "On the site". -->
-    {#each SIDE.filter(([id]) => (id !== "projects" || door) && (id !== "site" || !door) && (local || SITE_ONLY.includes(id))) as [id, icon, t, e]}
+    {#each SIDE.filter(([id]) => isHere(id)) as [id, icon, t, e]}
       <button class={{ on: section === id }} onclick={() => (section = id)}>
         <span class="icon">{icon}</span>{tr ? t : e}
       </button>
@@ -438,6 +469,7 @@
     {/if}
     <div class="ver">{version}</div>
   </nav>
+  {/if}
 
   <main>
     <!-- In the browser the folder is the server's: nothing to change. -->
@@ -470,7 +502,47 @@
       {/if}
     {/snippet}
 
-    {#if section === "home"}
+    {#if section === "home" && modern}
+      {@render makeForm()}
+      {#if error && !making}<p class="error">{error}</p>{/if}
+      <Plays
+        {tr}
+        last={filter ? null : (recentPlays[0] ?? null)}
+        plays={plays.filter((p) => filter || p !== recentPlays[0])}
+        reads={(p) => projectOf(p)?.role === "reader"}
+        {open}
+        menu={rightClick}
+      >
+        {#snippet shelves()}
+          {#if projects.length || importedCount || everyPlay.length > 8}
+            <div class="which">
+              {#if projects.length || importedCount}
+                <button aria-pressed={shelf === "mine"} onclick={() => (shelf = "mine")}>{l("Oyunlarım", "My plays")}</button>
+                {#if importedCount}<button aria-pressed={shelf === "imported"} onclick={() => (shelf = "imported")}>{l("İçe aktarılanlar", "Imported")}</button>{/if}
+                {#each projects as pr (pr.id)}
+                  <button aria-pressed={shelf === "p:" + pr.id} onclick={() => (shelf = "p:" + pr.id)}>{pr.name}</button>
+                {/each}
+              {/if}
+              <input class="ui-field" bind:value={filter} placeholder={l("Oyun ara", "Search plays")} />
+            </div>
+          {/if}
+        {/snippet}
+      </Plays>
+      {#if reading}
+        <p class="muted">
+          {l(`${reading} okunuyor…`, `Reading ${reading}…`)}
+          {#if ocr}{l(`OCR ${ocr[0]}/${ocr[1]} sayfa`, `OCR ${ocr[0]}/${ocr[1]} pages`)} <button onclick={() => api.importStop()}>{l("Durdur", "Stop")}</button>{/if}
+        </p>
+      {/if}
+      <div class="more">
+        <button onclick={() => (section = "new")}>{l("Yeni bir oyuna başla", "Start a new play")}</button>
+        <button onclick={importFile} title=".docx .odt .pdf .md .txt">{l("İçe aktar", "Import")}</button>
+        <button onclick={browse} title={l("bir .tex dosyası", "a .tex file")}>{l("Dosya aç", "Open a file")}</button>
+        <button onclick={example} title={l("bir kopyası, oynamak için", "a copy to play with")}>{l("Örnek oyun", "Example play")}</button>
+      </div>
+    {/if}
+
+    {#if section === "home" && !modern}
       <header class="hello">
         <div>
           <p class="ui-eyebrow">{today}</p>
@@ -573,7 +645,7 @@
     {/if}
 
     <!-- In the browser the folder is the server's, nothing to show. -->
-    {#if section === "home" && !door}
+    {#if section === (modern ? "open" : "home") && !door}
       <p class="folder">
         <span>{l("Oyunlar klasörü", "Plays folder")}:</span>
         {#if home.folder.exists}
@@ -585,7 +657,7 @@
       </p>
     {/if}
 
-    {#if section === "home" || section === "open"}
+    {#if (section === "home" && !modern) || section === "open"}
       <div class="plays" bind:this={listEl}>
         <div class="list">
           <div class="listhead">
@@ -1046,6 +1118,105 @@
   }
   .grow {
     flex: 1;
+  }
+  /* ------------------------------------------------ the new look */
+  .start.modern {
+    grid-template-rows: 48px minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    background: var(--page);
+  }
+  .top,
+  .top nav {
+    display: flex;
+    gap: 22px;
+    white-space: nowrap;
+  }
+  .top {
+    align-items: stretch;
+    padding: 0 20px;
+    font-size: 15px;
+    border-bottom: 1px solid var(--chrome-line);
+  }
+  .top strong,
+  .top .me {
+    align-self: center;
+  }
+  .top .me {
+    color: var(--chrome-muted);
+  }
+  .top button,
+  .more button,
+  .which button {
+    padding: 0;
+    color: var(--chrome-muted);
+    font: 15px var(--sans);
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+  .top button:hover,
+  .more button:hover,
+  .which button:hover {
+    color: var(--chrome-fg);
+  }
+  .top [aria-current="true"] {
+    color: var(--chrome-fg);
+    font-weight: 700;
+    box-shadow: inset 0 -4px var(--mark);
+  }
+  .modern main {
+    padding: 48px clamp(20px, 5vw, 72px) 80px;
+  }
+  .modern main > :global(*) {
+    max-width: 1080px;
+  }
+  .modern main > :global(.temporary) {
+    margin-bottom: 24px;
+  }
+  .modern main > h1 {
+    font-weight: 700;
+  }
+  .more {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 28px;
+    padding: 20px 0;
+    border-top: 1px solid var(--chrome-line);
+  }
+  .more button:first-child {
+    color: var(--chrome-fg);
+    font-weight: 700;
+  }
+  .which {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 22px;
+    align-items: center;
+    padding-bottom: 14px;
+  }
+  .which [aria-pressed="true"] {
+    color: var(--chrome-fg);
+    font-weight: 700;
+  }
+  .which input {
+    width: 200px;
+    margin-left: auto;
+  }
+  @media (max-width: 720px) {
+    .top {
+      gap: 16px;
+      padding: 0 14px;
+      overflow-x: auto;
+    }
+    .top nav {
+      gap: 16px;
+    }
+    .modern main {
+      padding-top: 28px;
+    }
+    .modern .plays {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
   .who {
     padding: 0 22px 6px;

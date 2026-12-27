@@ -44,6 +44,18 @@ export const HARMONIES: [Harmony, string, string][] = [
   ["triadic", "Üçlü", "Triadic"],
 ];
 
+/// The hues a scene can wear, by core's names for them.
+const SCENES: [string, number][] = [
+  ["red", 25],
+  ["orange", 55],
+  ["yellow", 92],
+  ["green", 150],
+  ["teal", 195],
+  ["blue", 252],
+  ["purple", 300],
+  ["pink", 350],
+];
+
 /// How many character colours a theme has; the next one comes round again.
 export const WHO = 12;
 const GOLDEN = 137.508;
@@ -253,6 +265,9 @@ export function palette(seed: Seed): Record<string, string> {
     "--mark": hex(mark),
     "color-scheme": seed.mode,
   };
+  // Blocks of colour, no text on them: one lightness, a scene as heavy as
+  // the next.
+  for (const [name, h] of SCENES) out[`--scene-${name}`] = hex(fit(dark ? 0.66 : 0.7, 0.12, h));
   who.forEach((k, i) => (out[`--who-${i}`] = hex(k)));
   return out;
 }

@@ -9,7 +9,7 @@
   import { Live, type Link, type RoomInfo } from "./live";
   import { redo, selectAll, undo } from "@codemirror/commands";
   import { openSearchPanel } from "@codemirror/search";
-  import { beforeClose, type Head, api, type BuildResult, type Card, type Files, type Memo, type Opened, type Settings } from "./api";
+  import { beforeClose, type Head, api, type BuildResult, type Card, type Files, type Memo, type Opened, type ScenePart, type Settings } from "./api";
   import { focus, markLine, setCards, setDim, setFocus } from "./focus";
   import { blockAt, currentView, extensions, insertSnippet, typeBackslash, coverClicked, openCover, pasteText, wrapSelection, unwrapSelection, setNumbers, setSource, setView } from "./editor";
   import type { Act } from "./ribbon";
@@ -32,6 +32,8 @@
   import Keys from "./Keys.svelte";
   import Guide from "./Guide.svelte";
   import SceneList from "./SceneList.svelte";
+  import SceneMap from "./SceneMap.svelte";
+  import { keepPlace, placeIn } from "./scenes";
   import Pdf from "./Pdf.svelte";
   import type { Spots } from "./pdf/places";
   import Board from "./Board.svelte";
@@ -158,6 +160,8 @@
   let memo = $state<Memo | null>(null);
   let dimmed = $state(false);
   let cards = $state<Card[]>([]);
+  /// The scenes' lengths and colours, for the new look.
+  let parts = $state<ScenePart[]>([]);
   /// The list stands beside the page now (open, or folded to its strip).
   const listed = $derived(heads.length > 0 && !board && !casting && !memo);
   let backstage = $state(false);
@@ -204,6 +208,9 @@
   const sums = new PlaySummaries(desk);
   /// The new look: one line of words at the top, no ribbon.
   const modern = $derived(look.settings.screen === "new");
+  /// The play's scenes down the right edge.
+  const mapped = $derived(listed && modern && parts.length > 1);
+  const sceneNotes = $derived(Object.fromEntries(sums.all.map((s) => [s.at, s.text])));
 
   /// Why the play is read only: a reader of its project, or someone else
   /// writes it.
@@ -251,7 +258,10 @@
       async () => {
         waiting = 0;
         const doc = view.state.doc;
-        const v = await api.view(doc.toString());
+        const text = doc.toString();
+        // Together, so a heading and its scene's length say the same text.
+        const [v, p] = await Promise.all([api.view(text), modern ? api.sceneParts(text).catch(() => []) : []]);
+        parts = p;
         // Typed on meanwhile: the next one is on its way.
         sceneAlign = v.scene_align;
         heads = v.heads;
@@ -442,6 +452,19 @@
   function setPlayFont(f: string) {
     if (locked) return;
     void cast.call(() => api.playFontWrite(view.state.doc.toString(), f));
+  }
+
+  /// A scene's colour, for everyone who writes the play.
+  async function paint(at: number, color: string) {
+    const doc = view.state.doc;
+    try {
+      const c = await api.sceneColor(doc.toString(), at, color);
+      // Typed on meanwhile: the heading may have moved.
+      if (c && view.state.doc === doc) view.dispatch({ changes: { from: c.from, to: c.to, insert: c.insert }, userEvent: "input.color" });
+      refresh(true);
+    } catch (e) {
+      say(String(e), true);
+    }
   }
 
   /// A heading of the list beside the page: its top comes to the window's.
@@ -753,6 +776,7 @@
   /// What is still unsaved gets saved; false if it couldn't be and the
   /// writer would rather stay.
   async function settled(): Promise<boolean> {
+    keepPlace(opened.path, view.state.selection.main.head);
     if (live) {
       if (!live.unsent) return (await live.save(), true);
       return confirm(l("Bağlantı kopuk; kopukken yazdıkların henüz gitmedi. Yine de kapatayım mı?", "Cut off: what you wrote meanwhile hasn't gone yet. Close anyway?"));
@@ -764,6 +788,7 @@
   /// Out of sight (minimized, another tab, a tab about to close): what is
   /// unsaved is saved now, not in a few seconds.
   function saveHidden() {
+    if (document.hidden && view) keepPlace(opened.path, view.state.selection.main.head);
     if (document.hidden && dirty && !locked && !live) void save();
   }
 
@@ -884,12 +909,19 @@
     if (live?.unsent) e.preventDefault();
   }
 
-  /// To the first line of dialogue, past the cover. In a play written live
+  /// Where one left off (the new look), or the first line of dialogue, past
+  /// the cover. In a play written live
   /// only once the room's text is in: that replaces the whole play, and the
   /// page would go back to the cover.
   function toFirst() {
     if (!view) return;
     const text = view.state.doc;
+    const left = modern ? placeIn(opened.path) : null;
+    if (left !== null && left <= text.length) {
+      view.dispatch({ selection: { anchor: left }, effects: EditorView.scrollIntoView(left, { y: "center" }) });
+      view.focus();
+      return;
+    }
     void api.view(text.toString()).then((v) => {
       if (!view) return;
       const first = v.blocks.find((b) => b.cls === "line" || b.cls === "scene");
@@ -982,6 +1014,7 @@
 
   onDestroy(() => {
     unclose?.();
+    if (view) keepPlace(opened.path, view.state.selection.main.head);
     document.removeEventListener("visibilitychange", saveHidden);
     window.removeEventListener("beforeunload", unsentWarning);
     live?.destroy();
@@ -1048,12 +1081,15 @@
   {/if}
 
   <main class={["body", { split: side !== "" }]} style={side === "pdf" && pdfShown ? `--pdf-col:${pdfShown}px` : ""}>
-    <div class={["left", { listed: listed && sceneList, railed: listed && !sceneList }]} style:--list-w="{sceneListWidth || 220}px">
+    <div class={["left", { listed: listed && sceneList, railed: listed && !sceneList, mapped }]} style:--list-w="{sceneListWidth || 220}px">
       {#if listed}
         <SceneList
           {tr}
           {heads}
           {cards}
+          parts={modern ? parts : null}
+          notes={sceneNotes}
+          {paint}
           at={cursorAt}
           open={sceneList}
           width={sceneListWidth}
@@ -1068,6 +1104,7 @@
           }}
         />
       {/if}
+      {#if mapped}<SceneMap {tr} {parts} {heads} at={cursorAt} go={goHead} />{/if}
       <Page
         bind:host
         gone={!!(board || casting || memo)}
@@ -1081,7 +1118,7 @@
         onclick={pageClick}
       />
       {#if board}
-        <Board {tr} {cards} {move} open={at} close={() => (board = false)} summaries={Object.fromEntries(sums.all.map((s) => [s.at, s.text]))} />
+        <Board {tr} {cards} {move} open={at} close={() => (board = false)} summaries={sceneNotes} />
       {:else if memo}
         <Memorize {tr} {memo} close={() => ((memo = null), casting || view.focus())} />
       {:else if casting}
@@ -1376,10 +1413,17 @@
   .left.railed > :global(.desk) {
     left: 18px;
   }
+  /* The map of the scenes stands right of what scrolls. */
+  .left.mapped > :global(.desk) {
+    right: 46px;
+  }
   @container (max-width: 620px) {
     .left.listed > :global(.desk),
     .left.railed > :global(.desk) {
       left: 0;
+    }
+    .left.mapped > :global(.desk) {
+      right: 0;
     }
     .left > :global(.scene-list),
     .left > :global(.rail) {

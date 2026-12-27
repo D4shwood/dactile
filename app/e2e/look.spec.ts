@@ -1,7 +1,7 @@
 // The new look and the old: each wears its own, and goes back to it.
 
 import { type Page } from "@playwright/test";
-import { clickIn, expect, onDisk, sheet, test } from "./site";
+import { clickIn, expect, onDisk, PLAY, sheet, test } from "./site";
 
 /// Settings changed as the interface does it, then the page opened again.
 async function wear(page: Page, settings: Record<string, string>) {
@@ -89,4 +89,66 @@ test("the new look writes, and every command is under More", async ({ site }) =>
   await page.getByRole("button", { name: "Soldur" }).click({ trial: true });
   await page.getByRole("button", { name: "Eski görünüme dön" }).click();
   await expect(page.getByRole("button", { name: "⌂" })).toBeVisible();
+});
+
+const SCENES = String.raw`\begin{document}
+
+#perde
+
+#sahne Ev
+\ad Bir iki üç dört beş altı yedi sekiz dokuz on.
+\ba Olur.
+
+#sahne Bahçe
+\ba Kısa bir söz.
+
+#sahne Yol
+\ad Son söz bu.
+
+\end{document}
+`;
+
+test("the start screen, the scene list and the map draw the play's scenes", async ({ site }) => {
+  const path = site.play("ada", "kar-masali", PLAY.slice(0, PLAY.indexOf("\\begin{document}")) + SCENES);
+  site.play("ada", "ikinci", PLAY.replace("Kar Masalı", "İkinci Oyun"));
+  const page = await site.enter("ada");
+  await wear(page, { screen: "new", tone: "day" });
+  await page.getByRole("button", { name: /Kar Masalı/ }).click();
+
+  // Each scene once in the list and once on the map; the longer the taller.
+  const rows = page.locator(".row.scene");
+  const map = page.locator(".map button");
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(1)).toContainText("2. Bahçe");
+  await expect(rows.nth(1)).toContainText("Kısa bir söz.");
+  await expect(map).toHaveCount(3);
+  const tall = await Promise.all([0, 1].map(async (i) => (await map.nth(i).boundingBox())!.height));
+  expect(tall[0]).toBeGreaterThan(tall[1] * 1.5);
+
+  // The map goes to its scene.
+  await map.nth(1).click();
+  await expect(rows.nth(1)).toHaveClass(/ on/);
+  await expect(map.nth(1)).toHaveAttribute("aria-current", "true");
+
+  // A colour of its own, kept beside the play and never in it.
+  await rows.nth(1).click({ button: "right" });
+  await page.getByRole("menuitemradio", { name: "Yeşil" }).click();
+  await expect.poll(() => rows.nth(1).getAttribute("style")).toContain("--scene-green");
+  await clickIn(page, "Kısa bir söz");
+  await page.keyboard.press("End");
+  await page.keyboard.type(" Evet.");
+  await page.keyboard.press("Control+s");
+  await expect.poll(() => onDisk(path)).toContain("Kısa bir söz. Evet.");
+  expect(onDisk(path)).not.toContain("green");
+
+  // The plays again: where one left off, and back to it.
+  await page.getByRole("button", { name: "Kar Masalı", exact: true }).or(page.locator("header .play")).first().click();
+  const last = page.locator(".last");
+  await expect(last.getByRole("heading")).toHaveText("Kar Masalı");
+  await expect(last).toContainText("Kısa bir söz. Evet.");
+  await expect(last).not.toContainText("Son söz bu.");
+  await expect(last.locator(".shape i").nth(1)).toHaveAttribute("style", /--scene-green/);
+  await expect(page.locator("button.play")).toHaveCount(1);
+  await page.getByRole("button", { name: /Kar Masalı.*Yazmaya devam/ }).click();
+  await expect(page.locator(".cm-marker")).toHaveText("Kısa bir söz. Evet.");
 });

@@ -5,7 +5,8 @@
 use crate::notes::NoteCard;
 use crate::play::{BuildResult, Card, Change, Home, Open, Opened, Preview, Saved, Settings};
 use crate::{
-    casting, complete, cover, importing, notes, people, play, plays, scenes, spell, summary, view,
+    casting, complete, cover, importing, notes, people, play, plays, scenes, shape, spell, summary,
+    view,
 };
 use dactile::config::Config;
 use dactile::notes::Notes;
@@ -142,6 +143,11 @@ pub fn set_setting(app: &Shared, key: String, value: serde_json::Value) -> Res<(
 
 pub fn preview(_app: &Shared, path: String) -> Res<Preview> {
     play::preview(&PathBuf::from(path)).map_err(err)
+}
+
+pub fn left_off(_app: &Shared, path: String, at: Option<usize>) -> Res<shape::LeftOff> {
+    let text = dactile::file::read(&PathBuf::from(path)).map_err(err)?;
+    Ok(shape::left_off(&text, at))
 }
 
 pub fn create(
@@ -475,6 +481,15 @@ pub fn summary_here(app: &Shared, text: String, at: usize) -> Res<summary::Here>
 pub fn summary_set(app: &Shared, text: String, at: usize, summary: String) -> Res<Option<Change>> {
     let (path, _) = sidecar(app)?;
     summary::set(&text, at, &summary, &path).map_err(err)
+}
+
+pub fn scene_parts(app: &Shared, text: String) -> Res<Vec<shape::ScenePart>> {
+    Ok(shape::list(&text, &sidecar(app)?.1))
+}
+
+pub fn scene_color(app: &Shared, text: String, at: usize, color: String) -> Res<Option<Change>> {
+    let (path, _) = sidecar(app)?;
+    shape::set_color(&text, at, &color, &path).map_err(err)
 }
 
 pub fn scene_split(app: &Shared, text: String, at: usize) -> Res<people::Made> {
@@ -994,6 +1009,7 @@ commands! {
         settings();
         set_setting(key: String, value: serde_json::Value);
         preview(path: String);
+        left_off(path: String, at: Option<usize>);
         create(template: usize, title: String, details: std::collections::BTreeMap<String, String>, folder: Option<String>);
         example();
         open(path: String);
@@ -1016,6 +1032,8 @@ commands! {
         summaries(text: String);
         summary_here(text: String, at: usize);
         summary_set(text: String, at: usize, summary: String);
+        scene_parts(text: String);
+        scene_color(text: String, at: usize, color: String);
         scene_split(text: String, at: usize);
         docx_export(path: String, text: String);
         notes_pdf(text: String);

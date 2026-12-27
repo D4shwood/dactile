@@ -40,12 +40,14 @@ import type { PlayLine } from "./bindings/PlayLine";
 import type { Written } from "./bindings/Written";
 import type { PlaySettings } from "./bindings/PlaySettings";
 import type { Summary } from "./bindings/Summary";
+import type { ScenePart } from "./bindings/ScenePart";
+import type { LeftOff } from "./bindings/LeftOff";
 import type { Made } from "./bindings/Made";
 import type { Item } from "./bindings/Item";
 import type { Checked } from "./bindings/Checked";
 import type { RoleRow } from "./bindings/RoleRow";
 import type { SceneRow } from "./bindings/SceneRow";
-export type { PlayCard, TemplateCard, PartLook, CoverForm, Settings, Viewer, Folder, Spot, Files, Preview, Opened, Saved, Mark, Block, CastRow, Cover, Head, View, Card, Change, Merged, NoteCard, BuildResult, KeyView, KeysView, GuideGroup, Roles, Cue, Memo, Shown, PlayLine, Written, PlaySettings, Summary, Made, Item, Checked, RoleRow, SceneRow };
+export type { PlayCard, TemplateCard, PartLook, CoverForm, Settings, Viewer, Folder, Spot, Files, Preview, Opened, Saved, Mark, Block, CastRow, Cover, Head, View, Card, Change, Merged, NoteCard, BuildResult, KeyView, KeysView, GuideGroup, Roles, Cue, Memo, Shown, PlayLine, Written, PlaySettings, Summary, ScenePart, LeftOff, Made, Item, Checked, RoleRow, SceneRow };
 
 import type { Spots } from "./pdf/places";
 
@@ -284,6 +286,8 @@ export const api = {
   settings: () => invoke<Settings>("settings"),
   set: (key: string, value: unknown) => invoke<void>("set_setting", { key, value }),
   preview: (path: string) => invoke<Preview>("preview", { path }),
+  /// The last lines up to `at`, or to the play's end.
+  leftOff: (path: string, at: number | null) => invoke<LeftOff>("left_off", { path, at }),
   /// A new play: in the plays folder, or in `folder` (a project's).
   create: (template: number, title: string, details: Record<string, string>, folder: string | null = null) =>
     invoke<string>("create", { template, title, details, folder }),
@@ -343,6 +347,10 @@ export const api = {
     invoke<Made>("character_merge", { text, from, into }),
   characterShift: (text: string, alias: string, up: boolean) =>
     invoke<Made | null>("character_shift", { text, alias, up }),
+  sceneParts: (text: string) => invoke<ScenePart[]>("scene_parts", { text }),
+  /// "" for the scene's own colour again.
+  sceneColor: (text: string, at: number, color: string) =>
+    invoke<Change | null>("scene_color", { text, at, color }),
   summaries: (text: string) => invoke<Summary[]>("summaries", { text }),
   summaryHere: (text: string, at: number) =>
     invoke<{ at: number; title: string; text: string }>("summary_here", { text, at }),

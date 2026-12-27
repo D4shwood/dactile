@@ -25,6 +25,8 @@ pub struct PlayCard {
     pub acts: usize,
     pub scenes: usize,
     pub minutes: u32,
+    /// Each scene's seconds, and the colour chosen for it ("" for none).
+    pub shape: Vec<(u32, String)>,
     pub characters: usize,
     pub words: usize,
     pub draft: Option<String>,
@@ -177,6 +179,7 @@ pub fn home(cfg: &Config) -> Home {
             acts: p.acts,
             scenes: p.scenes,
             minutes: p.secs.div_ceil(60),
+            shape: p.shape,
             characters: p.characters,
             words: p.words,
             draft: p.draft,

@@ -20,6 +20,8 @@ pub struct Play {
     pub acts: usize,
     pub scenes: usize,
     pub secs: u32,
+    /// Each scene's seconds, and the colour chosen for it ("" for none).
+    pub shape: Vec<(u32, String)>,
     /// Characters declared, and words spoken.
     pub characters: usize,
     pub words: usize,
@@ -89,6 +91,12 @@ pub fn read(path: &Path, wpm: u32) -> Option<Play> {
     let cast = Cast::of_play(&text);
     let blocks = lex::blocks(&text, source::split(&text).body, &cast);
     let o = Outline::of(&text, &blocks, &cast);
+    let side = crate::sidecar::Sidecar::load(path).unwrap_or_default();
+    let shape: Vec<(u32, String)> = o
+        .scenes
+        .iter()
+        .map(|s| (timing::scene_secs(s, wpm), side.color(s.id.as_deref())))
+        .collect();
     Some(Play {
         path: path.to_path_buf(),
         title: title_of(&text, path),
@@ -97,7 +105,8 @@ pub fn read(path: &Path, wpm: u32) -> Option<Play> {
             .unwrap_or_default(),
         acts: o.acts.len(),
         scenes: o.scenes.len(),
-        secs: o.scenes.iter().map(|s| timing::scene_secs(s, wpm)).sum(),
+        secs: shape.iter().map(|(secs, _)| secs).sum(),
+        shape,
         characters: cast.characters.len(),
         words: o.scenes.iter().map(|s| s.words).sum(),
         draft: info::get(&text, "draft")
@@ -112,12 +121,9 @@ pub fn read(path: &Path, wpm: u32) -> Option<Play> {
             .collect(),
         modified: crate::file::modified(path),
         elsewhere: false,
-        parent: crate::sidecar::Sidecar::load(path)
-            .ok()
-            .and_then(|s| s.parent)
-            .map(|name| path.with_file_name(name)),
-        book: crate::sidecar::Sidecar::load(path).is_ok_and(|s| s.book),
-        imported: crate::sidecar::Sidecar::load(path).is_ok_and(|s| s.imported),
+        parent: side.parent.map(|name| path.with_file_name(name)),
+        book: side.book,
+        imported: side.imported,
     })
 }
 
@@ -556,6 +562,7 @@ mod tests {
             acts: 0,
             scenes: 0,
             secs: 0,
+            shape: Vec::new(),
             characters: 0,
             words: 0,
             draft: None,
@@ -637,6 +644,7 @@ mod tests {
             acts: 0,
             scenes: 0,
             secs: 0,
+            shape: Vec::new(),
             characters: 0,
             words: 0,
             draft: None,
