@@ -145,6 +145,10 @@ test("the start screen, the scene list and the map draw the play's scenes", asyn
   await page.getByRole("button", { name: "Kar Masalı", exact: true }).or(page.locator("header .play")).first().click();
   const last = page.locator(".last");
   await expect(last.getByRole("heading")).toHaveText("Kar Masalı");
+  // In the middle, however wide the window.
+  await page.setViewportSize({ width: 1920, height: 1000 });
+  const box = (await last.boundingBox())!;
+  expect(Math.abs(box.x + box.width / 2 - 960)).toBeLessThan(12);
   await expect(last).toContainText("Kısa bir söz. Evet.");
   await expect(last).not.toContainText("Son söz bu.");
   await expect(last.locator(".shape i").nth(1)).toHaveAttribute("style", /--scene-green/);

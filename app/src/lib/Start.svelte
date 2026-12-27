@@ -1165,7 +1165,8 @@
     box-shadow: inset 0 -4px var(--mark);
   }
   .modern main {
-    padding: 48px clamp(20px, 5vw, 72px) 80px;
+    /* A column in the middle: on a wide window the sides grow, not it. */
+    padding: 48px max(clamp(20px, 5vw, 72px), calc((100% - 1080px) / 2)) 80px;
   }
   .modern main > :global(*) {
     max-width: 1080px;
