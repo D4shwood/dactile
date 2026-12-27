@@ -15,4 +15,9 @@ for (const on of ["dragover", "drop"] as const)
     if (e.dataTransfer?.types.includes("Files")) e.preventDefault();
   });
 
+// The desktop's window has no use for a browser's menu ("Stop", "Reload"): a
+// right click opens Dactile's own menus, or nothing. A site keeps the
+// browser's.
+if ("__TAURI_INTERNALS__" in window) window.addEventListener("contextmenu", (e) => e.preventDefault());
+
 export default mount(App, { target: document.getElementById("app")! });
