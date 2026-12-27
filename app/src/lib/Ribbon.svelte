@@ -185,6 +185,8 @@
         placeholder={tr ? "Komut ara…" : "Search commands…"}
         onkeydown={(e) => {
           if (e.key === "Enter" && found[0]) {
+            // The command puts the cursor back in the play: the key stays here.
+            e.preventDefault();
             press(found[0].b);
             query = "";
           }
