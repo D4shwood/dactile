@@ -4,8 +4,9 @@
   // away to a strip, an act folds its scenes, its edge is dragged wider, and
   // a scene or act is dragged to another place, as on the board.
   import type { Card, Head, ScenePart } from "./api";
-  import { SCENE_COLORS, sayTime, sceneColor } from "./scenes";
-  import { drag, onScreen } from "./pointer";
+  import { sayTime, sceneColor } from "./scenes";
+  import { drag } from "./pointer";
+  import SceneMenu from "./SceneMenu.svelte";
 
   let {
     tr,
@@ -14,6 +15,7 @@
     parts = null,
     notes = {},
     paint,
+    sum,
     at,
     open,
     width,
@@ -33,6 +35,8 @@
     notes?: Record<number, string>;
     /// A scene's colour chosen, "" for its own again.
     paint: (at: number, color: string) => void;
+    /// Its summary, to write.
+    sum: (at: number) => void;
     at: number;
     open: boolean;
     /// In pixels, dragged by hand; 0 is its own.
@@ -81,11 +85,6 @@
     return sums;
   });
   let painting = $state<{ at: number; color: string; x: number; y: number } | null>(null);
-  function choose(color: string) {
-    const p = painting!;
-    painting = null;
-    paint(p.at, color);
-  }
 
   // ---------------------------------------------------------- dragging
 
@@ -213,66 +212,10 @@
 {/if}
 
 {#if painting}
-  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-  <div class="scrim" onclick={() => (painting = null)} oncontextmenu={(e) => (e.preventDefault(), (painting = null))}></div>
-  <div
-    class="paints"
-    role="menu"
-    tabindex="-1"
-    aria-label={l("Sahnenin rengi", "The scene's colour")}
-    {@attach onScreen}
-    style:left="{painting.x}px"
-    style:top="{painting.y}px"
-    onkeydown={(e) => e.key === "Escape" && (painting = null)}
-  >
-    {#each SCENE_COLORS as [c, t, e] (c)}
-      <button role="menuitemradio" aria-checked={painting.color === c} style:--c={sceneColor(c, 0)} onclick={() => choose(c)}>{l(t, e)}</button>
-    {/each}
-    <button role="menuitemradio" class="own" aria-checked={!painting.color} onclick={() => choose("")}>{l("Kendiliğinden", "Automatic")}</button>
-  </div>
+  <SceneMenu {tr} {...painting} paint={(c) => paint(painting!.at, c)} sum={() => sum(painting!.at)} close={() => (painting = null)} />
 {/if}
 
 <style>
-  .scrim {
-    position: fixed;
-    inset: 0;
-    z-index: 40;
-  }
-  .paints {
-    position: fixed;
-    z-index: 41;
-    display: flex;
-    flex-direction: column;
-    width: 180px;
-    padding: 6px 0;
-    background: var(--page);
-    border: 1px solid var(--chrome-fg);
-  }
-  .paints button {
-    display: flex;
-    gap: 12px;
-    align-items: center;
-    padding: 6px 14px;
-    color: var(--chrome-fg);
-    font: 14px var(--sans);
-    text-align: left;
-    background: none;
-    border: 0;
-    cursor: pointer;
-  }
-  .paints button::before {
-    content: "";
-    width: 14px;
-    height: 14px;
-    background: var(--c, none);
-  }
-  .paints button:hover,
-  .paints button:focus-visible {
-    background: var(--chrome-2);
-  }
-  .paints [aria-checked="true"] {
-    font-weight: 700;
-  }
   /* A scene in the new look: as tall as it is long, its colour beside it. */
   .row.scene {
     align-items: stretch;

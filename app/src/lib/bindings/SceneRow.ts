@@ -8,7 +8,7 @@ name: string, place: string,
 /**
  * Where its heading starts, in UTF-16 units.
  */
-at: number, time: string, lines: number, 
+at: number, time: string, secs: number, lines: number, 
 /**
  * By role, in the cast's order: 0 absent, 1 on stage, 2 speaks.
  */

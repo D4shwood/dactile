@@ -3,6 +3,7 @@
   // place moves its scene in the text (structure::relocate on the Rust
   // side); a dragged act takes its scenes along.
   import type { Card } from "./api";
+  import { Moving } from "./moving.svelte";
 
   let {
     tr,
@@ -21,67 +22,11 @@
     close: () => void;
   } = $props();
 
-  let dragging = $state<number | null>(null);
-  let over = $state<number | null>(null);
-
-  /// The acts with their scenes; scenes before the first act go first.
-  const columns = $derived.by(() => {
-    const cols: { act: number | null; scenes: number[] }[] = [];
-    cards.forEach((c, i) => {
-      if (c.act) cols.push({ act: i, scenes: [] });
-      else {
-        if (!cols.length) cols.push({ act: null, scenes: [] });
-        cols[cols.length - 1].scenes.push(i);
-      }
-    });
-    return cols;
-  });
-
-  /// Where a card can go: a place from its `places`.
-  const can = (to: number) => dragging !== null && cards[dragging].places.includes(to) && to !== dragging;
-
-  /// The place after a column's last scene: before the next act's card, or
-  /// after everything.
-  function endOf(ci: number) {
-    const next = columns[ci + 1];
-    return next?.act ?? cards.length;
-  }
-
-  /// Onto an act's card: a scene goes to the act's start, an act before it.
-  function headTarget(ci: number) {
-    const col = columns[ci];
-    if (dragging !== null && cards[dragging].act) return col.act!;
-    return col.scenes[0] ?? endOf(ci);
-  }
-
-  function drop(to: number) {
-    if (dragging !== null && can(to)) move(dragging, to);
-    dragging = null;
-    over = null;
-  }
-
-  const zone = (at: (e: DragEvent) => number) => ({
-    ondragover: (e: DragEvent) => {
-      const to = at(e);
-      if (can(to)) {
-        e.preventDefault();
-        over = to;
-      }
-    },
-    ondragleave: () => (over = null),
-    ondrop: (e: DragEvent) => {
-      e.preventDefault();
-      drop(at(e));
-    },
-  });
-
-  /// Onto a scene's card: before it by its upper half, after it by its
-  /// lower; the other side where that one is where the scene stands.
-  const onCard = (i: number, after: number) => (e: DragEvent) => {
-    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const [near, far] = e.clientY > r.top + r.height / 2 ? [after, i] : [i, after];
-    return can(near) ? near : far;
-  };
+  const m = new Moving(
+    () => cards,
+    (card, to) => move(card, to),
+  );
+  const { zone, held, endOf, headTarget } = m;
 </script>
 
 <div class="board">
@@ -97,16 +42,15 @@
     <button class="ui-btn small" onclick={close}>{tr ? "Sayfaya dön" : "Back to the page"} ✕</button>
   </div>
   <div class="cols">
-    {#each columns as col, ci}
-      <section class={["col", { target: col.act !== null && over === headTarget(ci) }]}>
+    {#each m.columns as col, ci}
+      <section class={["col", { target: col.act !== null && m.over === headTarget(ci) }]}>
         {#if col.act !== null}
           {const a = $derived(cards[col.act])}
           <div
             class={["act", { hidden: a.hidden }]}
             draggable="true"
             role="listitem"
-            ondragstart={() => (dragging = col.act)}
-            ondragend={() => ((dragging = null), (over = null))}
+            {...held(col.act)}
             ondblclick={() => open(a.at)}
             {...zone(() => headTarget(ci))}
           >
@@ -121,18 +65,14 @@
         {/if}
         {#each col.scenes as i, n}
           {const c = $derived(cards[i])}
-          <div class={["slot", { on: over === i }]} {...zone(() => i)}></div>
+          <div class={["slot", { on: m.over === i }]} {...zone(() => i)}></div>
           <div
-            class={["card", { hidden: c.hidden, lifted: dragging === i }]}
+            class={["card", { hidden: c.hidden, lifted: m.dragging === i }]}
             draggable="true"
             role="listitem"
-            ondragstart={(e) => {
-              dragging = i;
-              e.dataTransfer?.setData("text/plain", String(i));
-            }}
-            ondragend={() => ((dragging = null), (over = null))}
+            {...held(i)}
             ondblclick={() => open(c.at)}
-            {...zone(onCard(i, col.scenes[n + 1] ?? endOf(ci)))}
+            {...zone(m.onCard(ci, n))}
           >
             <div class="label">{c.label}</div>
             <div class="title">{c.title || "—"}</div>
@@ -140,7 +80,7 @@
             <div class="lines">{c.lines} {tr ? "replik" : "lines"}</div>
           </div>
         {/each}
-        <div class={["slot end", { on: over === endOf(ci) }]} {...zone(() => endOf(ci))}></div>
+        <div class={["slot end", { on: m.over === endOf(ci) }]} {...zone(() => endOf(ci))}></div>
       </section>
     {/each}
   </div>

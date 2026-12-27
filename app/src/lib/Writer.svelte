@@ -38,6 +38,7 @@
   import Pdf from "./Pdf.svelte";
   import type { Spots } from "./pdf/places";
   import Board from "./Board.svelte";
+  import Cards from "./Cards.svelte";
   import Notes from "./Notes.svelte";
   import FileList from "./FileList.svelte";
   import LookForm from "./LookForm.svelte";
@@ -1114,6 +1115,7 @@
           parts={modern ? parts : null}
           notes={sceneNotes}
           {paint}
+          sum={sums.of}
           at={cursorAt}
           open={sceneList}
           width={sceneListWidth}
@@ -1145,13 +1147,16 @@
           {#if near}<SceneNav {tr} {near} go={goUnit} />{/if}
         {/snippet}
       </Page>
-      {#if board}
+      {#if board && modern}
+        <Cards {tr} {cards} {parts} {locked} {move} {paint} sum={sums.of} open={at} summaries={sceneNotes} />
+      {:else if board}
         <Board {tr} {cards} {move} open={at} close={() => (board = false)} summaries={sceneNotes} />
       {:else if memo}
         <Memorize {tr} {memo} close={() => ((memo = null), casting || view.focus())} />
       {:else if casting}
         <Casting
           {tr}
+          {modern}
           text={() => view.state.doc.toString()}
           readOnly={locked}
           go={at}

@@ -34,6 +34,7 @@ pub struct Scene {
     /// Where its heading starts, in UTF-16 units.
     pub at: usize,
     pub time: String,
+    pub secs: u32,
     pub lines: usize,
     /// By role, in the cast's order: 0 absent, 1 on stage, 2 speaks.
     pub here: Vec<u8>,
@@ -85,6 +86,7 @@ pub fn roles(text: &str, side: &Sidecar, wpm: u32) -> Roles {
                 place: scene.place.trim().to_string(),
                 at: unit_at(text, doc.blocks[doc.body.start + scene.block].span.start),
                 time: timing::format(timing::scene_secs(scene, wpm)),
+                secs: timing::scene_secs(scene, wpm),
                 lines: scene.lines,
                 here: table[s]
                     .iter()

@@ -8,9 +8,11 @@
   import { api, type CastingEdit, type CopyKind, type Roles } from "./api";
   import { WHO } from "./color";
   import { ask } from "./asking.svelte";
+  import Chart from "./Chart.svelte";
 
   let {
     tr,
+    modern,
     text,
     readOnly,
     go,
@@ -19,6 +21,8 @@
     close,
   }: {
     tr: boolean;
+    /// The new look: one chart in place of the three views.
+    modern: boolean;
     /// The play as it is now.
     text: () => string;
     readOnly: boolean;
@@ -110,9 +114,11 @@
   onMount(load);
 </script>
 
-<div class="casting">
-  <div class="head">
-    <strong>{l("Dağıtım", "Casting")}</strong>
+{#snippet opened()}
+  {#if out}<button class="link" onclick={() => api.launch(out!)}>{l("Aç", "Open")}</button>{/if}
+{/snippet}
+
+{#snippet castings()}
     {#if r}
       <span class="castings">
         {#if r.castings.length === 0}
@@ -141,6 +147,77 @@
         {/if}
       {/if}
     {/if}
+{/snippet}
+
+{#snippet copyRow()}
+  {#if r}
+      <datalist id="dactile-actors">
+        {#each r.known as a (a)}<option value={a}></option>{/each}
+      </datalist>
+      <div class="out">
+        <span>{l("Oyuncu kopyaları", "Actors' copies")}:</span>
+        <button disabled={!!busy} onclick={() => copies("full")} title={l("Ötekilerin replikleri soluk", "The others' lines faint")}>{l("Tam", "Full")}</button>
+        <button disabled={!!busy} onclick={() => copies("rehearsal")} title={l("Ötekilerin replikleri yerine not boşluğu", "Room for notes where the others' lines were")}>{l("Prova", "Rehearsal")}</button>
+        <button disabled={!!busy} onclick={() => copies("light")} title={l("Ötekilerin ilk bir iki kelimesi", "The others' first word or two")}>{l("Prova, hafif", "Rehearsal, light")}</button>
+        {@render opened()}
+        <span class="muted">{l("Her oyuncuya bir PDF: kendi replikleri kalın, girişleri işaretli.", "A PDF for each actor: their lines bold, their entrances marked.")}</span>
+      </div>
+  {/if}
+{/snippet}
+
+{#snippet pace()}
+  {#if r}
+        <p class="wpm">
+          {l("Dakikada kelime", "Words a minute")}:
+          <input
+            type="number"
+            min="30"
+            max="400"
+            value={r.wpm}
+            disabled={readOnly}
+            onchange={(e) => edit({ kind: "wpm", wpm: Number(e.currentTarget.value) })}
+          />
+          <span class="muted">{l("süreler buna göre", "the times follow it")}</span>
+        </p>
+  {/if}
+{/snippet}
+
+{#if modern}
+  <div class="casting plain">
+    <div class="sheet">
+      {#if !r}
+        <p class="muted">…</p>
+      {:else if r.roles.length === 0}
+        <p class="muted">{l("Henüz karakter yok: Ctrl+O ile ekle.", "No characters yet: Ctrl+O adds one.")}</p>
+      {:else}
+        <Chart {tr} {r} {whoOf} {readOnly} {go} {memorize} actor={(alias, actor) => edit({ kind: "actor", alias, actor })} />
+        <p class="muted">
+          {l(
+            "Sahneler uzunluklarınca geniş. Dolu çubuk konuşur, ince çizgi sahnededir ama konuşmaz.",
+            "Each scene is as wide as it is long. A full bar speaks; a thin line is on stage, silent.",
+          )}
+          {r.play}
+        </p>
+        <div class="out">
+          <span>{l("Dağıtım", "Casting")}:</span>
+          {@render castings()}
+        </div>
+        {@render copyRow()}
+        <div class="out">
+          <span>{l("Bu tablo", "This table")}:</span>
+          <button disabled={!!busy} onclick={tablePdf}>PDF</button>
+          <button onclick={csv}>CSV</button>
+        </div>
+        <div class="out">{@render pace()}</div>
+        {#if busy}<div class="busy" role="status">{busy}</div>{/if}
+      {/if}
+    </div>
+  </div>
+{:else}
+<div class="casting">
+  <div class="head">
+    <strong>{l("Dağıtım", "Casting")}</strong>
+    {@render castings()}
     <span class="grow"></span>
     <span class="tabs">
       <button class={{ on: tab === "casting" }} onclick={() => (tab = "casting")}>{l("Roller", "Roles")}</button>
@@ -195,17 +272,7 @@
           {/each}
         </tbody>
       </table>
-      <datalist id="dactile-actors">
-        {#each r.known as a (a)}<option value={a}></option>{/each}
-      </datalist>
-      <div class="out">
-        <span>{l("Oyuncu kopyaları", "Actors' copies")}:</span>
-        <button disabled={!!busy} onclick={() => copies("full")} title={l("Ötekilerin replikleri soluk", "The others' lines faint")}>{l("Tam", "Full")}</button>
-        <button disabled={!!busy} onclick={() => copies("rehearsal")} title={l("Ötekilerin replikleri yerine not boşluğu", "Room for notes where the others' lines were")}>{l("Prova", "Rehearsal")}</button>
-        <button disabled={!!busy} onclick={() => copies("light")} title={l("Ötekilerin ilk bir iki kelimesi", "The others' first word or two")}>{l("Prova, hafif", "Rehearsal, light")}</button>
-        {#if out}<button class="link" onclick={() => api.launch(out!)}>{l("Aç", "Open")}</button>{/if}
-        <span class="muted">{l("Her oyuncuya bir PDF: kendi replikleri kalın, girişleri işaretli.", "A PDF for each actor: their lines bold, their entrances marked.")}</span>
-      </div>
+      {@render copyRow()}
     {:else if tab === "table"}
       <div class="scroll">
         <table class="grid">
@@ -234,7 +301,7 @@
         <span class="grow"></span>
         <button onclick={csv}>CSV</button>
         <button disabled={!!busy} onclick={tablePdf}>PDF</button>
-        {#if out}<button class="link" onclick={() => api.launch(out!)}>{l("Aç", "Open")}</button>{/if}
+        {@render opened()}
       </div>
     {:else}
       <div class="numbers">
@@ -268,22 +335,12 @@
             {/each}
           </tbody>
         </table>
-        <p class="wpm">
-          {l("Dakikada kelime", "Words a minute")}:
-          <input
-            type="number"
-            min="30"
-            max="400"
-            value={r.wpm}
-            disabled={readOnly}
-            onchange={(e) => edit({ kind: "wpm", wpm: Number(e.currentTarget.value) })}
-          />
-          <span class="muted">{l("süreler buna göre", "the times follow it")}</span>
-        </p>
+        {@render pace()}
       </div>
     {/if}
   </div>
 </div>
+{/if}
 
 <style>
   .casting {
@@ -543,5 +600,58 @@
   }
   .wpm input {
     width: 70px;
+  }
+  /* The new look: one sheet, words for buttons. */
+  .plain {
+    overflow: auto;
+    color: var(--chrome-fg);
+    font: 15px/1.45 var(--sans);
+    background: var(--page);
+  }
+  .sheet {
+    width: 100%;
+    max-width: 1500px;
+    margin: 0 auto;
+    padding: 36px clamp(16px, 4vw, 56px) 80px;
+  }
+  .plain .muted {
+    font-size: 13px;
+  }
+  .plain .out {
+    gap: 6px 18px;
+    margin-top: 0;
+    padding: 10px 0;
+  }
+  .plain .out button {
+    padding: 0;
+    font: 15px var(--sans);
+    text-decoration: underline;
+    text-decoration-color: var(--chrome-muted);
+    text-underline-offset: 4px;
+    background: none;
+    border: 0;
+  }
+  .plain .out button:hover:not(:disabled) {
+    text-decoration-color: var(--mark);
+    text-decoration-thickness: 3px;
+  }
+  .plain .out .chip.on {
+    color: var(--chrome-fg);
+    font-weight: 700;
+    text-decoration-color: var(--mark);
+    text-decoration-thickness: 3px;
+  }
+  .plain .castings,
+  .plain .name {
+    gap: 14px;
+  }
+  .plain .wpm {
+    margin: 0;
+  }
+  .plain .busy {
+    position: sticky;
+    bottom: 0;
+    padding: 10px 0;
+    background: var(--page);
   }
 </style>

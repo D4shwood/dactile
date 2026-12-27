@@ -226,3 +226,67 @@ test("one scene shows alone, and what is hidden is safe", async ({ site }) => {
   await expect(text).toContainText("Olur.");
   await expect(text).toContainText("Son söz bu.");
 });
+
+test("the cards move, wear their scenes' colours and keep summaries", async ({ site }) => {
+  const path = site.play("ada", "kar-masali", PLAY.slice(0, PLAY.indexOf("\\begin{document}")) + SCENES);
+  const page = await site.enter("ada");
+  await wear(page, { screen: "new", tone: "night" });
+  await page.getByRole("button", { name: /Kar Masalı.*Yazmaya devam/ }).click();
+  await page.getByRole("button", { name: "Kartlar" }).click();
+  const card = (title: string) => page.locator(".board .card", { hasText: title });
+  const order = () => [...onDisk(path).matchAll(/^#sahne (\S+)/gm)].map((m) => m[1]);
+  await expect(page.locator(".board .card b")).toHaveText(["1. Ev", "2. Bahçe", "3. Yol"]);
+  await expect(card("Bahçe")).toContainText("Kısa bir söz.");
+
+  // Dragged past the last one, on its right half; then a step back by hand.
+  const box = (await card("Yol").boundingBox())!;
+  await card("Ev").dragTo(card("Yol"), { targetPosition: { x: box.width - 8, y: 60 } });
+  await expect.poll(order).toEqual(["Bahçe", "Yol", "Ev"]);
+  await expect(page.locator(".board .card b")).toHaveText(["1. Bahçe", "2. Yol", "3. Ev"]);
+  await card("Ev").locator(".pin").click();
+  await page.getByRole("menuitem", { name: "Öne al" }).click();
+  await expect.poll(order).toEqual(["Bahçe", "Ev", "Yol"]);
+  await expect(page.locator(".board .card b")).toHaveText(["1. Bahçe", "2. Ev", "3. Yol"]);
+
+  await card("Bahçe").locator(".pin").click();
+  await expect(page.getByRole("menuitem", { name: "Öne al" })).toBeDisabled();
+  await page.getByRole("menuitemradio", { name: "Yeşil" }).click();
+  await expect(card("Bahçe")).toHaveAttribute("style", /--scene-green/);
+  await card("Yol").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Özet yaz" }).click();
+  await expect(page.locator("form textarea")).toBeFocused();
+  await page.keyboard.type("Ada yola çıkar.");
+  await page.getByRole("button", { name: "Kaydet", exact: true }).click();
+  await expect(card("Yol")).toContainText("Ada yola çıkar.");
+  await expect(card("Yol")).not.toContainText("Son söz bu.");
+
+  // A click goes to the scene.
+  await card("Yol").click();
+  await expect(page.locator(".board")).toHaveCount(0);
+  await expect(page.locator(".row.scene").nth(2)).toHaveClass(/ on/);
+});
+
+test("the characters stand against the scenes, as long as those run", async ({ site }) => {
+  site.play("ada", "kar-masali", PLAY.slice(0, PLAY.indexOf("\\begin{document}")) + SCENES);
+  const page = await site.enter("ada");
+  await wear(page, { screen: "new", tone: "day" });
+  await page.getByRole("button", { name: /Kar Masalı.*Yazmaya devam/ }).click();
+  await page.getByRole("button", { name: "Kişiler", exact: true }).click();
+  const chart = page.getByRole("table");
+  const row = (name: string) => chart.getByRole("row").filter({ has: page.getByRole("rowheader", { name }) });
+  const wide = await Promise.all([1, 2].map(async (i) => (await chart.getByRole("columnheader").nth(i).boundingBox())!.width));
+  expect(wide[0]).toBeGreaterThan(wide[1] * 1.5);
+  await expect(row("ADA").getByRole("cell").nth(0)).toContainText("konuşur, ilk kez");
+  await expect(row("ADA").getByRole("cell").nth(1)).toBeEmpty();
+  await expect(row("ADA")).toContainText("2 replik");
+
+  // Who plays whom is written in the same place, and stays.
+  await row("ADA").getByRole("combobox").fill("Deniz Kaya");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".castings .chip")).toHaveText("A");
+  await page.getByRole("button", { name: "Metin" }).click();
+  await page.getByRole("button", { name: "Kişiler", exact: true }).click();
+  await expect(row("ADA").getByRole("combobox")).toHaveValue("Deniz Kaya");
+  await chart.getByRole("button", { name: /Bahçe/ }).click();
+  await expect(page.locator(".row.scene").nth(1)).toHaveClass(/ on/);
+});

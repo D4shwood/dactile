@@ -25,11 +25,13 @@ export class PlaySummaries {
   };
 
   /// The summary of the cursor's scene.
-  here = async () => {
+  here = () => this.of(this.d.view.state.selection.main.head);
+
+  /// The summary of the scene at `at`.
+  of = async (at: number) => {
     if (this.d.locked) return;
-    const { doc, selection } = this.d.view.state;
     try {
-      this.form = await api.summaryHere(doc.toString(), selection.main.head);
+      this.form = await api.summaryHere(this.d.view.state.doc.toString(), at);
     } catch (e) {
       this.d.say(String(e));
     }
