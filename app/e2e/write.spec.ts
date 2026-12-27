@@ -46,6 +46,48 @@ test("a speaker picked from the menu is answered on Enter", async ({ site }) => 
   await expect(page.locator(".cm-content")).not.toContainText("\\ba");
 });
 
+test("a name never stays on the page as its command", async ({ site }) => {
+  const { path, page } = await open(site);
+  const text = page.locator(".cm-content");
+  await endOf(page, "Rüzgâr açtı");
+  // Typed by hand, the menu waved away, and Enter: the name all the same.
+  await page.keyboard.press("Enter");
+  await settle(page);
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("\\ba", { delay: 80 });
+  await settle(page);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Enter");
+  await settle(page);
+  await expect(text).not.toContainText("\\ba");
+  await expect(page.locator(".cm-raw")).toHaveCount(0);
+  await page.keyboard.type("Peki.");
+  await settle(page);
+  // With a space it is the name at once, picked from the menu too.
+  await page.keyboard.press("Enter");
+  await settle(page);
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("\\ad Hadi.", { delay: 80 });
+  await settle(page);
+  await expect(page.locator(".cm-raw")).toHaveCount(0);
+  // A click on the name goes to what they say; Tab there changes who.
+  await page.locator(".cm-c-name").last().click();
+  await expect(page.locator(".cm-raw")).toHaveCount(0);
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("E, ");
+  await saved(page, path, "\\ba Peki.\n\\ba E, Hadi.\n");
+  // Lines begun under a command left open are not its own.
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await settle(page);
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("\\zz", { delay: 80 });
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Enter");
+  await settle(page);
+  await expect(page.locator(".cm-raw")).toHaveCount(0);
+});
+
 test("Backspace takes back a line with no words", async ({ site }) => {
   const { path, page } = await open(site);
   await endOf(page, "Kapıyı kim açık bıraktı?");

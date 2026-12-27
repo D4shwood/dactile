@@ -35,7 +35,7 @@ export const setSource = StateEffect.define<boolean>();
 export const setNumbers = StateEffect.define<boolean>();
 /// The block at a position, or a range as the change leaves it (the cover, a
 /// block just put in), opened as its source; null closes it.
-const openRaw = StateEffect.define<number | { from: number; to: number } | null>();
+export const openRaw = StateEffect.define<number | { from: number; to: number } | null>();
 /// The cover's details and looks, to draw it as it prints; and the part
 /// picked in the cover panel, marked.
 export interface CoverLook {
@@ -81,12 +81,22 @@ const page = StateField.define<Page>({
       if (e.is(openRaw)) {
         if (typeof e.value === "number") {
           // The backslash that opened it is in it too, at the block's end as well.
-          const b = blockNow(p, e.value);
+          // In a line begun since the view, that line: the view still has it
+          // in the block above.
+          const line = tr.startState.doc.lineAt(e.value);
+          const block = blockNow(p, e.value);
+          const b = block && (p.since ? { from: Math.max(block.from, line.from), to: Math.min(block.to, line.to) } : block);
           next = { ...next, raw: b && { from: tr.changes.mapPos(b.from, -1), to: tr.changes.mapPos(b.to, 1) } };
         } else {
           next = { ...next, raw: e.value };
         }
       }
+    }
+    // One block is open, whatever was typed at its end: a line begun under
+    // it is another.
+    if (next.raw && !next.stale) {
+      const b = blockAt(next.view, next.raw.from);
+      if (b && (b.from !== next.raw.from || b.to !== next.raw.to)) next = { ...next, raw: { from: b.from, to: b.to } };
     }
     // The cursor left the raw block: it reads as the page again.
     const head = tr.state.selection.main.head;
@@ -552,7 +562,19 @@ export function typeBackslash(view: EditorView) {
   });
 }
 
+/// `\ad` typed by hand, a character's and nothing else on the line: with
+/// what ends it (a space, Enter) it is the speaker's name, as if picked.
+function nameTyped(view: EditorView): boolean {
+  const { head, empty } = view.state.selection.main;
+  const p = view.state.field(page);
+  const line = view.state.doc.lineAt(head);
+  if (!empty || !p.view || p.source || head !== line.to || !p.view.cast.some((c) => "\\" + c.alias === line.text)) return false;
+  view.dispatch({ changes: { from: head, insert: " " }, selection: { anchor: head + 1 }, effects: openRaw.of(null), userEvent: "input.type" });
+  return true;
+}
+
 const typing = EditorView.inputHandler.of((view, from, to, text) => {
+  if (text === " " && from === to && nameTyped(view)) return true;
   const b = rendered(view.state, from);
   if (!b || text.length === 0) return false;
   // A backslash opens the block as source: a macro is being written.
@@ -606,12 +628,19 @@ const pasting = EditorView.domEventHandlers({
     // A chip or the cover clicked: its block opens as source.
     const t = (e.target as HTMLElement).closest("[data-at]") as HTMLElement | null;
     if (!t) return false;
-    const at = Number(t.dataset.at);
+    // Where it stands now: a chip stays while the text above it changes.
+    const at = view.posAtDOM(t);
     const cover = view.state.field(page).view?.cover;
     if (cover && t.classList.contains("cm-cover")) {
       // The cover is not a block: its panel opens, at the part clicked.
       const part = (e.target as HTMLElement).closest("[data-part]") as HTMLElement | null;
       coverClicked.run(part?.dataset.part ?? null);
+    } else if (t.classList.contains("cm-c-name")) {
+      // The name: to the start of what they say, where Tab changes them.
+      const { doc } = view.state;
+      const name = /^\s*\\\p{L}+ ?/u.exec(doc.lineAt(at).text)?.[0].length ?? 0;
+      view.dispatch({ selection: { anchor: doc.lineAt(at).from + name } });
+      view.focus();
     } else {
       view.dispatch({ effects: openRaw.of(at), selection: { anchor: at } });
     }
@@ -676,6 +705,7 @@ function speechHere(state: EditorState): Speech | null {
 /// Enter at the end of a line of dialogue: a new line for the one who
 /// answers, the other speaker of the exchange.
 function newLine(view: EditorView) {
+  if (nameTyped(view)) return true;
   const s = speechHere(view.state);
   const head = view.state.selection.main.head;
   if (!s || head !== s.to) return false;

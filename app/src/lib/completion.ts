@@ -17,6 +17,7 @@ import {
 import { EditorView } from "@codemirror/view";
 import type { Extension } from "@codemirror/state";
 import { api, type Item } from "./api";
+import { openRaw } from "./editor";
 
 export interface CompleteHooks {
   tr: () => boolean;
@@ -77,7 +78,12 @@ function apply(view: EditorView, it: Item, from: number, to: number, hooks: Comp
     hooks.form(it.action, from);
     return;
   }
+  // A speaker picked at a line's start shows as the page has them, not as
+  // the command typed to find them.
+  const line = view.state.doc.lineAt(from);
+  const speaker = /^\\\p{L}+ $/u.test(it.text) && it.group === "character" && view.state.sliceDoc(line.from, from).trim() === "";
   view.dispatch({
+    effects: speaker ? openRaw.of(null) : [],
     changes: { from, to, insert: it.text },
     selection: { anchor: from + it.cursor },
     userEvent: "input.complete",
