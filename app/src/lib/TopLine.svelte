@@ -99,7 +99,7 @@
 
 <svelte:window {onkeydown} {onkeyup} onpointerdown={(e) => open && !more?.contains(e.target as Node) && (open = false)} />
 
-<header class="line">
+<header class={["line", { open }]}>
   <button class="play" title={l("Bütün oyunlar", "All the plays")} onclick={() => key("home")}>{name}{dirty ? " *" : ""}</button>
   <nav class="places" aria-label={l("Oyunun bölümleri", "The play's parts")}>
     <button aria-current={section === "text"} onclick={() => key("text")}>{l("Metin", "Text")}</button>
@@ -166,6 +166,10 @@
     white-space: nowrap;
     background: var(--page);
     border-bottom: 1px solid var(--chrome-line);
+  }
+  /* Over the editor's own panels too: Find is one, at 300. */
+  .line.open {
+    z-index: 400;
   }
   button {
     padding: 0;

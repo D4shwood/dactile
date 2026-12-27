@@ -83,8 +83,10 @@ test("the new look writes, and every command is under More", async ({ site }) =>
   await page.getByRole("button", { name: "Gündüz" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-mode", "light");
 
-  // And the old look is one press away.
+  // And the old look is one press away, over an open Find too.
+  await page.getByRole("button", { name: "Bul", exact: true }).click();
   await page.getByRole("button", { name: "Daha" }).click();
+  await page.getByRole("button", { name: "Soldur" }).click({ trial: true });
   await page.getByRole("button", { name: "Eski görünüme dön" }).click();
   await expect(page.getByRole("button", { name: "⌂" })).toBeVisible();
 });
