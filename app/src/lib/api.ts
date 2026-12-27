@@ -119,6 +119,12 @@ export interface Look {
   page_zoom: number;
   animations: boolean;
   character_colors: boolean;
+  /// The new look or the old, and what the new one has of its own.
+  screen: Settings["screen"];
+  tone: Settings["tone"];
+  app_font: Settings["app_font"];
+  page_face: string;
+  names: Settings["names"];
 }
 
 

@@ -63,6 +63,17 @@ pub struct Config {
     /// The writer's commands: "ribbon", the tabs and their buttons, or
     /// "slim", one row with the tabs as menus.
     pub toolbar: String,
+    /// The app's look: "new", or "classic" with the ribbon and its themes.
+    pub screen: String,
+    /// The new look's colours: "auto" (the system's), "day", "night", or
+    /// "own" for `theme`.
+    pub tone: String,
+    /// The new look's one font: "sans" (Noto Sans) or "literata".
+    pub app_font: String,
+    /// The new look's page in another font; empty: the app's.
+    pub page_face: String,
+    /// The new look's names: "side" of the speech, or on "top" of it.
+    pub names: String,
     /// The desktop app: the acts and scenes down the left of the writing.
     pub scene_list: bool,
     /// Its width in pixels, dragged by hand; 0 is its own.
@@ -183,6 +194,11 @@ impl Default for Config {
             ribbon_folded: false,
             ribbon_height: 0,
             toolbar: "ribbon".into(),
+            screen: "classic".into(),
+            tone: "auto".into(),
+            app_font: "sans".into(),
+            page_face: String::new(),
+            names: "side".into(),
             scene_list: true,
             scene_list_width: 0,
             line_numbers: true,

@@ -1,10 +1,31 @@
 // How the app and its page look: the settings as theme.css's variables,
 // and what the settings offer.
 import type { Look } from "./api";
-import { palette, seedOf, type Seed } from "./color";
+import { PLAIN, palette, plain, seedOf, type Seed } from "./color";
+
+/// The new look's own day or night, unless the settings wear a theme.
+function ownTone(s: Look): "day" | "night" | null {
+  if (s.screen !== "new" || s.tone === "own") return null;
+  return s.tone === "auto" ? (systemDark().matches ? "night" : "day") : s.tone;
+}
 
 /// The seed the settings wear.
-export const lookSeed = (s: Look): Seed => seedOf(s.theme, s.surprise, s.accent);
+export function lookSeed(s: Look): Seed {
+  const tone = ownTone(s);
+  return tone ? PLAIN[tone] : seedOf(s.theme, s.surprise, s.accent);
+}
+
+const systemDark = () => matchMedia("(prefers-color-scheme: dark)");
+
+/// The look last put on, for when the system goes from day to night.
+let worn: Look | null = null;
+systemDark().addEventListener("change", () => worn?.tone === "auto" && applyLook(worn));
+
+/// The new look's fonts, each with what stands in while it is missing.
+const APP_FONTS = {
+  sans: '"Dactile Sans", "Noto Sans", system-ui, sans-serif',
+  literata: '"Dactile Literata", "Literata", Georgia, serif',
+};
 
 /// Fonts a desktop is likely to have; `installedFonts` keeps those it does.
 const FONTS = [
@@ -44,19 +65,32 @@ export function installedFonts(chosen: string): string[] {
 }
 
 export function pickLook(s: Look): Look {
-  const { theme, surprise, saved_surprises, accent, page_font, page_size, line_spacing, page_width, page_zoom, animations, character_colors } = s;
-  return { theme, surprise, saved_surprises, accent, page_font, page_size, line_spacing, page_width, page_zoom, animations, character_colors };
+  const { theme, surprise, saved_surprises, accent, page_font, page_size, line_spacing, page_width, page_zoom, animations, character_colors, screen, tone, app_font, page_face, names } = s;
+  return { theme, surprise, saved_surprises, accent, page_font, page_size, line_spacing, page_width, page_zoom, animations, character_colors, screen, tone, app_font, page_face, names };
 }
 
 export function applyLook(s: Look) {
+  worn = s;
   const root = document.documentElement;
   const seed = lookSeed(s);
+  const tone = ownTone(s);
   root.dataset.theme = s.theme || "paper";
   root.dataset.mode = seed.mode;
   root.dataset.animations = s.animations ? "on" : "off";
   root.dataset.who = s.character_colors === false ? "off" : "on";
-  for (const [key, value] of Object.entries(palette(seed))) root.style.setProperty(key, value);
-  root.style.setProperty("--page-font", s.page_font ? `"${s.page_font}", var(--serif)` : "var(--serif)");
+  for (const [key, value] of Object.entries(tone ? plain(tone) : palette(seed))) root.style.setProperty(key, value);
+  root.dataset.screen = s.screen;
+  root.dataset.names = s.names;
+  if (s.screen === "new") {
+    // One font: what the app says in serif or in sans is the same here.
+    root.style.setProperty("--sans", APP_FONTS[s.app_font]);
+    root.style.setProperty("--serif", APP_FONTS[s.app_font]);
+    root.style.setProperty("--page-font", s.page_face ? `"${s.page_face}", var(--sans)` : "var(--sans)");
+  } else {
+    root.style.removeProperty("--sans");
+    root.style.removeProperty("--serif");
+    root.style.setProperty("--page-font", s.page_font ? `"${s.page_font}", var(--serif)` : "var(--serif)");
+  }
   root.style.setProperty("--page-size", `${within(s.page_size, 12, 28)}px`);
   root.style.setProperty("--line-spacing", String(within(s.line_spacing, 120, 220) / 100));
   root.style.setProperty("--page-width", String(within(s.page_width, 32, 64)));

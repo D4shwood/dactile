@@ -90,6 +90,15 @@ pub struct Settings {
     pub ribbon_height: u16,
     #[ts(type = "\"ribbon\" | \"slim\"")]
     pub toolbar: String,
+    #[ts(type = "\"new\" | \"classic\"")]
+    pub screen: String,
+    #[ts(type = "\"auto\" | \"day\" | \"night\" | \"own\"")]
+    pub tone: String,
+    #[ts(type = "\"sans\" | \"literata\"")]
+    pub app_font: String,
+    pub page_face: String,
+    #[ts(type = "\"side\" | \"top\"")]
+    pub names: String,
     pub scene_list: bool,
     pub scene_list_width: u16,
     pub line_numbers: bool,
@@ -138,6 +147,11 @@ pub fn settings(cfg: &Config) -> Settings {
         ribbon_folded: cfg.ribbon_folded,
         ribbon_height: cfg.ribbon_height,
         toolbar: cfg.toolbar.clone(),
+        screen: cfg.screen.clone(),
+        tone: cfg.tone.clone(),
+        app_font: cfg.app_font.clone(),
+        page_face: cfg.page_face.clone(),
+        names: cfg.names.clone(),
         scene_list: cfg.scene_list,
         scene_list_width: cfg.scene_list_width,
         line_numbers: cfg.line_numbers,
@@ -539,6 +553,21 @@ pub fn set(cfg: &mut Config, key: &str, value: &serde_json::Value) -> anyhow::Re
     Config::update(apply)
 }
 
+/// The choice `value` names, or the first.
+fn one_of(value: &serde_json::Value, choices: &[&str]) -> String {
+    let v = value.as_str().filter(|v| choices.contains(v));
+    v.unwrap_or(choices[0]).to_string()
+}
+
+/// A font's name: it goes into a style between quotes.
+fn font(value: &serde_json::Value) -> anyhow::Result<String> {
+    let font = value.as_str().unwrap_or("");
+    if font.contains(['"', '\\', ';', '\n']) {
+        anyhow::bail!("no such font");
+    }
+    Ok(font.to_string())
+}
+
 fn change(cfg: &mut Config, key: &str, value: &serde_json::Value) -> anyhow::Result<()> {
     let number = |default: u16, least: u16, most: u16| {
         value.as_u64().map_or(default, |n| {
@@ -564,13 +593,11 @@ fn change(cfg: &mut Config, key: &str, value: &serde_json::Value) -> anyhow::Res
         "scene_list" => cfg.scene_list = value.as_bool().unwrap_or(true),
         "scene_list_width" => cfg.scene_list_width = value.as_u64().unwrap_or(0).min(1000) as u16,
         "line_numbers" => cfg.line_numbers = value.as_bool().unwrap_or(true),
-        "toolbar" => {
-            cfg.toolbar = match value.as_str() {
-                Some("slim") => "slim",
-                _ => "ribbon",
-            }
-            .into()
-        }
+        "toolbar" => cfg.toolbar = one_of(value, &["ribbon", "slim"]),
+        "screen" => cfg.screen = one_of(value, &["classic", "new"]),
+        "tone" => cfg.tone = one_of(value, &["auto", "day", "night", "own"]),
+        "app_font" => cfg.app_font = one_of(value, &["sans", "literata"]),
+        "names" => cfg.names = one_of(value, &["side", "top"]),
         "ribbon_height" => cfg.ribbon_height = value.as_u64().unwrap_or(0).min(400) as u16,
         "pdf_width" => cfg.pdf_width = value.as_u64().unwrap_or(0).min(4000) as u16,
         "cover_last" => {
@@ -591,14 +618,8 @@ fn change(cfg: &mut Config, key: &str, value: &serde_json::Value) -> anyhow::Res
             let a = value.as_str().filter(|a| config::ACCENTS.contains(a));
             cfg.accent = a.unwrap_or(config::ACCENTS[0]).to_string();
         }
-        // It goes into a style between quotes.
-        "page_font" => {
-            let font = value.as_str().unwrap_or("");
-            if font.contains(['"', '\\', ';', '\n']) {
-                anyhow::bail!("no such font");
-            }
-            cfg.page_font = font.to_string();
-        }
+        "page_font" => cfg.page_font = font(value)?,
+        "page_face" => cfg.page_face = font(value)?,
         "page_size" => cfg.page_size = number(17, 12, 28),
         "line_spacing" => cfg.line_spacing = number(155, 120, 220),
         "page_width" => cfg.page_width = number(44, 32, 64),
@@ -632,6 +653,31 @@ mod tests {
         c.viewer.columns = 2;
         change(&mut c, "viewer", &serde_json::json!({ "invert": true })).unwrap();
         assert_eq!((c.viewer.columns, c.viewer.invert), (2, true));
+    }
+
+    #[test]
+    fn the_new_look_keeps_its_choices_apart_from_the_old() {
+        let mut c = Config::default();
+        let mut set = |k: &str, v: &str| change(&mut c, k, &serde_json::json!(v));
+        for (k, v) in [
+            ("theme", "sepia"),
+            ("page_font", "Georgia"),
+            ("screen", "new"),
+            ("tone", "night"),
+            ("app_font", "literata"),
+            ("names", "top"),
+        ] {
+            set(k, v).unwrap();
+        }
+        assert!(set("page_face", "a\"; x").is_err());
+        assert_eq!(
+            (c.theme.as_str(), c.page_font.as_str()),
+            ("sepia", "Georgia")
+        );
+        assert_eq!((c.screen.as_str(), c.tone.as_str()), ("new", "night"));
+        assert_eq!((c.app_font.as_str(), c.names.as_str()), ("literata", "top"));
+        change(&mut c, "tone", &serde_json::json!("purple")).unwrap();
+        assert_eq!(c.tone, "auto");
     }
 
     #[test]

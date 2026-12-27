@@ -2,7 +2,7 @@
 // themes and in seeds made by chance. Run: `npm test` in app/.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PRESETS, WHO, palette, parseSeed, randomSeed, ratio, seedText, type Seed } from "../src/lib/color.ts";
+import { PRESETS, WHO, palette, plain, parseSeed, randomSeed, ratio, seedText, type Seed } from "../src/lib/color.ts";
 
 /// Text, what it stands on, the ratio it needs (in high contrast: 7).
 const PAIRS: [string, string, number][] = [
@@ -16,6 +16,7 @@ const PAIRS: [string, string, number][] = [
   ["--danger", "--page", 4.5],
   ["--danger", "--chrome", 4.5],
   ["--fg", "--selection", 4.5],
+  ["--fg", "--marker", 4.5],
   ["--chrome-fg", "--chrome", 4.5],
   ["--chrome-fg", "--chrome-2", 4.5],
   ["--chrome-fg", "--raised", 4.5],
@@ -26,17 +27,26 @@ const PAIRS: [string, string, number][] = [
 ];
 
 function reads(seed: Seed) {
-  const p = palette(seed);
-  const high = seed.contrast === "high";
+  readsAs(palette(seed), seed.contrast === "high", seedText(seed));
+}
+
+function readsAs(p: Record<string, string>, high: boolean, name: string) {
   for (const [fg, bg, want] of PAIRS) {
     const r = ratio(p[fg], p[bg]);
-    assert.ok(r >= (high && want >= 4.5 ? 7 : want) - 0.05, `${seedText(seed)}: ${fg} on ${bg} is ${r.toFixed(2)}`);
+    assert.ok(r >= (high && want >= 4.5 ? 7 : want) - 0.05, `${name}: ${fg} on ${bg} is ${r.toFixed(2)}`);
   }
-  assert.ok(ratio("#fbf6ee", p["--claret"]) >= 4.45, `${seedText(seed)}: text on --claret`);
+  assert.ok(ratio(p["--on-claret"], p["--claret"]) >= 4.45, `${name}: text on --claret`);
 }
 
 test("the ready themes read", () => {
   for (const [, , , seed] of PRESETS) reads(seed);
+});
+
+test("the new look's day and night read, and high in contrast too", () => {
+  for (const tone of ["day", "night"] as const) {
+    readsAs(plain(tone), false, tone);
+    readsAs(plain(tone, "high"), true, `${tone}, high contrast`);
+  }
 });
 
 test("seeds made by chance read", () => {

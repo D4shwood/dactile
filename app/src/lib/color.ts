@@ -202,6 +202,11 @@ export function palette(seed: Seed): Record<string, string> {
   const heading = reach(fit(dark ? 0.74 : 0.45, v, a), page, text);
   const selection = fit(dark ? 0.33 : 0.88, Math.min(v, 0.06), a);
 
+  // A highlighter over the line being written, and its full colour as a mark.
+  let marker = fit(dark ? 0.38 : 0.94, Math.min(v, dark ? 0.07 : 0.12), a);
+  for (let i = 0; i < 60 && ratio(fg, marker) < text + 0.08; i++) marker = fit(marker.l + (dark ? -0.01 : 0.01), marker.c, a);
+  const mark = fit(dark ? 0.85 : 0.8, v, a);
+
   // Characters: the second hue, less loud than the accent.
   const star = reach(fit(dark ? 0.8 : 0.4, v * 0.75, second), page, text);
   const nameRef = reach(fit(dark ? 0.78 : 0.42, v * 0.45, second), page, text);
@@ -244,6 +249,8 @@ export function palette(seed: Seed): Record<string, string> {
     "--danger": hex(danger),
     "--on-claret": white,
     "--selection": hex(selection),
+    "--marker": hex(marker),
+    "--mark": hex(mark),
     "color-scheme": seed.mode,
   };
   who.forEach((k, i) => (out[`--who-${i}`] = hex(k)));
@@ -264,6 +271,21 @@ export const PRESETS: [string, string, string, Seed][] = [
   ["black", "Siyah", "Black", { mode: "dark", base: 0, warmth: 0, accent: 22, vivid: 0.12, harmony: "analogous", contrast: "normal", depth: -0.15 }],
   ["contrast", "Yüksek kontrast", "High contrast", { mode: "light", base: 0, warmth: 0, accent: 25, vivid: 0.18, harmony: "mono", contrast: "high", depth: 0 }],
 ];
+
+/// The new look's day and night: greys and ink, with a highlighter's yellow
+/// for where one is.
+export const PLAIN: Record<"day" | "night", Seed> = {
+  day: { mode: "light", base: 0, warmth: 0, accent: 100, vivid: 0.16, harmony: "mono", contrast: "normal", depth: 0 },
+  night: { mode: "dark", base: 0, warmth: 0, accent: 100, vivid: 0.15, harmony: "mono", contrast: "normal", depth: 0 },
+};
+
+/// The palette of `PLAIN`: what acts and what titles is ink, so the yellow
+/// only ever says "you are here".
+export function plain(tone: "day" | "night", contrast: Contrast = "normal"): Record<string, string> {
+  const p = palette({ ...PLAIN[tone], contrast });
+  const [ink, soft] = [p["--fg"], p["--chrome-fg"]];
+  return { ...p, "--claret": ink, "--claret-deep": soft, "--on-claret": p["--page"], "--accent-ink": soft, "--heading": ink, "--link": soft };
+}
 
 /// The accents of older settings, as hues.
 const ACCENT_HUES: Record<string, number> = { claret: 20, blue: 255, green: 155, plum: 315, ochre: 70, clay: 40 };
