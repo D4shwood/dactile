@@ -1,157 +1,179 @@
-// The corkboard's threads: each a string of points that hangs from two
-// pins, swings when a card is moved or a hand goes by, and can be taken
-// hold of. The points move by Verlet integration; nothing runs while all of
-// them hang still.
+// The corkboard's threads. Each is one curve from pin to pin whose two
+// middle points sit on springs where the string would hang: a handful of
+// sums a frame, whatever its length, and it swings when a card is moved, a
+// hand goes by, or it is let go. Nothing runs while all of them hang still.
 
 export type Point = { x: number; y: number };
 /// A card's four corners on the wall, turned as it hangs.
 export type Corners = Point[];
 
-const LINKS = 18;
-const STEP = 1 / 60;
-const FALL = 1500 * STEP * STEP;
-const DRAG = 0.982;
-/// Slower than this for a while and it hangs still, in pixels a step.
-const STILL = 0.02;
+/// How fast it swings, and how soon that dies down.
+const PULL = 9 * 9;
+const DRAG = 4.2;
+/// The two points draw each other along: a wave goes through.
+const ALONG = 30;
+const TICK = 1 / 120;
+/// Where the string is looked at, from pin to pin.
+const SPOTS = Array.from({ length: 21 }, (_, i) => i / 20);
+
+const far = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
 export class Rope {
-  pts: { x: number; y: number; ox: number; oy: number }[] = [];
-  /// Taken hold of: which point, and where the hand is.
-  held: { i: number; at: Point } | null = null;
-  private long: number;
-  private calm = 0;
+  /// Taken hold of: how far along, and where the hand is.
+  held: { t: number; at: Point } | null = null;
+  still = true;
+  private c = [
+    { x: 0, y: 0, vx: 0, vy: 0 },
+    { x: 0, y: 0, vx: 0, vy: 0 },
+  ];
 
   constructor(
-    readonly key: string,
     public a: Point,
     public b: Point,
   ) {
-    this.long = this.wants();
-    for (let i = 0; i <= LINKS; i++) {
-      const t = i / LINKS;
-      const x = a.x + (b.x - a.x) * t;
-      const y = a.y + (b.y - a.y) * t + 4 * t * (1 - t) * 20;
-      this.pts.push({ x, y, ox: x, oy: y });
-    }
+    this.settle();
   }
 
-  /// As long as the pins are apart, and some to hang by.
-  private wants() {
-    return Math.hypot(this.b.x - this.a.x, this.b.y - this.a.y) * 1.025 + 12;
+  private get long() {
+    return far(this.a, this.b) * 1.03 + 14;
   }
 
-  get still() {
-    return this.calm > 30 && !this.held;
-  }
-  wake() {
-    this.calm = 0;
+  /// Where the two points hang: under a third and two thirds of the way. A
+  /// string straight down has no belly.
+  private rest(): [Point, Point] {
+    const { a, b, long } = this;
+    const d = far(a, b) || 1;
+    const sag = Math.sqrt(0.375 * long * (long - d)) * (Math.abs(b.x - a.x) / d) * (4 / 3);
+    const on = (t: number) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t + sag });
+    return [on(1 / 3), on(2 / 3)];
   }
 
-  /// Its pins moved: the string is let out or taken in as it follows.
+  /// Its pins moved; it follows.
   hang(a: Point, b: Point) {
-    if (a.x === this.a.x && a.y === this.a.y && b.x === this.b.x && b.y === this.b.y) return;
+    if (!far(a, this.a) && !far(b, this.b)) return;
     this.a = a;
     this.b = b;
-    this.wake();
+    this.still = false;
   }
 
-  step() {
-    const { pts, held } = this;
-    this.long += (this.wants() - this.long) * 0.2;
-    let most = 0;
-    for (const p of pts) {
-      const vx = (p.x - p.ox) * DRAG;
-      const vy = (p.y - p.oy) * DRAG;
-      p.ox = p.x;
-      p.oy = p.y;
-      p.x += vx;
-      p.y += vy + FALL;
+  hold(t: number, at: Point) {
+    // No further than a string that long goes.
+    const from = this.at(t);
+    let p = at;
+    for (let n = 0; n < 12 && far(p, this.a) + far(p, this.b) > this.long * 1.2; n++) p = { x: (p.x * 3 + from.x) / 4, y: (p.y * 3 + from.y) / 4 };
+    this.held = { t, at: p };
+    this.still = false;
+  }
+  letGo() {
+    this.held = null;
+  }
+
+  /// `dt` seconds later.
+  step(dt: number) {
+    const rest = this.rest();
+    const most = this.long * 0.4;
+    for (let left = dt; left > 0; left -= TICK) {
+      const h = Math.min(TICK, left);
+      const off = this.c.map((c, i) => ({ x: c.x - rest[i].x, y: c.y - rest[i].y }));
+      this.c.forEach((c, i) => {
+        const o = off[i];
+        const n = off[1 - i];
+        c.vx += (-PULL * o.x - ALONG * (o.x - n.x) - DRAG * c.vx) * h;
+        c.vy += (-PULL * o.y - ALONG * (o.y - n.y) - DRAG * c.vy) * h;
+        c.x += c.vx * h;
+        c.y += c.vy * h;
+      });
+      if (this.held) this.reach();
     }
-    const link = this.long / LINKS;
-    for (let n = 0; n < 24; n++) {
-      this.pin();
-      for (let i = 0; i < LINKS; i++) {
-        const p = pts[i];
-        const q = pts[i + 1];
-        const dx = q.x - p.x;
-        const dy = q.y - p.y;
-        const d = Math.hypot(dx, dy) || 1;
-        // A string pulls; it does not push.
-        if (d <= link) continue;
-        const f = (d - link) / d / 2;
-        p.x += dx * f;
-        p.y += dy * f;
-        q.x -= dx * f;
-        q.y -= dy * f;
+    let calm = !this.held;
+    this.c.forEach((c, i) => {
+      const o = far(c, rest[i]);
+      if (o > most) {
+        c.x = rest[i].x + ((c.x - rest[i].x) * most) / o;
+        c.y = rest[i].y + ((c.y - rest[i].y) * most) / o;
       }
-    }
-    this.pin();
-    for (const p of pts) most = Math.max(most, Math.abs(p.x - p.ox), Math.abs(p.y - p.oy));
-    this.calm = most < STILL && !held ? this.calm + 1 : 0;
+      calm &&= o < 0.3 && Math.hypot(c.vx, c.vy) < 4;
+    });
+    if (this.held) this.reach();
+    if (calm) this.settle();
   }
 
-  private pin() {
-    const { pts, a, b, held } = this;
-    Object.assign(pts[0], a);
-    Object.assign(pts[LINKS], b);
-    if (held) Object.assign(pts[held.i], held.at);
+  /// The curve goes through the hand.
+  private reach() {
+    const { t, at } = this.held!;
+    const p = this.at(t);
+    const w = [3 * t * (1 - t) ** 2, 3 * t * t * (1 - t)];
+    const all = w[0] ** 2 + w[1] ** 2;
+    this.c.forEach((c, i) => {
+      c.x += ((at.x - p.x) * w[i]) / all;
+      c.y += ((at.y - p.y) * w[i]) / all;
+      c.vx = c.vy = 0;
+    });
   }
 
   /// Left to hang at once, without the swinging.
   settle() {
-    for (let n = 0; n < 500 && !this.still; n++) {
-      this.step();
-      for (const p of this.pts) {
-        p.ox += (p.x - p.ox) * 0.15;
-        p.oy += (p.y - p.oy) * 0.15;
-      }
-    }
-    this.calm = 31;
+    this.c = this.rest().map((p) => ({ ...p, vx: 0, vy: 0 }));
+    this.still = !this.held;
   }
 
   /// A hand going by at `at`, by so much.
   brush(at: Point, dx: number, dy: number) {
-    const push = (n: number) => Math.max(-6, Math.min(6, n * 0.35));
-    for (const p of this.pts.slice(1, -1)) {
-      const near = 1 - Math.hypot(p.x - at.x, p.y - at.y) / 22;
-      if (near <= 0) continue;
-      p.ox -= push(dx) * near;
-      p.oy -= push(dy) * near;
-      this.wake();
-    }
+    const n = this.near(at, [], 22);
+    if (!n) return;
+    const push = (d: number) => Math.max(-14, Math.min(14, d)) * 16 * (1 - n.far / 22);
+    this.c.forEach((c, i) => {
+      const w = i ? n.t : 1 - n.t;
+      c.vx += push(dx) * w;
+      c.vy += push(dy) * w;
+    });
+    this.still = false;
   }
 
-  /// The point nearest `at`, and how far the string is from it, what `hid`
-  /// covers left out.
-  near(at: Point, hid: Corners[]): { i: number; far: number } {
-    let best = { i: 1, far: Infinity };
-    for (let i = 0; i < LINKS; i++) {
-      const p = this.pts[i];
-      const q = this.pts[i + 1];
-      const dx = q.x - p.x;
-      const dy = q.y - p.y;
-      const t = Math.max(0, Math.min(1, ((at.x - p.x) * dx + (at.y - p.y) * dy) / (dx * dx + dy * dy || 1)));
-      const c = { x: p.x + dx * t, y: p.y + dy * t };
-      const far = Math.hypot(c.x - at.x, c.y - at.y);
-      if (far < best.far && !hid.some((h) => within(c, h))) best = { i: Math.max(1, Math.min(LINKS - 1, i + Math.round(t))), far };
+  /// The place `t` of the way along.
+  at(t: number): Point {
+    const { a, b, c } = this;
+    const u = 1 - t;
+    const on = (k: "x" | "y") => u * u * u * a[k] + 3 * u * u * t * c[0][k] + 3 * u * t * t * c[1][k] + t * t * t * b[k];
+    return { x: on("x"), y: on("y") };
+  }
+
+  /// How far along `p` is nearest, within `by` of it; what `hid` covers is
+  /// left out.
+  near(p: Point, hid: Corners[], by: number): { t: number; far: number } | null {
+    const { a, b, c } = this;
+    for (const k of ["x", "y"] as const) {
+      const all = [a[k], b[k], c[0][k], c[1][k]];
+      if (p[k] < Math.min(...all) - by || p[k] > Math.max(...all) + by) return null;
+    }
+    let best: { t: number; far: number } | null = null;
+    let q = a;
+    for (const t of SPOTS.slice(1)) {
+      const r = this.at(t);
+      const [dx, dy] = [r.x - q.x, r.y - q.y];
+      const s = Math.max(0, Math.min(1, ((p.x - q.x) * dx + (p.y - q.y) * dy) / (dx * dx + dy * dy || 1)));
+      const on = { x: q.x + dx * s, y: q.y + dy * s };
+      const d = far(on, p);
+      if (d < (best?.far ?? by) && !hid.some((h) => within(on, h))) best = { t: Math.max(0.08, Math.min(0.92, t - (1 - s) / 20)), far: d };
+      q = r;
     }
     return best;
   }
 
-  /// Where its words go: the point nearest its middle that is over no card.
+  /// Where its words go: the place nearest its middle that is over no card.
   middle(cards: Corners[]): Point {
-    const mid = LINKS / 2;
-    for (let n = 0; n < mid - 1; n++)
-      for (const i of [mid - n, mid + n]) if (!cards.some((c) => within(this.pts[i], c, 14))) return this.pts[i];
-    return this.pts[mid];
+    for (let n = 0; n < 9; n++)
+      for (const t of [SPOTS[10 - n], SPOTS[10 + n]]) {
+        const p = this.at(t);
+        if (!cards.some((c) => within(p, c, 14))) return p;
+      }
+    return this.at(0.5);
   }
 
-  trace(g: CanvasRenderingContext2D) {
-    const { pts } = this;
-    g.beginPath();
-    g.moveTo(pts[0].x, pts[0].y);
-    for (let i = 1; i < LINKS; i++) g.quadraticCurveTo(pts[i].x, pts[i].y, (pts[i].x + pts[i + 1].x) / 2, (pts[i].y + pts[i + 1].y) / 2);
-    g.lineTo(pts[LINKS].x, pts[LINKS].y);
+  /// As an SVG path.
+  get path() {
+    const p = (q: Point) => `${q.x.toFixed(1)} ${q.y.toFixed(1)}`;
+    return `M${p(this.a)}C${p(this.c[0])} ${p(this.c[1])} ${p(this.b)}`;
   }
 }
 
@@ -159,7 +181,7 @@ export class Rope {
 export function within(p: Point, c: Corners, by = 0): boolean {
   return c.every((a, i) => {
     const b = c[(i + 1) % c.length];
-    return ((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)) / Math.hypot(b.x - a.x, b.y - a.y) >= -by;
+    return ((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)) / far(a, b) >= -by;
   });
 }
 
@@ -177,75 +199,4 @@ export function corners(x: number, y: number, w: number, h: number, deg: number,
     const dy = py - pin.y;
     return { x: x + pin.x + dx * c - dy * s, y: y + pin.y + dx * s + dy * c };
   });
-}
-
-export interface Drawn {
-  rope: Rope;
-  color: string;
-  words: string;
-  faint: boolean;
-  /// The cards it passes behind.
-  behind: Corners[];
-}
-
-/// Every thread on `g`, whose transform is already the wall's; on cork as
-/// spun string with its shadow, on the plain wall as a line.
-export function draw(g: CanvasRenderingContext2D, all: Drawn[], look: { cork: boolean; font: string; ink: string; ground: string; cards: Corners[]; view: DOMRect }) {
-  g.lineCap = g.lineJoin = "round";
-  for (const { rope, color, faint, behind } of all) {
-    g.save();
-    g.globalAlpha = faint ? 0.18 : 1;
-    if (behind.length) {
-      // All of the wall but those cards. One at a time: two may overlap.
-      for (const c of behind) {
-        g.beginPath();
-        g.rect(look.view.x, look.view.y, look.view.width, look.view.height);
-        c.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
-        g.closePath();
-        g.clip("evenodd");
-      }
-    }
-    const line = (width: number, style: string, dash: number[] = [], shift = 0) => {
-      g.lineWidth = width;
-      g.strokeStyle = style;
-      g.setLineDash(dash);
-      g.lineDashOffset = shift;
-      g.stroke();
-    };
-    if (look.cork) {
-      g.save();
-      g.translate(2, 5);
-      rope.trace(g);
-      line(6, "rgba(20, 10, 0, 0.12)");
-      line(3.4, "rgba(20, 10, 0, 0.22)");
-      g.restore();
-      rope.trace(g);
-      line(3.8, `color-mix(in srgb, ${color} 62%, #1a0c04)`);
-      line(2.6, color);
-      line(1.6, "rgba(255, 255, 255, 0.2)", [1.2, 3.6]);
-      line(2.4, "rgba(30, 8, 0, 0.26)", [1, 3.8], 2.4);
-    } else {
-      rope.trace(g);
-      line(2, color);
-    }
-    g.restore();
-  }
-  g.font = look.font;
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  for (const { rope, words, faint } of all) {
-    if (!words) continue;
-    const at = rope.middle(look.cards);
-    const w = g.measureText(words).width + 16;
-    g.globalAlpha = faint ? 0.18 : 1;
-    if (look.cork) {
-      g.fillStyle = "rgba(20, 10, 0, 0.3)";
-      g.fillRect(at.x - w / 2 + 1, at.y - 9, w, 22);
-    }
-    g.fillStyle = look.cork ? "#fbfaf5" : look.ground;
-    g.fillRect(at.x - w / 2, at.y - 11, w, 22);
-    g.fillStyle = look.cork ? "#161616" : look.ink;
-    g.fillText(words, at.x, at.y + 1);
-  }
-  g.globalAlpha = 1;
 }

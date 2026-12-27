@@ -269,8 +269,9 @@ test("the corkboard keeps cards, notes and threads where they are hung", async (
   await expect(page.getByRole("textbox", { name: "İpin yazısı" })).toBeFocused();
   await page.keyboard.type("Kapı açık");
   await page.getByRole("button", { name: "Mavi" }).click();
-  await page.getByRole("button", { name: "Kartların arkasına at" }).click();
-  await expect(page.getByRole("button", { name: "Kartların önüne al" })).toBeVisible();
+  await expect(page.locator("svg.front path")).toHaveCount(0);
+  await page.getByRole("button", { name: "Kartların önüne al" }).click();
+  await expect(page.getByRole("button", { name: "Kartların arkasına at" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "İp" })).toHaveCount(0);
   await expect(page.locator(".board")).toHaveCount(1);
@@ -309,6 +310,7 @@ test("the corkboard keeps cards, notes and threads where they are hung", async (
   await board();
   await expect(page.locator(".board")).toHaveClass(/plain/);
   await expect(thread("1. Ev – 3. Yol: Kapı açık")).toBeAttached();
+  await expect(page.locator("svg.front path")).toHaveCount(1);
   await expect(page.locator(".card.note")).toHaveText("Buzu kim kırdı?");
   await expect.poll(() => near("Yol", yol)).toBe(true);
   expect(order()).toEqual(["Ev", "Bahçe", "Yol"]);
@@ -322,7 +324,7 @@ test("the corkboard keeps cards, notes and threads where they are hung", async (
   await expect(page.locator(".row.scene").nth(2)).toHaveClass(/ on/);
 });
 
-test("a thread on the corkboard is taken by hand and dropped behind a card", async ({ site }) => {
+test("a thread on the corkboard is pulled by hand and swings back", async ({ site }) => {
   site.play("ada", "kar-masali", PLAY.slice(0, PLAY.indexOf("\\begin{document}")) + SCENES);
   const page = await site.enter("ada");
   await wear(page, { screen: "new", tone: "day" });
@@ -338,28 +340,36 @@ test("a thread on the corkboard is taken by hand and dropped behind a card", asy
   await page.mouse.down();
   await page.mouse.move(...b, { steps: 8 });
   await page.mouse.up();
+  // It goes behind the cards, one of them in the middle; brought in front.
+  await page.getByRole("button", { name: "Kartların önüne al" }).click();
   await page.keyboard.press("Escape");
-  // Where it hangs: the lowest point under the middle, found by its cursor.
-  const wall = page.locator(".wall");
+  const path = () => page.locator("svg.front path").last().getAttribute("d");
+  const still = await path();
+  // Its middle, found by the cursor.
   const x = (a[0] + b[0]) / 2;
   let y = a[1];
   await expect(async () => {
     y += 3;
     await page.mouse.move(x, y);
-    await expect(wall).toHaveClass(/over/, { timeout: 60 });
+    await expect(page.locator(".wall")).toHaveClass(/over/, { timeout: 60 });
   }).toPass({ intervals: [0] });
-  await page.waitForTimeout(400);
-  const hold = async () => {
-    await page.mouse.down();
-    await page.mouse.move(x, y + 30, { steps: 5 });
-    await expect(page.locator(".card.under")).toHaveCount(1);
-    await page.mouse.up();
-  };
-  await hold();
-  await expect(page.locator(".hint")).toContainText("İp kartın arkasına geçti");
-  await page.getByRole("list", { name: "İpler" }).getByRole("button").evaluate((b: HTMLElement) => b.click());
-  await page.getByRole("button", { name: "Kartların önüne al" }).click();
-  await expect(page.locator(".hint")).toContainText("İp öne geldi");
+  await page.mouse.down();
+  await page.mouse.move(x, y + 90, { steps: 5 });
+  await expect.poll(path).not.toBe(still);
+  await expect(page.getByRole("dialog", { name: "İp" })).toHaveCount(0);
+  await page.mouse.up();
+  await expect.poll(path).toBe(still);
+  // A click opens it; let go over a card, it goes behind the cards.
+  await page.mouse.click(x, y);
+  await expect(page.getByRole("dialog", { name: "İp" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y - 30, { steps: 5 });
+  await expect(page.locator(".card.under")).toHaveCount(1);
+  await page.mouse.up();
+  await expect(page.locator("svg.front path")).toHaveCount(0);
+  await expect(page.locator(".hint")).toContainText("İp kartların arkasına geçti");
 });
 
 test("the characters stand against the scenes, as long as those run", async ({ site }) => {

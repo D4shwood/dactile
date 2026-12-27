@@ -49,9 +49,9 @@ pub struct Thread {
     pub color: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub text: String,
-    /// The cards it passes behind.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub behind: Vec<String>,
+    /// Over the cards it passes, not behind them.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub front: bool,
 }
 
 impl Thread {

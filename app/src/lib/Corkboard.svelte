@@ -7,7 +7,7 @@
   import { onMount, tick, untrack } from "svelte";
   import type { BoardEdit, Card, ScenePart, Settings, Wall } from "./api";
   import { sayTime, sceneColor } from "./scenes";
-  import { corners, draw, Rope, within, type Corners, type Point } from "./ropes";
+  import { corners, Rope, within, type Corners, type Point } from "./ropes";
   import SceneMenu from "./SceneMenu.svelte";
 
   let {
@@ -77,7 +77,8 @@
     b: string;
     color: string;
     text: string;
-    behind: string[];
+    /// Over the cards, not behind them.
+    front: boolean;
   }
 
   let hung = $state<Hung[]>([]);
@@ -130,7 +131,7 @@
       }),
       ...got.notes.map((n, i) => ({ id: n.key, scene: null, x: n.pos[0], y: n.pos[1], turn: TILT[(i + 3) % TILT.length], text: n.text })),
     ];
-    threads = got.threads.map((t) => ({ a: id(t.a), b: id(t.b), color: t.color, text: t.text, behind: t.behind.map(id) }));
+    threads = got.threads.map((t) => ({ a: id(t.a), b: id(t.b), color: t.color, text: t.text, front: t.front }));
     ready = true;
   }
   $effect(() => {
@@ -171,7 +172,7 @@
     }));
   const keepThread = (t: Thread) => {
     const now = $state.snapshot(t);
-    return keep(() => ({ kind: "thread", a: end(now.a), b: end(now.b), color: now.color, text: now.text, behind: now.behind.map(end) }));
+    return keep(() => ({ kind: "thread", a: end(now.a), b: end(now.b), color: now.color, text: now.text, front: now.front }));
   };
 
   const partOf = (h: Hung) => (h.scene === null ? undefined : parts[h.scene]);
@@ -192,7 +193,6 @@
 
   let view: HTMLElement | undefined = $state();
   let inner: HTMLElement | undefined = $state();
-  let canvas: HTMLCanvasElement | undefined = $state();
   let seen = $state({ w: 0, h: 0 });
   /// As wide and high as what hangs on it, with room to hang more.
   const wide = $derived(Math.max(seen.w, ...hung.map((h) => h.x + W + 90)));
@@ -200,6 +200,8 @@
   /// Turned a little on cork, and by the hand that carries it.
   let swing = $state(0);
   let carried = $state<string | null>(null);
+  /// The last one carried stays over the others.
+  let topmost = $state<string | null>(null);
   const turnOf = (h: Hung) => (cork ? h.turn + (carried === h.id ? swing : 0) : 0);
   const pinOf = (h: Hung): Point => ({ x: h.x + PIN.x, y: h.y + PIN.y });
   const edges = (h: Hung): Corners => corners(h.x, h.y, W, H, turnOf(h), PIN);
@@ -208,7 +210,10 @@
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
   /// The topmost one at `p`.
-  const cardUnder = (p: Point) => hung.filter((h) => within(p, edges(h)) || Math.hypot(p.x - pinOf(h).x, p.y - pinOf(h).y) < 17).at(-1);
+  const cardUnder = (p: Point) => {
+    const all = hung.filter((h) => within(p, edges(h)) || Math.hypot(p.x - pinOf(h).x, p.y - pinOf(h).y) < 17);
+    return all.find((h) => h.id === topmost) ?? all.at(-1);
+  };
 
   // --------------------------------------------------------- the threads
 
@@ -222,7 +227,29 @@
   /// Only this one's threads stand out.
   let lit = $state<string | null>(null);
 
-  const hidden = (t: Thread) => (cork ? hung.filter((h) => t.behind.includes(h.id)) : hung).map(edges);
+  /// What of a string the cards cover.
+  const hidden = (t: Thread) => (t.front ? [] : hung.map(edges));
+
+  /// Where each string is drawn: its lines, and the paper with its words.
+  const lines = new Map<string, Element>();
+  const papers = new Map<string, HTMLElement>();
+  const drawn = <T extends Element>(where: Map<string, T>, key: string) => (el: T) => {
+    where.set(key, el);
+    show(key);
+    return () => void (where.get(key) === el && where.delete(key));
+  };
+  function show(key: string) {
+    const r = ropes.get(key);
+    if (!r) return;
+    const d = r.path;
+    for (const line of lines.get(key)?.children ?? []) line.setAttribute("d", d);
+    const paper = papers.get(key);
+    if (!paper) return;
+    const p = r.middle(hung.map(edges));
+    paper.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -50%)`;
+  }
+
+  const dim = (t: Thread) => lit !== null && t.a !== lit && t.b !== lit;
 
   /// The strings follow their pins; new ones hang at once.
   function tie() {
@@ -236,64 +263,35 @@
       const r = ropes.get(key);
       if (r) r.hang(a, b);
       else {
-        const made = new Rope(key, a, b);
-        made.settle();
-        ropes.set(key, made);
+        ropes.set(key, new Rope(a, b));
+        show(key);
       }
     }
     for (const key of ropes.keys()) if (!now.has(key)) ropes.delete(key);
   }
 
-  function paintRopes() {
-    const g = canvas?.getContext("2d");
-    if (!g || !canvas || !view) return;
-    const dpr = devicePixelRatio || 1;
-    const [w, h] = [Math.round(seen.w * dpr), Math.round(seen.h * dpr)];
-    if (canvas.width !== w) canvas.width = w;
-    if (canvas.height !== h) canvas.height = h;
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.clearRect(0, 0, w, h);
-    g.setTransform(dpr, 0, 0, dpr, -view.scrollLeft * dpr, -view.scrollTop * dpr);
-    const style = getComputedStyle(view);
-    const dye = (c: string) => (cork ? strung(c) : style.getPropertyValue(`--scene-${c}`).trim() || strung(c));
-    const all = threads.flatMap((t) => {
-      const rope = ropes.get(name(t));
-      return rope ? [{ rope, color: dye(t.color), words: t.text, faint: lit !== null && t.a !== lit && t.b !== lit, behind: hidden(t) }] : [];
-    });
-    const pulled = ropes.get("loose");
-    if (pulled) all.push({ rope: pulled, color: dye("red"), words: "", faint: false, behind: [] });
-    draw(g, all, {
-      cork,
-      font: `13px ${style.fontFamily}`,
-      ink: style.color,
-      ground: style.backgroundColor,
-      cards: hung.map(edges),
-      view: new DOMRect(view.scrollLeft, view.scrollTop, seen.w, seen.h),
-    });
-  }
-
   function run(now: number) {
     frame = 0;
-    const steps = Math.min(3, Math.max(1, Math.round((now - then) / (1000 / 60))));
-    then = now;
+    // As much time as went by, so that a slow frame is no slow string.
+    const dt = then ? Math.min(0.05, (now - then) / 1000) : 1 / 60;
     let moving = false;
-    for (const r of ropes.values()) {
+    for (const [key, r] of ropes) {
       if (r.still) continue;
       if (calm.matches && !r.held) r.settle();
-      else for (let i = 0; i < steps; i++) r.step();
+      else r.step(dt);
+      show(key);
       moving ||= !r.still;
     }
-    paintRopes();
+    then = moving ? now : 0;
     if (moving) wake();
   }
   function wake() {
     if (!frame) frame = requestAnimationFrame(run);
   }
   $effect(() => {
-    // Everything the strings are drawn from.
-    void [seen.w, seen.h, lit, cork, loose?.to.x, loose?.to.y, swing, wide, high];
+    // The pins the strings hang from.
+    void [loose?.to.x, loose?.to.y, threads.length];
     for (const h of hung) void [h.x, h.y];
-    for (const t of threads) void [t.color, t.text, t.behind.length];
     untrack(() => {
       tie();
       wake();
@@ -302,25 +300,22 @@
   onMount(() => {
     const size = new ResizeObserver(() => (seen = { w: view!.clientWidth, h: view!.clientHeight }));
     size.observe(view!);
-    // Day and night, another theme, a font that came late.
-    const worn = new MutationObserver(wake);
-    worn.observe(document.documentElement, { attributes: true });
-    void document.fonts.ready.then(wake);
     return () => {
       size.disconnect();
-      worn.disconnect();
       cancelAnimationFrame(frame);
     };
   });
 
   /// The string within reach of `p`, the nearest.
   function reach(p: Point, by: number) {
-    let best: { t: Thread; r: Rope; i: number; far: number } | null = null;
-    for (const t of threads) {
-      const r = ropes.get(name(t));
-      if (!r) continue;
-      const n = r.near(p, hidden(t));
-      if (n.far < (best?.far ?? by)) best = { t, r, ...n };
+    let best = null;
+    let far = by;
+    for (const thread of threads) {
+      const r = ropes.get(name(thread));
+      const n = r?.near(p, hidden(thread), far);
+      if (!r || !n) continue;
+      best = { thread, r, t: n.t };
+      far = n.far;
     }
     return best;
   }
@@ -338,7 +333,7 @@
   }
   const onControl = (t: EventTarget | null) => !!(t as HTMLElement).closest?.(".pin, .tied, textarea.on, .note button");
 
-  /// The card a held string would go behind, or come out from.
+  /// The card a pulled string would be tied to, or a held one thrown behind.
   let under = $state<string | null>(null);
 
   /// Taken hold of before the card under it hears of it.
@@ -349,7 +344,7 @@
     if (!got) return;
     e.preventDefault();
     e.stopPropagation();
-    const { t, r, i } = got;
+    const { thread, r, t } = got;
     let moved = false;
     const on = view!;
     on.setPointerCapture(e.pointerId);
@@ -358,39 +353,35 @@
       const p = at(m);
       moved ||= Math.hypot(p.x - from.x, p.y - from.y) > 4;
       if (!moved) return;
-      r.held = { i, at: p };
-      r.wake();
-      under = (!locked && cork && cardUnder(p)?.id) || null;
+      r.hold(t, p);
+      under = (!locked && cardUnder(p)?.id) || null;
       wake();
     };
     const up = (m: PointerEvent) => {
       on.removeEventListener("pointermove", move);
       on.removeEventListener("pointerup", up);
       on.removeEventListener("pointercancel", up);
-      r.held = null;
-      r.wake();
+      r.letGo();
       wake();
-      const card = under;
+      const thrown = under && m.type === "pointerup";
       under = null;
-      if (!moved && m.type === "pointerup") lookAt(t);
-      else if (card) tuck(t, t.behind.includes(card) ? t.behind.filter((k) => k !== card) : [...t.behind, card]);
+      if (!moved && m.type === "pointerup") lookAt(thread);
+      else if (thrown) turnOver(thread);
       free();
     };
     on.addEventListener("pointermove", move);
     on.addEventListener("pointerup", up);
     on.addEventListener("pointercancel", up);
   }
-  function tuck(t: Thread, behind: string[]) {
-    const back = behind.length > t.behind.length;
-    t.behind = behind;
-    say(back ? l("İp kartın arkasına geçti. Yine yap: öne gelir.", "The thread went behind the card. Once more and it comes out.") : l("İp öne geldi.", "The thread came to the front."));
+  function turnOver(t: Thread) {
+    t.front = !t.front;
+    say(
+      t.front
+        ? l("İp kartların önüne geçti. Yine bir kartın üstüne bırak: arkaya.", "The thread is in front of the cards. Drop it on a card again: behind.")
+        : l("İp kartların arkasına geçti. Yine bir kartın üstüne bırak: öne.", "The thread is behind the cards. Drop it on a card again: in front."),
+    );
     void keepThread(t);
   }
-  /// The cards the string goes over now.
-  const crossed = (t: Thread) => {
-    const r = ropes.get(name(t));
-    return r ? hung.filter((h) => r.pts.some((p) => within(p, edges(h)))).map((h) => h.id) : [];
-  };
 
   // ------------------------------------------------- one thread, looked at
 
@@ -448,7 +439,7 @@
       if (!moved) {
         // On top of the others from now on.
         moved = busy = true;
-        carried = h.id;
+        carried = topmost = h.id;
       }
       h.x = Math.max(0, x + m.clientX - from.x);
       h.y = Math.max(0, y + m.clientY - from.y);
@@ -523,7 +514,7 @@
   function join(a: string, b: string) {
     let t = threads.find((o) => (o.a === a && o.b === b) || (o.a === b && o.b === a));
     if (!t) {
-      threads.push({ a, b, color: "red", text: "", behind: [] });
+      threads.push({ a, b, color: "red", text: "", front: false });
       t = threads[threads.length - 1];
       tie();
       void keepThread(t);
@@ -609,6 +600,22 @@
   onkeydowncapture={(e) => tied && e.key === "Escape" && (e.preventDefault(), e.stopImmediatePropagation(), put())}
 />
 
+{#snippet string(key: string, color: string, faint: boolean)}
+  <g class={{ faint }} style:--c={cork ? strung(color) : sceneColor(color, 0)} {@attach drawn(lines, key)}>
+    {#if cork}<path class="shade" /><path class="edge" />{/if}
+    <path />
+    {#if cork}<path class="twist" />{/if}
+  </g>
+{/snippet}
+{#snippet strings(front: boolean)}
+  <svg class={{ front }} aria-hidden="true">
+    {#each threads.filter((t) => t.front === front) as t (name(t))}
+      {#key cork}{@render string(name(t), t.color, dim(t))}{/key}
+    {/each}
+    {#if front && loose}{@render string("loose", "red", false)}{/if}
+  </svg>
+{/snippet}
+
 <div class={["board", look]}>
   <div class="bar">
     {#if !locked}<button class="add" onclick={pinHere}>+ {l("Not", "Note")}</button>{/if}
@@ -618,117 +625,121 @@
       <button aria-pressed={!cork} onclick={() => wear("plain")}>{l("Sade", "Plain")}</button>
     </div>
   </div>
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div
-    class={["wall", { over }]}
-    bind:this={view}
-    {@attach touches}
-    onpointermove={pass}
-    onpointerleave={() => ((last = null), (over = false))}
-    onpointerdowncapture={take}
-    onscroll={wake}
-    ondblclick={(e) => !(e.target as HTMLElement).closest(".card, .pin, .tied") && !reach(at(e), 8) && pinNote(at(e))}
-  >
-    <canvas bind:this={canvas} style:width="{seen.w}px" style:height="{seen.h}px" style:margin-bottom="-{seen.h}px"></canvas>
-    <div class="inner" bind:this={inner} style:width="{wide}px" style:height="{high}px" style:--w="{W}px" style:--h="{H}px">
-      {#each hung as h (h.id)}
-        {const p = $derived(partOf(h))}
-        <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->
-        <article
-          class={["card", { note: h.scene === null, faint: lit !== null && lit !== h.id && !threads.some((t) => (t.a === lit && t.b === h.id) || (t.b === lit && t.a === h.id)), carried: carried === h.id, under: under === h.id, hidden: !!p && cardAt.get(p.at)?.hidden }]}
-          style:left="{h.x}px"
-          style:top="{h.y}px"
-          style:--turn="{turnOf(h)}deg"
-          role="button"
-          tabindex="0"
-          aria-label={named(h)}
-          onpointerdown={(e) => carry(e, h)}
-          ondblclick={() => go(h)}
-          onkeydown={(e) => onkeydown(e, h)}
-          onkeyup={() => onkeyup(h)}
-          oncontextmenu={(e) => {
-            if (!p || locked) return;
-            e.preventDefault();
-            menu = { at: p.at, color: p.color, x: e.clientX, y: e.clientY };
-          }}
-        >
-          {#if p}
-            <b>{named(h)}</b>
-            {#if summaries[p.at]}<p>{summaries[p.at]}</p>{:else if p.first}<p class="first">{p.first}</p>{/if}
-            <i>{told(p)}</i>
-          {:else if writing === h.id}
-            <textarea
-              class="on"
-              value={h.text}
-              placeholder={l("Bir fikir, bir söz, bir soru", "An idea, a line, a question")}
-              onblur={(e) => written(h, e.currentTarget.value)}
-              onkeydown={(e) => {
-                e.stopPropagation();
-                if (e.key === "Escape" || (e.key === "Enter" && !e.shiftKey)) {
-                  e.preventDefault();
-                  e.currentTarget.blur();
-                }
+  <div class="place">
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div
+      class={["wall", { over }]}
+      bind:this={view}
+      {@attach touches}
+      onpointermove={pass}
+      onpointerleave={() => ((last = null), (over = false))}
+      onpointerdowncapture={take}
+      ondblclick={(e) => !(e.target as HTMLElement).closest(".card, .pin, .tied") && !reach(at(e), 8) && pinNote(at(e))}
+    >
+      <div class="inner" bind:this={inner} style:width="{wide}px" style:height="{high}px" style:--w="{W}px" style:--h="{H}px">
+        {@render strings(false)}
+        <div class="layer">
+          {#each hung as h (h.id)}
+            {const p = $derived(partOf(h))}
+            <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->
+            <article
+              class={["card", { note: h.scene === null, faint: lit !== null && lit !== h.id && !threads.some((t) => (t.a === lit && t.b === h.id) || (t.b === lit && t.a === h.id)), carried: carried === h.id, topmost: topmost === h.id, under: under === h.id, hidden: !!p && cardAt.get(p.at)?.hidden }]}
+              style:transform="translate({h.x}px, {h.y}px) rotate({turnOf(h)}deg)"
+              role="button"
+              tabindex="0"
+              aria-label={named(h)}
+              onpointerdown={(e) => carry(e, h)}
+              ondblclick={() => go(h)}
+              onkeydown={(e) => onkeydown(e, h)}
+              onkeyup={() => onkeyup(h)}
+              oncontextmenu={(e) => {
+                if (!p || locked) return;
+                e.preventDefault();
+                menu = { at: p.at, color: p.color, x: e.clientX, y: e.clientY };
               }}
-            ></textarea>
-          {:else}
-            <p>{h.text}</p>
-          {/if}
-        </article>
-      {/each}
-      <!-- Over the threads, which are tied to them. -->
-      {#each hung as h (h.id)}
-        {#if h.id !== NEW}
-          {const p = $derived(partOf(h))}
-          <button
-            class={["pin", { under: under === h.id }]}
-            style:left="{h.x + PIN.x}px"
-            style:top="{h.y + PIN.y}px"
-            style:--c={p && sceneColor(p.color, h.scene!)}
-            disabled={locked}
-            title={p ? l("Çek: ip. Tıkla: rengi, özeti.", "Pull: a thread. Click: its colour, summary.") : l("Çek: ip", "Pull: a thread")}
-            aria-label={p ? l(`${named(h)}: rengi, özeti`, `${named(h)}: its colour, summary`) : l(`${named(h)}: yaz`, `${named(h)}: write`)}
-            onpointerdown={(e) => pull(e, h)}
-            onkeydown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), offer(h, e.currentTarget))}
-          ></button>
-        {/if}
-      {/each}
-      {#if tied}
-        <div
-          class="tied"
-          role="dialog"
-          tabindex="-1"
-          aria-label={l("İp", "Thread")}
-          style:left="{tied.x}px"
-          style:top="{tied.y}px"
-          onkeydown={(e) => e.key === "Enter" && e.target instanceof HTMLInputElement && (e.preventDefault(), e.stopPropagation(), put())}
-        >
-          <input bind:value={tied.t.text} maxlength="120" placeholder={l("İpin üstüne yaz", "Write on the thread")} aria-label={l("İpin yazısı", "The thread's words")} {@attach focused} />
-          <div class="dyes">
-            {#each DYES as [c, t, e] (c)}
-              <button style:--c={cork ? strung(c) : sceneColor(c, 0)} aria-pressed={tied.t.color === c} aria-label={l(t, e)} title={l(t, e)} onclick={() => ((tied!.t.color = c), void keepThread(tied!.t))}></button>
-            {/each}
-          </div>
-          {#if cork}
-            <button onclick={() => tuck(tied!.t, tied!.t.behind.length ? [] : crossed(tied!.t))}>
-              {tied.t.behind.length ? l("Kartların önüne al", "Bring in front of the cards") : l("Kartların arkasına at", "Put behind the cards")}
-            </button>
-          {/if}
-          <button onclick={untie}>{l("İpi çıkar", "Take the thread off")}</button>
+            >
+              {#if p}
+                <b>{named(h)}</b>
+                {#if summaries[p.at]}<p>{summaries[p.at]}</p>{:else if p.first}<p class="first">{p.first}</p>{/if}
+                <i>{told(p)}</i>
+              {:else if writing === h.id}
+                <textarea
+                  class="on"
+                  value={h.text}
+                  placeholder={l("Bir fikir, bir söz, bir soru", "An idea, a line, a question")}
+                  onblur={(e) => written(h, e.currentTarget.value)}
+                  onkeydown={(e) => {
+                    e.stopPropagation();
+                    if (e.key === "Escape" || (e.key === "Enter" && !e.shiftKey)) {
+                      e.preventDefault();
+                      e.currentTarget.blur();
+                    }
+                  }}
+                ></textarea>
+              {:else}
+                <p>{h.text}</p>
+              {/if}
+            </article>
+          {/each}
         </div>
+        {@render strings(true)}
+        {#each threads as t (name(t))}
+          {#if t.text}<span class={["paper", { faint: dim(t) }]} {@attach drawn(papers, name(t))}>{t.text}</span>{/if}
+        {/each}
+        <div class="layer pins">
+          <!-- Over the threads, which are tied to them. -->
+          {#each hung as h (h.id)}
+            {#if h.id !== NEW}
+              {const p = $derived(partOf(h))}
+              <button
+                class={["pin", { under: under === h.id }]}
+                style:transform="translate({h.x + PIN.x}px, {h.y + PIN.y}px)"
+                style:--c={p && sceneColor(p.color, h.scene!)}
+                disabled={locked}
+                title={p ? l("Çek: ip. Tıkla: rengi, özeti.", "Pull: a thread. Click: its colour, summary.") : l("Çek: ip", "Pull: a thread")}
+                aria-label={p ? l(`${named(h)}: rengi, özeti`, `${named(h)}: its colour, summary`) : l(`${named(h)}: yaz`, `${named(h)}: write`)}
+                onpointerdown={(e) => pull(e, h)}
+                onkeydown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), offer(h, e.currentTarget))}
+              ></button>
+            {/if}
+          {/each}
+        </div>
+        {#if tied}
+          <div
+            class="tied"
+            role="dialog"
+            tabindex="-1"
+            aria-label={l("İp", "Thread")}
+            style:left="{tied.x}px"
+            style:top="{tied.y}px"
+            onkeydown={(e) => e.key === "Enter" && e.target instanceof HTMLInputElement && (e.preventDefault(), e.stopPropagation(), put())}
+          >
+            <input bind:value={tied.t.text} maxlength="120" placeholder={l("İpin üstüne yaz", "Write on the thread")} aria-label={l("İpin yazısı", "The thread's words")} {@attach focused} />
+            <div class="dyes">
+              {#each DYES as [c, t, e] (c)}
+                <button style:--c={cork ? strung(c) : sceneColor(c, 0)} aria-pressed={tied.t.color === c} aria-label={l(t, e)} title={l(t, e)} onclick={() => ((tied!.t.color = c), void keepThread(tied!.t))}></button>
+              {/each}
+            </div>
+            <button onclick={() => turnOver(tied!.t)}>
+              {tied.t.front ? l("Kartların arkasına at", "Put behind the cards") : l("Kartların önüne al", "Bring in front of the cards")}
+            </button>
+            <button onclick={untie}>{l("İpi çıkar", "Take the thread off")}</button>
+          </div>
+        {/if}
+      </div>
+      <!-- The strings are drawn; here they can be read and reached by key. -->
+      {#if threads.length}
+        <ul class="unseen" aria-label={l("İpler", "Threads")}>
+          {#each threads as t (name(t))}
+            {const ends = $derived([t.a, t.b].map((id) => hung.find((h) => h.id === id)).filter((h) => !!h))}
+            <li><button disabled={locked} onclick={() => lookAt(t)}>{ends.map(named).join(" – ")}{t.text ? `: ${t.text}` : ""}</button></li>
+          {/each}
+        </ul>
+      {/if}
+      {#if ready && !hung.length}
+        <p class="none">{l("Henüz sahne yok. Boş yere çift tıkla: not.", "No scenes yet. Double-click an empty place: a note.")}</p>
       {/if}
     </div>
-    <!-- The strings are drawn; here they can be read and reached by key. -->
-    {#if threads.length}
-      <ul class="unseen" aria-label={l("İpler", "Threads")}>
-        {#each threads as t (name(t))}
-          {const ends = $derived([t.a, t.b].map((id) => hung.find((h) => h.id === id)).filter((h) => !!h))}
-          <li><button disabled={locked} onclick={() => lookAt(t)}>{ends.map(named).join(" – ")}{t.text ? `: ${t.text}` : ""}</button></li>
-        {/each}
-      </ul>
-    {/if}
-    {#if ready && !hung.length}
-      <p class="none">{l("Henüz sahne yok. Boş yere çift tıkla: not.", "No scenes yet. Double-click an empty place: a note.")}</p>
-    {/if}
   </div>
 </div>
 
@@ -785,10 +796,14 @@
     display: flex;
     gap: 18px;
   }
-  .wall {
+  .place {
     position: relative;
     flex: 1;
     min-height: 0;
+  }
+  .wall {
+    position: relative;
+    height: 100%;
     overflow: auto;
     overscroll-behavior: contain;
     background-color: var(--page);
@@ -798,27 +813,110 @@
   .wall.over .card {
     cursor: grab;
   }
-  /* Real cork's grain, a tile that meets itself; dimmed when the rest is. */
+  /* Real cork's grain, a tile that meets itself, in a wooden frame with the
+     light from the upper left; dimmed when the rest is. */
+  .cork .place {
+    border: 11px solid;
+    border-color: #80573a #6a4529 #5b3a21 #744d31;
+    box-shadow: inset 0 0 0 1px #3a2412;
+  }
+  .cork .place::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 7;
+    background: radial-gradient(130% 120% at 22% 0%, rgba(255, 244, 220, 0.13), rgba(255, 244, 220, 0) 45%, rgba(30, 16, 4, 0.13));
+    box-shadow:
+      inset 0 0 0 1px rgba(40, 22, 8, 0.7),
+      inset 3px 6px 9px rgba(30, 16, 4, 0.5),
+      inset -1px -1px 4px rgba(30, 16, 4, 0.3);
+    pointer-events: none;
+  }
   .cork .wall {
-    background: url("./cork.webp") 0 0 / 460px local #a87c4f;
+    background: url("./cork.webp") 0 0 / 640px local #b08a5e;
+  }
+  :global(:root[data-mode="dark"]) .cork .place {
+    border-color: #4f3522 #412a19 #372314 #48301e;
   }
   :global(:root[data-mode="dark"]) .cork .wall {
-    background-image: linear-gradient(rgba(18, 11, 5, 0.42), rgba(18, 11, 5, 0.42)), url("./cork.webp");
-    background-size: auto, 460px;
-  }
-  canvas {
-    position: sticky;
-    top: 0;
-    left: 0;
-    z-index: 3;
-    display: block;
-    pointer-events: none;
+    background-image: linear-gradient(rgba(24, 13, 4, 0.42), rgba(24, 13, 4, 0.42)), url("./cork.webp");
+    background-size: auto, 640px;
   }
   .inner {
     position: relative;
   }
+  /* Threads, cards and pins each drawn apart: a thread that swings has
+     nothing drawn again but itself, and neither has a card that is carried. */
+  svg,
+  .layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    will-change: transform;
+  }
+  svg {
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .layer {
+    width: 0;
+    height: 0;
+  }
+  .pins {
+    z-index: 4;
+  }
+  svg.front {
+    z-index: 3;
+  }
+  path {
+    fill: none;
+    stroke: var(--c);
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+  .cork path {
+    stroke-width: 2.6;
+  }
+  .cork .edge {
+    stroke: color-mix(in srgb, var(--c) 60%, #1a0c04);
+    stroke-width: 3.8;
+  }
+  .cork .shade {
+    stroke: rgba(20, 10, 0, 0.24);
+    stroke-width: 4.6;
+    transform: translate(2px, 5px);
+  }
+  .cork .twist {
+    stroke: rgba(255, 255, 255, 0.24);
+    stroke-width: 1.6;
+    stroke-linecap: butt;
+    stroke-dasharray: 1.6 3.4;
+  }
+  g.faint,
+  .paper.faint {
+    opacity: 0.2;
+  }
+  .paper {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 3;
+    pointer-events: none;
+    padding: 1px 8px;
+    font-size: 13px;
+    white-space: nowrap;
+    background: var(--page);
+  }
+  .cork .paper {
+    color: #161616;
+    background: #fbfaf5;
+    box-shadow: 0 1px 2px rgba(20, 10, 0, 0.4);
+  }
   .card {
     position: absolute;
+    top: 0;
+    left: 0;
     z-index: 1;
     display: flex;
     flex-direction: column;
@@ -826,13 +924,15 @@
     height: var(--h);
     padding: 22px 15px 10px;
     background: color-mix(in srgb, var(--page) 90%, var(--chrome-fg));
-    transform: rotate(var(--turn));
     transform-origin: 50% 5px;
     cursor: grab;
     touch-action: none;
   }
-  .card.carried {
+  .card.topmost {
     z-index: 2;
+  }
+  .card.carried {
+    will-change: transform;
     cursor: grabbing;
   }
   .card:focus-visible,
@@ -907,18 +1007,19 @@
   /* Paper on cork is paper by day and by night. */
   .cork .card {
     color: #1a1a1a;
-    background: #fbfaf5;
+    background: linear-gradient(168deg, #fffefa, #f7f4ea 70%, #efebdd);
     box-shadow:
-      0 1px 2px rgba(20, 10, 0, 0.45),
-      0 7px 12px rgba(20, 10, 0, 0.28);
+      0 1px 1px rgba(20, 10, 0, 0.4),
+      1px 3px 5px rgba(20, 10, 0, 0.22),
+      2px 15px 11px -9px rgba(20, 10, 0, 0.55);
   }
   .cork .card.carried {
     box-shadow:
-      0 2px 3px rgba(20, 10, 0, 0.3),
-      0 18px 24px rgba(20, 10, 0, 0.34);
+      0 1px 2px rgba(20, 10, 0, 0.25),
+      8px 22px 26px rgba(20, 10, 0, 0.36);
   }
   .cork .note {
-    background: #fdefa0;
+    background: linear-gradient(172deg, #f5dc6a, #fce98d 16%, #fbe67f 72%, #f3d968);
     border: 0;
   }
   .cork .card .first,
@@ -927,7 +1028,8 @@
   }
   .pin {
     position: absolute;
-    z-index: 4;
+    top: 0;
+    left: 0;
     width: 34px;
     height: 34px;
     margin: -17px 0 0 -17px;
@@ -948,9 +1050,17 @@
   .pin.under::after {
     inset: 7px;
   }
+  /* A push pin from above: its foot, its head, and the shadow it throws. */
   .cork .pin::after {
-    background: radial-gradient(circle at 36% 30%, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0) 34%), radial-gradient(circle at 50% 50%, transparent 52%, rgba(0, 0, 0, 0.28)), var(--c, #d9d4c8);
-    box-shadow: 2px 5px 4px rgba(20, 10, 0, 0.45);
+    inset: 8px;
+    background:
+      radial-gradient(circle at 37% 30%, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0) 16%),
+      radial-gradient(circle at 44% 42%, rgba(255, 255, 255, 0.3) 24%, rgba(0, 0, 0, 0.3) 37%, rgba(0, 0, 0, 0) 45%),
+      radial-gradient(circle at 42% 38%, rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0) 52%, rgba(0, 0, 0, 0.42) 74%),
+      var(--c, #d9d4c8);
+    box-shadow:
+      1px 1px 1px rgba(20, 10, 0, 0.5),
+      4px 7px 5px rgba(20, 10, 0, 0.42);
   }
   .tied {
     position: absolute;
@@ -1009,6 +1119,7 @@
     margin: 0;
   }
   .cork .none {
+    z-index: 1;
     padding: 10px 14px;
     color: #1a1a1a;
     background: #fbfaf5;
@@ -1025,6 +1136,9 @@
     clip-path: inset(50%);
   }
   @media (max-width: 720px) {
+    .cork .place {
+      border-width: 6px;
+    }
     .bar {
       gap: 14px;
       padding: 0 14px;

@@ -56,7 +56,7 @@ type BoardEnd = { key: string; at: number | null };
 export type BoardEdit =
   | { kind: "hang"; what: BoardEnd; pos: [number, number] }
   | { kind: "note"; key: string; text: string; pos: [number, number] }
-  | { kind: "thread"; a: BoardEnd; b: BoardEnd; color: string; text: string; behind: BoardEnd[] }
+  | { kind: "thread"; a: BoardEnd; b: BoardEnd; color: string; text: string; front: boolean }
   | { kind: "unthread"; a: string; b: string };
 
 import type { Spots } from "./pdf/places";

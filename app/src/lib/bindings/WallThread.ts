@@ -2,6 +2,6 @@
 
 export type WallThread = { a: string, b: string, color: string, text: string, 
 /**
- * The cards it passes behind.
+ * Over the cards it passes, not behind them.
  */
-behind: Array<string>, };
+front: boolean, };

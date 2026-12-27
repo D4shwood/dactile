@@ -39,8 +39,8 @@ pub struct WallThread {
     pub b: String,
     pub color: String,
     pub text: String,
-    /// The cards it passes behind.
-    pub behind: Vec<String>,
+    /// Over the cards it passes, not behind them.
+    pub front: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, ts_rs::TS)]
@@ -89,7 +89,7 @@ pub fn wall(text: &str, side: &Sidecar) -> Wall {
                 "red".into()
             },
             text: t.text.clone(),
-            behind: t.behind.iter().filter(|k| there(k)).cloned().collect(),
+            front: t.front,
         })
         .collect();
     let notes = b
@@ -136,7 +136,7 @@ pub enum Edit {
         b: End,
         color: String,
         text: String,
-        behind: Vec<End>,
+        front: bool,
     },
     Unthread {
         a: String,
@@ -221,7 +221,9 @@ impl Edit {
                 let pos = near(*pos);
                 b.notes.insert(key, Note { text, pos });
             }
-            Edit::Thread { color, text, .. } => {
+            Edit::Thread {
+                color, text, front, ..
+            } => {
                 let (a, z) = (&keys[0], &keys[1]);
                 if a == z {
                     return;
@@ -231,7 +233,7 @@ impl Edit {
                     b: z.clone(),
                     color: color.clone(),
                     text: cut(text, WORDS),
-                    behind: keys[2..].to_vec(),
+                    front: *front,
                 };
                 match b.threads.iter_mut().find(|t| t.between(a, z)) {
                     Some(old) => *old = t,
@@ -248,7 +250,7 @@ impl Edit {
 pub fn edit(text: &str, e: &Edit, play: &Path) -> anyhow::Result<Vec<Change>> {
     let ends: Vec<&End> = match e {
         Edit::Hang { what, .. } => vec![what],
-        Edit::Thread { a, b, behind, .. } => [a, b].into_iter().chain(behind).collect(),
+        Edit::Thread { a, b, .. } => vec![a, b],
         Edit::Note { .. } | Edit::Unthread { .. } => Vec::new(),
     };
     let (keys, changes) = keys(text, &ends)?;
@@ -290,24 +292,24 @@ mod tests {
         let play = dir.join("oyun.tex");
         let load = || Sidecar::load(&play).unwrap();
 
-        // Three scenes given ids at once: three ids, each at its heading.
+        // Two scenes given ids at once, each at its heading.
         let e = Edit::Thread {
             a: at(0, PLAY),
             b: at(2, PLAY),
             color: "blue".into(),
             text: " bavul ".into(),
-            behind: vec![at(1, PLAY)],
+            front: true,
         };
         let changes = edit(PLAY, &e, &play).unwrap();
-        assert_eq!(changes.len(), 3);
+        assert_eq!(changes.len(), 2);
         let text = made(PLAY, &changes);
         let w = wall(&text, &load());
         let ids: Vec<&str> = w.cards.iter().map(|c| c.key.as_str()).collect();
-        assert_eq!(ids.len(), 3);
-        assert!(ids.iter().all(|k| k.starts_with('k')));
+        assert_eq!(ids[1], "");
+        assert!(ids[0].starts_with('k') && ids[2].starts_with('k'));
         let t = &w.threads[0];
         assert_eq!((t.a.as_str(), t.b.as_str()), (ids[0], ids[2]));
-        assert_eq!((t.text.as_str(), t.behind[0].as_str()), ("bavul", ids[1]));
+        assert_eq!((t.text.as_str(), t.front), ("bavul", true));
 
         // The other way round it is the same thread, changed.
         let again = Edit::Thread {
@@ -315,7 +317,7 @@ mod tests {
             b: at(0, &text),
             color: "no such".into(),
             text: String::new(),
-            behind: vec![],
+            front: false,
         };
         assert!(edit(&text, &again, &play).unwrap().is_empty());
         let w = wall(&text, &load());
@@ -365,7 +367,7 @@ mod tests {
             b: end(&keys[1]),
             color: "red".into(),
             text: String::new(),
-            behind: vec![],
+            front: false,
         };
         t.apply(&mut b, &keys);
         let hang = Edit::Hang {
