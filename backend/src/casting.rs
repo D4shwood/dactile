@@ -93,7 +93,7 @@ pub fn roles(text: &str, side: &Sidecar, wpm: u32) -> Roles {
             act = scene.act;
             Scene {
                 name: scene_name(&doc, s),
-                place: scene.place.trim().to_string(),
+                place: dactile::tex::unescape_text(scene.place.trim()),
                 at: unit_at(text, doc.blocks[doc.body.start + scene.block].span.start),
                 time: timing::format(timing::scene_secs(scene, wpm)),
                 secs: timing::scene_secs(scene, wpm),
@@ -116,7 +116,7 @@ pub fn roles(text: &str, side: &Sidecar, wpm: u32) -> Roles {
                     let a = &o.acts[a];
                     let title = match a.title.trim() {
                         "" => String::new(),
-                        t => format!(" — {t}"),
+                        t => format!(" — {}", dactile::tex::unescape_text(t)),
                     };
                     format!(
                         "{}. {}{title} ≈ {}",
@@ -239,7 +239,7 @@ pub fn person(text: &str, side: &Sidecar, alias: &str) -> Option<Person> {
     let said = |(b, t): &(usize, std::ops::Range<usize>)| Said {
         text: memorize::plain(text, t.clone(), &doc.cast),
         scene: doc.scene_of(*b).map_or(String::new(), |s| {
-            let place = doc.outline.scenes[s].place.trim();
+            let place = dactile::tex::unescape_text(doc.outline.scenes[s].place.trim());
             let name = scene_name(&doc, s);
             if place.is_empty() {
                 name

@@ -91,7 +91,7 @@ pub fn here(text: &str, at: usize, side: &Sidecar) -> Result<Here, String> {
             };
             match scene.place.trim() {
                 "" => label,
-                place => format!("{label} — {place}"),
+                place => format!("{label} — {}", dactile::tex::unescape_text(place)),
             }
         },
         text: now,

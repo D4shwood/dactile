@@ -316,7 +316,7 @@ impl Out<'_> {
                 let mut head = format!("{}. {}", outline::roman(n), lang::l("PERDE", "ACT"));
                 if !title.trim().is_empty() {
                     head.push('\n');
-                    head.push_str(title.trim());
+                    head.push_str(&dactile::tex::unescape_text(title.trim()));
                 }
                 self.chip(lead..span.end, "act", head);
                 "act"
@@ -326,7 +326,7 @@ impl Out<'_> {
                 let mut head =
                     scene.map_or_else(|| format!("{} ?", lang::l("Sahne", "Scene")), |s| s.title());
                 if !place.trim().is_empty() {
-                    head.push_str(&format!(" — {}", place.trim()));
+                    head.push_str(&format!(" — {}", dactile::tex::unescape_text(place.trim())));
                 }
                 if let Some(s) = scene.filter(|s| !s.cast.is_empty()) {
                     let names: Vec<String> = s.cast.iter().map(|a| self.name(a)).collect();
@@ -344,7 +344,7 @@ impl Out<'_> {
                     }
                     .to_string()
                 } else {
-                    cast::upper_tr(title.trim())
+                    cast::upper_tr(&dactile::tex::unescape_text(title.trim()))
                 };
                 self.chip(lead..span.end, "section", name);
                 "section"
@@ -481,7 +481,7 @@ pub fn view(text: &str) -> View {
             .map(|h| Head {
                 from: u.at(h.at),
                 depth: h.depth,
-                label: h.label,
+                label: dactile::tex::unescape_text(&h.label),
                 hidden: h.hidden,
             })
             .collect(),

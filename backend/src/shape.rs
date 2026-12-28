@@ -88,7 +88,7 @@ pub fn list(text: &str, side: &Sidecar) -> Vec<ScenePart> {
                 } else {
                     s.label.clone()
                 },
-                place: s.place.trim().to_string(),
+                place: dactile::tex::unescape_text(s.place.trim()),
                 first: first.unwrap_or_default(),
                 color: side.color(s.id.as_deref()),
             }
@@ -182,7 +182,7 @@ pub fn left_off(text: &str, at: Option<usize>) -> LeftOff {
     LeftOff {
         scene: match scene.place.trim() {
             "" => scene.title(),
-            place => format!("{} — {place}", scene.title()),
+            place => format!("{} — {}", scene.title(), dactile::tex::unescape_text(place)),
         },
         lines: all[end.saturating_sub(LINES)..end]
             .iter()

@@ -1,5 +1,6 @@
 // Writing as a person does it: keys, the menu, the ribbon, the clipboard.
 
+import { writeFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { clickIn, command, expect, onDisk, PLAY, sheet, type Site, test } from "./site";
 
@@ -223,4 +224,64 @@ test("a scene is written on its line, and Tab takes a suggestion", async ({ site
   await page.keyboard.press("Tab");
   await page.keyboard.type("Gar");
   await saved(page, path, "\\ba Geldim. \n\n#sahne Gar\n");
+});
+
+// As in a page of notes: what is being written looks as it will, and nothing
+// turns to code under the cursor.
+test("a heading is a heading while its place is written", async ({ site }) => {
+  const { path, page } = await open(site);
+  const k = page.keyboard;
+  const head = page.locator(".cm-head");
+  await endOf(page, "Rüzgâr açtı");
+  await k.press("Enter");
+  await k.press("Enter");
+  await k.type("#sahne V");
+  await expect(head.locator(".cm-head-words")).toHaveText("V");
+  await k.type("agon %5");
+  // Enter in the middle of its words doesn't cut them.
+  await k.press("ArrowLeft");
+  await k.press("Enter");
+  await k.type("ADA: Selam.");
+  await expect(page.locator(".cm-c-scene").last()).toHaveText(/^Sahne 2 — Vagon %5\s*ADA$/);
+  await expect(head).toHaveCount(0);
+
+  await saved(page, path, "#sahne Vagon \\%5\n\\ad Selam.\n");
+});
+
+test("a heading's id is neither shown nor written into, and marks come off whole", async ({ site }) => {
+  const path = site.play("ada", "kar-masali");
+  writeFileSync(path, onDisk(path).replace("\n\\end{document}", "\n#sahne Vagon %@k7\n\\ad Selam.\n\n\\end{document}"));
+  const page = await site.enter("ada");
+  await page.getByRole("button", { name: /Kar Masalı.*Yazmaya devam/ }).click();
+  const k = page.keyboard;
+  const head = page.locator(".cm-head");
+  await page.locator(".cm-c-scene", { hasText: "Vagon" }).click({ position: { x: 5, y: 10 } });
+  await expect(head).toHaveText(/^#sahne Vagon$/);
+  await k.press("End");
+  await k.type(" — Gece");
+  await saved(page, path, "#sahne Vagon — Gece %@k7\n");
+  // From the line under it back up, and on down again, all stays.
+  await k.press("ArrowRight");
+  await k.press("Home");
+  await k.press("Backspace");
+  await k.type("!");
+  await k.press("Delete");
+  await saved(page, path, "#sahne Vagon — Gece! %@k7\n\\ad Selam.");
+
+  // Backspace against a direction's parenthesis leaves its words.
+  await clickIn(page, "Rüzgâr açtı");
+  await k.press("End");
+  await k.press("Enter");
+  await k.press("Enter");
+  await k.type("(Kar durur.");
+  await settle(page);
+  await k.press("Home");
+  await k.press("ArrowRight");
+  await k.press("Backspace");
+  await saved(page, path, "\nKar durur.\n");
+  // A macro in a line leaves the name where it is; a % in it is a %.
+  await endOf(page, "Selam.");
+  await k.type(" \\dipnot{Yüzde 5% az} Peki.");
+  await expect(page.locator(".cm-line", { hasText: "Selam." }).locator(".cm-c-name")).toHaveText("ADA");
+  await saved(page, path, "\\ad Selam. \\dipnot{Yüzde 5\\% az} Peki.");
 });

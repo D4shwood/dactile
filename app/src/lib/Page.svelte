@@ -268,8 +268,6 @@
   .page :global(.cm-b-unknown) {
     color: var(--warn);
   }
-  .page :global(.cm-b-raw),
-  .page :global(.cm-raw),
   .page.source :global(.cm-line) {
     font-family: var(--mono);
     font-size: 0.82em;
@@ -279,9 +277,35 @@
     font-style: normal;
     color: var(--fg);
   }
-  .page :global(.cm-raw) {
-    background: color-mix(in srgb, var(--selection) 35%, transparent);
-    border-radius: 3px;
+  /* A line that is a command, or not yet anything else: the page's own
+     letters. A macro's name and braces are faint wherever they show. */
+  .page:not(.source) :global(:is(.cm-raw, .cm-b-raw)) {
+    text-indent: 0;
+    text-align: left;
+    font-style: normal;
+  }
+  .page:not(.source) :global(.cm-b-raw),
+  .page:not(.source) :global(.cm-code) {
+    color: var(--muted);
+  }
+  .page:not(.source) :global(.cm-code) {
+    font-size: 0.85em;
+    font-weight: 400;
+    font-style: normal;
+    letter-spacing: 0;
+  }
+  /* A heading with the cursor in it: its words as they will stand. */
+  .page:not(.source) :global(.cm-head) {
+    font-family: var(--sans);
+    color: var(--heading);
+    text-indent: 0;
+  }
+  .page:not(.source) :global(.cm-head-words) {
+    font-weight: 600;
+  }
+  .page:not(.source) :global(.cm-head[data-cast])::after {
+    content: attr(data-cast);
+    display: block;
   }
   .page :global(.cm-note) {
     text-decoration: underline wavy color-mix(in srgb, var(--claret) 70%, transparent);
@@ -734,14 +758,32 @@
     /* The space after the command stands in the margin, not before the speech. */
     margin-right: -0.32em;
   }
-  /* A line shown as it is typed keeps to the speech's edge. */
-  :global(:root[data-screen="new"]) .page:not(.source) :global(.cm-line.cm-raw) {
-    padding-left: calc(8.5em / 0.82);
-    background: var(--marker);
+  /* A line shown as it is typed keeps to the speech's edge; a name, to the
+     margin it will stand in. */
+  :global(:root[data-screen="new"]) .page:not(.source) :global(:is(.cm-raw, .cm-b-raw, .cm-head)) {
+    padding-left: 8.5em;
   }
-  :global(:root[data-screen="new"] .cm-raw .cm-marker) {
-    background: none;
-    box-shadow: none;
+  :global(:root[data-screen="new"][data-names="side"]) .page:not(.source) :global(.cm-raw.cm-naming) {
+    width: 7.35em;
+    padding-left: 0;
+    text-align: right;
+  }
+  :global(:root[data-screen="new"]) .page:not(.source) :global(.cm-head-scene) {
+    padding-top: 1.45em;
+    padding-bottom: 0.72em;
+    line-height: 1.25;
+  }
+  :global(:root[data-screen="new"]) .page:not(.source) :global(.cm-head-act) {
+    padding-top: 1.4em;
+    color: var(--muted);
+  }
+  :global(:root[data-screen="new"]) .page:not(.source) :global(.cm-head-scene .cm-head-words),
+  :global(:root[data-screen="new"]) .page:not(.source) :global(.cm-head-scene[data-cast])::after {
+    font-size: 1.45em;
+    font-weight: 700;
+  }
+  :global(:root[data-screen="new"]) .page:not(.source) :global(.cm-head-act .cm-head-words) {
+    font-weight: 400;
   }
   :global(:root[data-screen="new"]) .page:not(.source) :global(:is(.cm-b-direction, .cm-b-stage, .cm-b-middir, .cm-b-act, .cm-b-scene):not(.cm-raw)) {
     padding-left: 8.5em;
@@ -829,8 +871,11 @@
     :global(:root[data-screen="new"][data-names="top"]) .page:not(.source) :global(.cm-b-line) {
       text-indent: 0;
     }
-    :global(:root[data-screen="new"]) .page:not(.source) :global(.cm-line.cm-raw) {
-      padding-left: calc(5em / 0.82);
+    :global(:root[data-screen="new"]) .page:not(.source) :global(:is(.cm-raw, .cm-b-raw, .cm-head)) {
+      padding-left: 5em;
+    }
+    :global(:root[data-screen="new"][data-names="side"]) .page:not(.source) :global(.cm-raw.cm-naming) {
+      width: 4.4em;
     }
     .page :global(.cm-asked) {
       padding-left: calc(5em / 0.88);

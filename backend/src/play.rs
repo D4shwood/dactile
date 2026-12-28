@@ -521,7 +521,7 @@ pub fn board(text: &str) -> Vec<Card> {
             act: u.kind == UnitKind::Act,
             hidden: u.hidden,
             label: u.label.clone(),
-            title: u.title.trim().to_string(),
+            title: dactile::tex::unescape_text(u.title.trim()),
             lines: u.lines,
             at: view::unit_at(text, u.span.start),
             end: view::unit_at(text, u.span.end),

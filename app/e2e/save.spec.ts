@@ -103,6 +103,6 @@ test("a direction from the ribbon goes in whole, on a line of its own or in a sp
   await page.keyboard.press("Control+s");
   await expect.poll(() => onDisk(path)).toContain("güler}");
   const text = onDisk(path);
-  expect(text).toContain("bıraktı?\n\n\\action{Işık {yavaşça} söner.}\n");
+  expect(text).toContain("bıraktı?\n\n\\action{Işık \\{yavaşça\\} söner.}\n");
   expect(text).toContain("kar getirdi. \\ic{güler}\n");
 });

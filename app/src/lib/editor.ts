@@ -8,6 +8,7 @@
 
 import { speechAt, type Speech } from "./speech";
 import { touch } from "./pointer";
+import { closing, codeIn, headingOf, inMacro } from "./asTyped";
 import { PAIRS, freeLine, leaveDirection, onlyCloses, pairKeys, parenthesis, putDirection, takeEmpty } from "./pairs";
 import { WHO } from "./color";
 import { taken } from "./shortcuts";
@@ -25,7 +26,7 @@ import {
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { highlightSelectionMatches, search, searchKeymap } from "@codemirror/search";
 import { findPanel } from "./find";
-import type { Block, Cover, CoverForm, View } from "./api";
+import type { Block, Cover, CoverForm, View, Mark } from "./api";
 import { CLASS_LOOK } from "./coverLooks";
 
 // ------------------------------------------------------------------ state
@@ -60,6 +61,8 @@ interface Page {
   raw: { from: number; to: number } | null;
   look: CoverLook | null;
 }
+
+const HEADS = new Set(["act", "scene", "section"]);
 
 const page = StateField.define<Page>({
   create: () => ({ view: null, stale: false, since: null, source: false, numbers: true, raw: null, look: null }),
@@ -105,6 +108,12 @@ const page = StateField.define<Page>({
     const head = tr.state.selection.main.head;
     if (next.raw && !next.stale && (head < next.raw.from || head > next.raw.to)) {
       next = { ...next, raw: null };
+    }
+    // A heading is open while the cursor is in it: its words are written
+    // where they stand.
+    if (!next.raw && !next.stale && !next.source && tr.state.selection.main.empty) {
+      const b = blockAt(next.view, head);
+      if (b && HEADS.has(b.cls)) next = { ...next, raw: { from: b.from, to: b.to } };
     }
     return next;
   },
@@ -363,7 +372,16 @@ function decorate(state: EditorState): DecorationSet {
   for (const b of v.blocks) {
     if (!ok(b.to)) break;
     const raw = p.raw !== null && b.from <= p.raw.to && b.to >= p.raw.from;
-    const cls = "cm-b-" + b.cls + (raw ? " cm-raw" : "");
+    const text = raw ? doc.sliceString(b.from, b.to) : "";
+    // What the cursor is on shows as it is written; the rest of the line,
+    // the speaker and the parentheses with it, stays as the page has it.
+    const open = (m: Mark) =>
+      raw &&
+      (m.cls.startsWith("name") || m.cls === "dir" || m.cls === "hide"
+        ? m.to - m.from > 1 && head > m.from && head === m.to && /\p{L}/u.test(text[m.to - b.from - 1]) && text[m.to - b.from] !== " "
+        : m.label !== null && head >= m.from && head <= m.to);
+    const bare = raw && (HEADS.has(b.cls) || b.cls === "raw" || b.cls === "unknown" || b.marks.some((m) => open(m) && text.slice(0, m.from - b.from).trim() === ""));
+    const cls = "cm-b-" + b.cls + (bare && !HEADS.has(b.cls) ? " cm-raw" : "");
     const style = b.alias ? who.get(b.alias) : undefined;
     for (let pos = b.from; pos <= b.to; ) {
       const line = doc.lineAt(pos);
@@ -371,12 +389,15 @@ function decorate(state: EditorState): DecorationSet {
       const attributes: Record<string, string> = {};
       if (p.numbers && pos === b.from && b.number !== null) attributes["data-n"] = String(b.number);
       if (style) attributes.style = style;
+      // Who is in the scene, under its open heading too.
+      const cast = raw && b.cls === "scene" ? b.marks[0]?.label?.split("\n")[1] : undefined;
+      if (cast) attributes["data-cast"] = cast;
       out.push(Decoration.line({ class: cls, attributes }).range(line.from));
       pos = line.to + 1;
     }
-    if (raw) continue;
+    if (raw && HEADS.has(b.cls)) continue;
     for (const m of b.marks) {
-      if (!ok(m.to)) continue;
+      if (!ok(m.to) || open(m)) continue;
       if (m.label === null) {
         out.push(Decoration.mark({ class: "cm-m-" + m.cls }).range(m.from, m.to));
       } else if (m.cls === "hide" && m.label === "") {
@@ -402,6 +423,7 @@ const decorations = StateField.define<DecorationSet>({
       before.numbers !== after.numbers ||
       before.raw !== after.raw ||
       before.look !== after.look ||
+      (tr.selection && after.raw !== null) ||
       (tr.selection && !after.stale && coverOrTailMoved(tr.startState, tr.state));
     if (rebuilt && !after.stale) return decorate(tr.state);
     // Until the new view comes, the old marks move with the text.
@@ -409,6 +431,117 @@ const decorations = StateField.define<DecorationSet>({
   },
   provide: (f) => [EditorView.decorations.from(f), EditorView.atomicRanges.of((v) => v.state.field(f))],
 });
+
+/// The line being written, from the text as it is: a heading's words, and
+/// what is a macro's.
+function written(state: EditorState): { deco: DecorationSet; hidden: DecorationSet } {
+  const none = { deco: Decoration.none, hidden: Decoration.none };
+  const p = state.field(page);
+  if (!p.view || p.source) return none;
+  const { head } = state.selection.main;
+  const cover = p.view.cover?.to ?? 0;
+  const { doc } = state;
+  const raw = p.raw ?? { from: head, to: head };
+  if (raw.from < cover) return none;
+  const out: Range<Decoration>[] = [];
+  const hidden: Range<Decoration>[] = [];
+  for (let pos = raw.from; pos <= Math.min(raw.to, doc.length); ) {
+    const line = doc.lineAt(pos);
+    pos = line.to + 1;
+    const h = headingOf(line.text);
+    if (h) {
+      out.push(Decoration.line({ class: `cm-head cm-head-${h.kind}` }).range(line.from));
+      if (h.from) out.push(Decoration.mark({ class: "cm-code" }).range(line.from, line.from + h.from));
+      if (h.from < h.to) out.push(Decoration.mark({ class: "cm-head-words" }).range(line.from + h.from, line.from + h.to));
+      for (const [a, b] of codeIn(line.text.slice(h.from, h.to))) out.push(Decoration.mark({ class: "cm-code" }).range(line.from + h.from + a, line.from + h.from + b));
+      if (h.to < h.end) out.push(Decoration.mark({ class: "cm-code" }).range(line.from + h.to, line.from + h.end));
+      if (h.end < line.text.length) hidden.push(Decoration.replace({}).range(line.from + h.end, line.to));
+    } else if (p.raw) {
+      if (/^\s*\\\p{L}*$/u.test(line.text)) out.push(Decoration.line({ class: "cm-naming" }).range(line.from));
+      for (const [a, b] of codeIn(line.text)) out.push(Decoration.mark({ class: "cm-code" }).range(line.from + a, line.from + b));
+    }
+  }
+  return { deco: Decoration.set(out, true), hidden: Decoration.set(hidden) };
+}
+
+const writing = StateField.define<{ deco: DecorationSet; hidden: DecorationSet }>({
+  create: written,
+  update: (v, tr) => (tr.docChanged || tr.selection || tr.startState.field(page) !== tr.state.field(page) ? written(tr.state) : v),
+  provide: (f) => [
+    EditorView.decorations.from(f, (v) => v.deco),
+    EditorView.decorations.from(f, (v) => v.hidden),
+    EditorView.atomicRanges.of((v) => v.state.field(f).hidden),
+  ],
+});
+
+/// The heading at `pos`, by its line's own places.
+function headingAt(state: EditorState, pos: number) {
+  const p = state.field(page);
+  if (!p.view || p.source || pos <= (p.view.cover?.to ?? 0)) return null;
+  const line = state.doc.lineAt(pos);
+  const h = headingOf(line.text);
+  return h && { line, from: line.from + h.from, to: line.from + h.to, end: line.from + h.end };
+}
+
+/// The id at a heading's end is out of the cursor's way: what is typed goes
+/// before it, not into it.
+const beforeId = EditorState.transactionFilter.of((tr) => {
+  if (!tr.selection || tr.docChanged || !tr.selection.main.empty) return tr;
+  const { head } = tr.selection.main;
+  const h = headingAt(tr.startState, head);
+  if (!h || head <= h.end) return tr;
+  return [tr, { selection: { anchor: h.end }, sequential: true }];
+});
+
+/// On from a heading's end, over its id: to the next line.
+function overId(view: EditorView): boolean {
+  const { head, empty } = view.state.selection.main;
+  const h = empty ? headingAt(view.state, head) : null;
+  if (!h || head !== h.end || h.end === h.line.to || h.line.to === view.state.doc.length) return false;
+  view.dispatch({ selection: { anchor: h.line.to + 1 }, userEvent: "select", scrollIntoView: true });
+  return true;
+}
+
+/// Enter in a heading: the line under it. Its words are not cut in two.
+function leaveHeading(view: EditorView): boolean {
+  const { head, empty } = view.state.selection.main;
+  const h = empty ? headingAt(view.state, head) : null;
+  if (!h || head <= h.line.from) return false;
+  view.dispatch({ changes: { from: h.line.to, insert: "\n" }, selection: { anchor: h.line.to + 1 }, userEvent: "input", scrollIntoView: true });
+  return true;
+}
+
+/// Backspace at the start of a heading's words: they are words and no more.
+/// From the line under one: up into it.
+function backInHeading(view: EditorView): boolean {
+  const { state } = view;
+  const { head, empty } = state.selection.main;
+  if (!empty || head === 0) return false;
+  const h = headingAt(state, head);
+  if (h && head === h.from && /\s$/.test(state.doc.sliceString(h.line.from, head))) {
+    view.dispatch({ changes: { from: h.line.from, to: h.line.to, insert: state.doc.sliceString(h.from, h.to) }, selection: { anchor: h.line.from }, userEvent: "delete.backward" });
+    return true;
+  }
+  const line = state.doc.lineAt(head);
+  const above = head === line.from ? headingAt(state, head - 1) : null;
+  if (!above) return false;
+  const blank = line.text.trim() === "";
+  view.dispatch({ changes: blank ? { from: above.line.to, to: line.to } : [], selection: { anchor: above.end }, userEvent: "delete.backward" });
+  return true;
+}
+
+/// Delete at a heading's end leaves what is under it, but for a blank line.
+function deleteInHeading(view: EditorView): boolean {
+  const { state } = view;
+  const { head, empty } = state.selection.main;
+  const h = empty ? headingAt(state, head) : null;
+  if (!h || head < h.end) return false;
+  if (h.line.number < state.doc.lines) {
+    const next = state.doc.line(h.line.number + 1);
+    if (next.text.trim() === "") view.dispatch({ changes: { from: h.line.to, to: next.to }, userEvent: "delete.forward" });
+  }
+  return true;
+}
 
 // ------------------------------------------------------------------ numbers
 
@@ -560,7 +693,10 @@ function rendered(state: EditorState, pos: number) {
   const p = state.field(page);
   if (p.source || !p.view) return null;
   const b = blockNow(p, pos);
-  if (p.raw && b && b.from <= p.raw.to && b.to >= p.raw.from) return null;
+  if (p.raw && b && b.from <= p.raw.to && b.to >= p.raw.from) {
+    const line = state.doc.lineAt(pos);
+    if (b.cls === "raw" || b.cls === "unknown" || inMacro(line.text.slice(0, pos - line.from))) return null;
+  }
   return b;
 }
 
@@ -607,13 +743,41 @@ function nameTyped(view: EditorView): boolean {
   return true;
 }
 
+/// `ADA:` typed by hand at a line's start, a character's name and nothing
+/// else on the line: with a space, they are who speaks there.
+function nameColon(view: EditorView): boolean {
+  const { head, empty } = view.state.selection.main;
+  const p = view.state.field(page);
+  const line = view.state.doc.lineAt(head);
+  if (!empty || !p.view || p.source || head !== line.to || head <= (p.view.cover?.to ?? 0) || !line.text.endsWith(":")) return false;
+  const upper = (n: string) => n.trim().toLocaleUpperCase("tr");
+  const who = p.view.cast.find((c) => upper(c.name) === upper(line.text.slice(0, -1)));
+  if (!who) return false;
+  const insert = `\\${who.alias} `;
+  view.dispatch({ changes: { from: line.from, to: head, insert }, selection: { anchor: line.from + insert.length }, effects: openRaw.of(null), userEvent: "input.type" });
+  return true;
+}
+
 const typing = EditorView.inputHandler.of((view, from, to, text) => {
-  if (text === " " && from === to && nameTyped(view)) return true;
+  if (text === " " && from === to && (nameTyped(view) || nameColon(view))) return true;
   const b = rendered(view.state, from);
   const p = view.state.field(page);
   if (from === to && p.view && !p.source && (text === "(" || text === ")")) {
     const free = (!p.raw || from < p.raw.from || from > p.raw.to || !b) && from > (p.view.cover?.to ?? 0) && freeLine(view.state.doc, from);
     if (parenthesis(view, text, !!speechHere(view.state) || b?.cls === "line", free)) return true;
+  }
+  // The brace that closes a macro: over the one there. One that closes a
+  // brace written as itself (`\\{`) is written as itself too.
+  const before = text === "}" ? view.state.doc.sliceString(view.state.doc.lineAt(from).from, from) : "";
+  const own = before.split("\\{").length > before.split("\\}").length;
+  if (text === "}" && !own && from === to && p.raw && !p.source && view.state.doc.sliceString(from, from + 1) === "}") {
+    view.dispatch({ selection: { anchor: from + 1 }, userEvent: "select" });
+    return true;
+  }
+  // A % by itself would take the rest of the line, and more, for a comment.
+  if (!b && text === "%" && p.raw && !p.source && from > (p.view?.cover?.to ?? 0) && !lineStart(view.state, from)) {
+    view.dispatch({ changes: { from, to, insert: "\\%" }, selection: { anchor: from + 2 }, userEvent: "input.type" });
+    return true;
   }
   if (!b || text.length === 0) return false;
   // A backslash opens the block as source: a macro is being written.
@@ -684,6 +848,20 @@ const pasting = EditorView.domEventHandlers({
       view.focus();
       // A screen's keyboard has no Tab: the name touched once more is it.
       if (there && !view.state.readOnly && touch()) nextSpeaker(view);
+    } else if (headingAt(view.state, at)) {
+      // Into the heading's words, at the letter clicked.
+      const h = headingAt(view.state, at)!;
+      const spot = document.caretPositionFromPoint?.(e.clientX, e.clientY);
+      const words = view.state.doc.sliceString(h.from, h.to).trim();
+      const label = t.textContent ?? "";
+      const inLabel = spot && t.contains(spot.offsetNode) ? spot.offset - label.lastIndexOf(words, words ? label.length : 0) : words.length;
+      view.dispatch({ selection: { anchor: Math.min(h.to, h.from + Math.max(0, words ? inLabel : 0)) } });
+      view.focus();
+    } else if (t.classList.contains("cm-c-dir")) {
+      // A parenthesis: into the words between them.
+      const m = rendered(view.state, at)?.marks.find((m) => m.from === at && m.label !== null);
+      view.dispatch({ selection: { anchor: m && t.textContent !== ")" ? m.to : at } });
+      view.focus();
     } else {
       view.dispatch({ effects: openRaw.of(at), selection: { anchor: at } });
     }
@@ -692,7 +870,10 @@ const pasting = EditorView.domEventHandlers({
   },
 });
 
-/// Backspace or delete against a chip: the block opens as source instead.
+/// Backspace or delete against a chip. The speaker's name goes, and what they
+/// said with it to the line above; a direction's or a style's marks go and
+/// its words stay; from outside, the cursor goes in. Anything else shows as
+/// it is written.
 /// Backspace in a line with a speaker and no words takes the line back.
 function againstChip(view: EditorView, back: boolean) {
   const sel = view.state.selection.main;
@@ -707,7 +888,20 @@ function againstChip(view: EditorView, back: boolean) {
   const pos = sel.head;
   const hit = b.marks.find((m) => m.label !== null && (back ? m.to === pos : m.from === pos) && m.from < m.to);
   if (!hit) return false;
-  view.dispatch({ effects: openRaw.of(pos) });
+  const { doc } = view.state;
+  const code = doc.sliceString(hit.from, hit.to);
+  const event = back ? "delete.backward" : "delete.forward";
+  if (hit.cls.startsWith("name") || (hit.cls === "dir" && back && /^\\\p{L}+do/u.test(code))) {
+    const to = back ? pos : hit.to;
+    view.dispatch({ changes: { from: hit.from, to: doc.sliceString(to, to + 1) === " " ? to + 1 : to }, userEvent: event });
+  } else if ((hit.cls === "dir" || hit.cls === "hide") && /\{\s*$/.test(code)) {
+    const close = back ? closing(doc.sliceString(hit.to, b.to), 0) : -1;
+    if (!back) view.dispatch({ selection: { anchor: hit.to }, userEvent: "select" });
+    else if (close < 0) view.dispatch({ effects: openRaw.of(pos) });
+    else view.dispatch({ changes: [{ from: hit.from, to: hit.to }, { from: hit.to + close, to: hit.to + close + 1 }], userEvent: event });
+  } else if ((hit.cls === "dir" || hit.cls === "hide") && code.trim() === "}") {
+    view.dispatch({ selection: { anchor: back ? hit.from : hit.to }, userEvent: "select" });
+  } else view.dispatch({ effects: openRaw.of(pos) });
   return true;
 }
 
@@ -835,6 +1029,8 @@ export function extensions(hooks: Hooks): Extension {
   return [
     page,
     decorations,
+    writing,
+    beforeId,
     numberMarks,
     numberGutter,
     noteMarks,
@@ -850,9 +1046,14 @@ export function extensions(hooks: Hooks): Extension {
     EditorView.lineWrapping,
     keymap.of([
       { key: "Mod-s", run: () => (hooks.save(), true), preventDefault: true },
+      { key: "Enter", run: leaveHeading },
+      { key: "ArrowRight", run: overId },
+      { key: "Mod-ArrowRight", run: overId },
       { key: "Enter", run: newLine },
       { key: "Tab", run: nextSpeaker },
+      { key: "Backspace", run: backInHeading },
       { key: "Backspace", run: takeEmpty },
+      { key: "Delete", run: deleteInHeading },
       ...pairKeys,
       { key: "Backspace", run: (v) => againstChip(v, true) },
       { key: "Delete", run: (v) => againstChip(v, false) },
