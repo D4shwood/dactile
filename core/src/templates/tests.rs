@@ -92,3 +92,19 @@ fn skeletons_to() {
         }
     }
 }
+
+#[test]
+fn the_rehearsal_reads_in_both_languages_and_on_a_phone() {
+    for lang in [Lang::Tr, Lang::En] {
+        for phone in [false, true] {
+            let text = rehearsal(lang, phone);
+            assert!(text.starts_with("% dactile: rehearsal\n"));
+            let doc = crate::render::Doc::new(&text);
+            assert_eq!(doc.outline.scenes.len(), 3);
+            assert_eq!(doc.cast.characters.len(), 3);
+            assert_eq!(text.contains("F5"), !phone);
+            let said = |b: &&lex::Block| matches!(b.kind, Kind::Line { .. });
+            assert_eq!(doc.blocks[doc.body.clone()].iter().filter(said).count(), 24);
+        }
+    }
+}

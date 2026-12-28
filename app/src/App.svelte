@@ -11,6 +11,8 @@
   let home = $state<Home | null>(null);
   let opened = $state<Opened | null>(null);
   let error = $state("");
+  /// Where the start screen opens, back from a play.
+  let at = $state<"home" | "new">("home");
 
   const tr = $derived((home?.settings.lang ?? "tr") === "tr");
 
@@ -22,9 +24,10 @@
 
   async function open(path: string) {
     try {
-      opened = await api.open(path);
+      const play = await api.open(path);
       // The play's language may differ from the home screen's.
       if (home) home.settings = await api.settings();
+      opened = play;
     } catch (e) {
       error = String(e);
       // A site's play that didn't open: home stays this computer's.
@@ -73,8 +76,9 @@
       {opened}
       settings={home.settings}
       {tr}
-      close={async (next) => {
+      close={async (next, to = "home") => {
         opened = null;
+        at = to;
         // Back home: the commands are this computer's again. The next play
         // of a site's play (a draft of it) is the site's too.
         if (!next) await useSite(false);
@@ -84,7 +88,7 @@
     />
   {/key}
 {:else if home}
-  <Start {home} {tr} {open} {reload} />
+  <Start {home} {tr} {open} {reload} {at} />
 {/if}
 
 <Ask />

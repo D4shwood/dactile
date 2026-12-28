@@ -20,14 +20,21 @@
   import { applyLook, lookSeed, pickLook } from "./look";
   import Plays from "./Plays.svelte";
   import NewPlay from "./NewPlay.svelte";
+  import FirstTime from "./FirstTime.svelte";
+  import { onPhone } from "./rehearsal";
   import Temporary from "./Temporary.svelte";
   import { getVersion } from "@tauri-apps/api/app";
 
-  let { home, tr, open, reload }: { home: Home; tr: boolean; open: (path: string) => void; reload: () => Promise<void> } =
-    $props();
+  let {
+    home,
+    tr,
+    open,
+    reload,
+    at = "home",
+  }: { home: Home; tr: boolean; open: (path: string) => void; reload: () => Promise<void>; at?: "home" | "new" } = $props();
 
   type Section = "home" | "new" | "open" | "projects" | "site" | "settings" | "keys";
-  let section = $state<Section>("home");
+  let section = $state<Section>(untrack(() => at));
   /// False where this computer opens a site's plays alone (Windows): only
   /// "On the site" and this computer's own settings.
   let local = $state(true);
@@ -188,6 +195,16 @@
   async function example() {
     try {
       open(await api.example());
+    } catch (e) {
+      error = String(e);
+    }
+  }
+
+  /// The play that shows how it is done, from its beginning.
+  async function rehearse() {
+    try {
+      await api.set("rehearsed", false);
+      open(await api.rehearsal(onPhone()));
     } catch (e) {
       error = String(e);
     }
@@ -416,7 +433,6 @@
     ["site", "Sitede", "On the site"],
     ["open", "Dosyalar", "Files"],
     ["settings", "Ayarlar", "Settings"],
-    ["keys", "Tuşlar", "Keys"],
   ];
   const modern = $derived(look.screen === "new");
   const night = $derived(lookSeed(look).mode === "dark");
@@ -506,6 +522,14 @@
 
     {#if section === "home" && modern}
       {#if error}<p class="error">{error}</p>{/if}
+      {#if !everyPlay.length && !projects.length}
+        <FirstTime
+          {tr}
+          rehearse={home.settings.rehearsed ? null : () => void rehearse()}
+          begin={() => ((error = ""), (section = "new"))}
+          bring={() => void importFile()}
+        />
+      {:else}
       <Plays
         {tr}
         last={filter ? null : (recentPlays[0] ?? null)}
@@ -529,15 +553,18 @@
           {/if}
         {/snippet}
       </Plays>
+      {/if}
       {#if reading}
         <p class="muted">
           {l(`${reading} okunuyor…`, `Reading ${reading}…`)}
           {#if ocr}{l(`OCR ${ocr[0]}/${ocr[1]} sayfa`, `OCR ${ocr[0]}/${ocr[1]} pages`)} <button onclick={() => api.importStop()}>{l("Durdur", "Stop")}</button>{/if}
         </p>
       {/if}
-      <div class="more">
-        <button onclick={() => ((error = ""), (section = "new"))}>{l("Yeni bir oyuna başla", "Start a new play")}</button>
-        <button onclick={importFile} title=".docx .odt .pdf .md .txt">{l("İçe aktar", "Import")}</button>
+      <div class={["more", { few: !everyPlay.length && !projects.length }]}>
+        {#if everyPlay.length || projects.length}
+          <button class="first" onclick={() => ((error = ""), (section = "new"))}>{l("Yeni bir oyuna başla", "Start a new play")}</button>
+          <button onclick={importFile} title=".docx .odt .pdf .md .txt">{l("İçe aktar", "Import")}</button>
+        {/if}
         <button onclick={browse} title={l("bir .tex dosyası", "a .tex file")}>{l("Dosya aç", "Open a file")}</button>
         <button onclick={example} title={l("bir kopyası, oynamak için", "a copy to play with")}>{l("Örnek oyun", "Example play")}</button>
       </div>
@@ -831,6 +858,8 @@
         owner={!!door?.owner}
         renamed={(name) => door && (door = { ...door, name })}
         {reload}
+        keys={() => (section = "keys")}
+        rehearse={local ? () => void rehearse() : null}
       />
     {:else if section === "settings"}
       <h1>{l("Ayarlar", "Settings")}</h1>
@@ -883,6 +912,7 @@
     {/if}
 
     {#if section === "keys"}
+      {#if modern}<button class="back" onclick={() => (section = "settings")}>{l("Ayarlar", "Settings")}</button>{/if}
       <h1>{l("Tuşlar", "Keys")}</h1>
       <Keys {tr} />
     {/if}
@@ -1208,7 +1238,22 @@
     padding: 20px 0;
     border-top: 1px solid var(--chrome-line);
   }
-  .more button:first-child {
+  .back {
+    margin: 0 0 12px;
+    padding: 0;
+    color: var(--chrome-muted);
+    font: 15px var(--sans);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+  .more.few {
+    padding-top: 0;
+    border-top: 0;
+  }
+  .more .first {
     color: var(--chrome-fg);
     font-weight: 700;
   }

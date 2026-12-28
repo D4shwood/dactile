@@ -154,6 +154,7 @@ pub const READS: &[&str] = &[
     "left_off",
     "create",
     "example",
+    "rehearsal",
     "open",
     "close",
     "save_template",

@@ -17,6 +17,8 @@
     owner,
     renamed,
     reload,
+    keys,
+    rehearse,
   }: {
     tr: boolean;
     settings: Settings;
@@ -29,6 +31,10 @@
     owner: boolean;
     renamed: (name: string) => void;
     reload: () => unknown;
+    /// The keyboard drawn, with what each key does.
+    keys: () => void;
+    /// The play that shows how Dactile is written in; null where no play is kept.
+    rehearse: (() => void) | null;
   } = $props();
 
   const l = (t: string, e: string) => (tr ? t : e);
@@ -102,6 +108,14 @@
       <People {tr} />
     </section>
   {/if}
+
+  <section class="help">
+    <h2>{l("Yardım", "Help")}</h2>
+    <p><button type="button" onclick={keys}>{l("Tuşları göster", "Show the keys")}</button><small>{l("Yazarken F1 de açar.", "F1 does too, while writing.")}</small></p>
+    {#if rehearse}
+      <p><button type="button" onclick={rehearse}>{l("Tanıtma oyununu aç", "Open the rehearsal")}</button><small>{l("Dactile'ı kısa bir oyunun içinde, yazarak gösterir.", "Shows Dactile inside a short play, by writing.")}</small></p>
+    {/if}
+  </section>
 
   <p class="old">
     {l("Dactile'ın eski görünümü de duruyor.", "Dactile's old look is still here.")}
@@ -231,7 +245,8 @@
   }
   /* The account's and the people's forms, plain as the rest. */
   .settings :global(:is(.account, .people) button),
-  .old button {
+  .old button,
+  .help button {
     padding: 0;
     color: var(--chrome-fg);
     font: inherit;
@@ -269,6 +284,9 @@
   .settings :global(button:focus-visible) {
     outline: 2px solid var(--chrome-fg);
     outline-offset: 2px;
+  }
+  .help p {
+    margin: 0;
   }
   .error {
     margin: 0;

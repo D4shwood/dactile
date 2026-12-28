@@ -13,6 +13,36 @@ use std::path::{Path, PathBuf};
 /// The example play, fictional, that shows what the class does.
 pub const EXAMPLE: &str = include_str!("../../examples/ornek-oyun.tex");
 
+/// The play that shows someone new how Dactile is written in, in Turkish
+/// and in English. Its first line, a comment, tells the screen which it is.
+const REHEARSAL: [&str; 2] = [
+    include_str!("../../examples/prova.tex"),
+    include_str!("../../examples/rehearsal.tex"),
+];
+
+/// What the rehearsal says otherwise on a phone, which has no Tab or F5.
+const ON_A_PHONE: [[(&str, &str); 2]; 2] = [
+    [
+        ("Beni kim konuşturdu?", "Beni kim çağırdı?"),
+        ("F5'e bas", "PDF'e dokun"),
+    ],
+    [
+        ("Who made me talk?", "Who called me?"),
+        ("press F5", "tap PDF"),
+    ],
+];
+
+pub fn rehearsal(lang: Lang, phone: bool) -> String {
+    let i = usize::from(lang != Lang::Tr);
+    let mut text = REHEARSAL[i].to_string();
+    if phone {
+        for (a, b) in ON_A_PHONE[i] {
+            text = text.replace(a, b);
+        }
+    }
+    text
+}
+
 /// The first line of a template of one's own, before its name.
 const MARK: &str = "% Dactile şablonu: ";
 
@@ -339,6 +369,26 @@ pub fn save(text: &str, name: &str) -> anyhow::Result<PathBuf> {
 pub fn copy_example(dir: &Path) -> anyhow::Result<PathBuf> {
     let path = library::new_home(dir, "ornek-oyun.tex")?;
     crate::file::write_atomic(&path, EXAMPLE)?;
+    Ok(path)
+}
+
+/// The rehearsal, copied into `dir` under a name of its own.
+pub fn copy_rehearsal(dir: &Path, lang: Lang, phone: bool) -> anyhow::Result<PathBuf> {
+    let name = if lang == Lang::Tr {
+        "prova.tex"
+    } else {
+        "rehearsal.tex"
+    };
+    let path = library::new_home(dir, name)?;
+    crate::file::write_atomic(&path, &rehearsal(lang, phone))?;
+    if lang == Lang::Tr {
+        // Right, but not in every Turkish dictionary.
+        let mut side = crate::sidecar::Sidecar::default();
+        for w in ["enter", "merdivenim", "ışıkçıyım"] {
+            side.add_word(w);
+        }
+        side.save(&path)?;
+    }
     Ok(path)
 }
 

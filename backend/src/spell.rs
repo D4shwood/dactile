@@ -53,6 +53,10 @@ pub enum Checked {
 
 /// The misspelt words of the blocks between UTF-16 offsets `from` and `to`.
 pub fn misspelt(sp: &Shared, known: &mut Known, text: &str, from: usize, to: usize) -> Checked {
+    // The dictionary is Turkish: in an English play it would mark every word.
+    if dactile::lang::of_text(text) == dactile::lang::Lang::En {
+        return Checked::Words { ranges: Vec::new() };
+    }
     let sp = match sp.get() {
         None => return Checked::Loading,
         Some(Err(why)) => return Checked::Missing { why: why.clone() },
@@ -118,6 +122,17 @@ mod tests {
     use super::*;
 
     const PLAY: &str = include_str!("../../examples/ornek-oyun.tex");
+
+    #[test]
+    fn an_english_play_is_not_held_to_the_turkish_dictionary() {
+        let text = "\\begin{document}\nThe snow has not stopped.\n\\end{document}\n";
+        // No dictionary was looked for: a Turkish play would still wait.
+        let sp = Shared::default();
+        let got = misspelt(&sp, &mut Known::default(), text, 0, text.len());
+        assert!(matches!(got, Checked::Words { ranges } if ranges.is_empty()));
+        let got = misspelt(&sp, &mut Known::default(), PLAY, 0, 100);
+        assert!(matches!(got, Checked::Loading));
+    }
 
     #[test]
     #[ignore] // loads the dictionary: seconds

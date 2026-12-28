@@ -57,6 +57,8 @@
   import { PlaySummaries } from "./playSummaries.svelte";
   import { shortcut } from "./shortcuts";
   import Backstage from "./Backstage.svelte";
+  import Rehearsal from "./Rehearsal.svelte";
+  import { doneIn, isRehearsal } from "./rehearsal";
   import StatusBar from "./StatusBar.svelte";
 
   let {
@@ -64,7 +66,7 @@
     settings,
     tr,
     close,
-  }: { opened: Opened; settings: Settings; tr: boolean; close: (next?: string) => void } = $props();
+  }: { opened: Opened; settings: Settings; tr: boolean; close: (next?: string, to?: "home" | "new") => void } = $props();
 
   let host = $state<HTMLDivElement>();
   let view: EditorView;
@@ -297,6 +299,7 @@
     if (!v) return;
     const head = view.state.selection.main.head;
     cursorAt = head;
+    if (rehearsing) rehearsed = doneIn(v, view.state.doc.toString());
     let act = "";
     let scene = "";
     for (const b of v.blocks) {
@@ -851,11 +854,21 @@
   }
 
   /// Back to the start, or on to the play `next`.
-  async function leave(next?: string) {
+  async function leave(next?: string, to?: "home" | "new") {
     await cover.settled();
     if (!(await settled())) return;
     await api.close();
-    close(next);
+    close(next, to);
+  }
+
+  // ------------------------------------------------------- the rehearsal
+
+  /// The play that shows how it is done, until they are through with it.
+  let rehearsing = $state(untrack(() => isRehearsal(opened.text) && !settings.rehearsed && !opened.read_only));
+  let rehearsed = $state<0 | 1 | 2 | 3>(0);
+  function endRehearsal() {
+    rehearsing = false;
+    void api.set("rehearsed", true);
   }
 
   function onkey(e: KeyboardEvent) {
@@ -995,8 +1008,21 @@
       if (!view) return;
       const first = v.blocks.find((b) => b.cls === "line" || b.cls === "scene");
       if (first && view.state.doc.eq(text)) view.dispatch({ selection: { anchor: first.to }, scrollIntoView: true });
+      if (first && rehearsing && modern) void fromTop(first.from);
       view.focus();
     });
+  }
+
+  /// The rehearsal opens on its first scene, past the cover: it is read
+  /// from there. Scrolled to once the page is drawn as a play, and its
+  /// heights are the ones it keeps.
+  async function fromTop(at: number) {
+    while (view && !currentView(view.state)) await new Promise(requestAnimationFrame);
+    await document.fonts.ready;
+    for (let i = 0; i < 3; i++) {
+      await new Promise(requestAnimationFrame);
+      view?.dispatch({ effects: EditorView.scrollIntoView(at, { y: "start", yMargin: 40 }) });
+    }
   }
 
   onMount(() => {
@@ -1372,6 +1398,15 @@
       <textarea readonly value={lost}></textarea>
       <button class="primary" onclick={() => close(opened.path)}>{l("Oyunu yeniden aç", "Open the play again")}</button>
     </div>
+  {/if}
+
+  {#if rehearsing && modern}
+    <Rehearsal
+      {tr}
+      done={rehearsed === 3 && built ? 4 : rehearsed}
+      end={endRehearsal}
+      begin={() => (endRehearsal(), void leave(undefined, "new"))}
+    />
   {/if}
 
   <StatusBar

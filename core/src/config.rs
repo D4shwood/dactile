@@ -90,6 +90,8 @@ pub struct Config {
     pub pdf_width: u16,
     /// The cover details last filled in, offered for the next play.
     pub cover_last: std::collections::BTreeMap<String, String>,
+    /// The rehearsal was played through or left: no more offered or guided.
+    pub rehearsed: bool,
     /// The desktop app's page, in percent: the text grows, the window doesn't.
     pub page_zoom: u16,
     /// The keyboard drawn on the help screen: "q" (Turkish Q), "f" (Turkish
@@ -213,6 +215,7 @@ impl Default for Config {
             line_numbers: true,
             pdf_width: 0,
             cover_last: Default::default(),
+            rehearsed: false,
             page_zoom: 100,
             keyboard: "q".into(),
             recent: Vec::new(),

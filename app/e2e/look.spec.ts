@@ -716,3 +716,53 @@ test("the settings are kept as they are changed, on the start screen and beside 
   await page.getByRole("button", { name: "Eskisine dön" }).click();
   await expect(page.getByLabel(/Yeni görünümü dene/)).not.toBeChecked();
 });
+
+test("someone with no plays learns it inside the rehearsal", async ({ site }) => {
+  const page = await site.enter("ada");
+  await wear(page, { screen: "new", tone: "day" });
+  await page.getByRole("button", { name: "Üç dakikada öğren" }).click();
+  const told = page.getByRole("complementary", { name: "Prova" });
+  await expect(told).toContainText("Baran'a bir şey söylet");
+  // It opens on the first scene, not on the cover or past it.
+  await expect(sheet(page).getByText("Başlayamam. Repliğim yok.")).toBeInViewport();
+
+  // Enter gives Baran the turn; a second one and Tab reach Cem.
+  await clickIn(page, "Ne istersen söylet");
+  // Once to the end of the row on screen, once to the end of the line.
+  await page.keyboard.press("End");
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Geldim.");
+  await expect(told).toContainText("Oldu, Baran konuştu");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("Merdiven kimde?");
+  await expect(told).toContainText("Tab konuşanı değiştirir");
+
+  await clickIn(page, "Yazar, duydun");
+  await page.keyboard.press("End");
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("#sahne Deniz Kıyısı");
+  await expect(told).toContainText("Cem'in denizi var artık");
+  await page.keyboard.press("F5");
+  await expect(told).toContainText("Prova bitti", { timeout: 60_000 });
+  await told.getByRole("button", { name: "Yeni bir oyuna başla" }).click();
+  await expect(page.getByLabel("Adı ne?")).toBeFocused();
+
+  // Behind them: opened again, nothing is told; from the settings it is.
+  await page.getByRole("button", { name: "Oyunlar" }).click();
+  await page.getByRole("button", { name: /Prova.*Yazmaya devam/ }).click();
+  await expect(sheet(page)).toBeVisible();
+  await expect(told).toHaveCount(0);
+  await page.getByRole("button", { name: "prova", exact: true }).click();
+  await page.getByRole("button", { name: "Ayarlar" }).click();
+  await page.getByRole("button", { name: "Tuşları göster" }).click();
+  await expect(page.getByRole("heading", { name: "Tuşlar" })).toBeVisible();
+  await page.getByRole("main").getByRole("button", { name: "Ayarlar" }).click();
+  await page.getByRole("button", { name: "Tanıtma oyununu aç" }).click();
+  await told.getByRole("button", { name: "Bitir" }).click();
+  await expect(told).toHaveCount(0);
+});
