@@ -5,6 +5,7 @@
 // Ctrl+K opens it at the cursor.
 
 import {
+  acceptCompletion,
   autocompletion,
   closeCompletion,
   completionStatus,
@@ -14,15 +15,15 @@ import {
   type CompletionResult,
   type CompletionSection,
 } from "@codemirror/autocomplete";
-import { EditorView } from "@codemirror/view";
-import type { Extension } from "@codemirror/state";
+import { EditorView, keymap } from "@codemirror/view";
+import { Prec, type Extension } from "@codemirror/state";
 import { api, type Item } from "./api";
 import { openRaw } from "./editor";
 
 export interface CompleteHooks {
   tr: () => boolean;
-  /// A suggestion that is a form: a new scene, act or character, at `at`.
-  form: (kind: "scene" | "act" | "character", at: number) => void;
+  /// A suggestion that is a form: a new character, at `at`.
+  form: (at: number) => void;
 }
 
 const sections = (tr: boolean): Record<Item["group"], CompletionSection> => ({
@@ -75,13 +76,28 @@ function apply(view: EditorView, it: Item, from: number, to: number, hooks: Comp
   if (it.action !== "insert") {
     // The typed `\query` goes; the form writes the real thing.
     view.dispatch({ changes: { from, to, insert: "" }, selection: { anchor: from }, userEvent: "input.complete" });
-    hooks.form(it.action, from);
+    hooks.form(from);
     return;
   }
   // A speaker picked at a line's start shows as the page has them, not as
   // the command typed to find them.
   const line = view.state.doc.lineAt(from);
-  const speaker = /^\\\p{L}+ $/u.test(it.text) && it.group === "character" && view.state.sliceDoc(line.from, from).trim() === "";
+  // A heading takes a line of its own: the one below, when words stand here.
+  if (/^(#|\\(sahne|perde)\[)/.test(it.text) && (view.state.sliceDoc(line.from, from) + view.state.sliceDoc(to, line.to)).trim() !== "") {
+    const at = line.to - (to - from) + 2;
+    view.dispatch({
+      changes: [
+        { from, to },
+        { from: line.to, insert: "\n\n" + it.text },
+      ],
+      selection: { anchor: at + it.cursor },
+      effects: openRaw.of({ from: at, to: at + it.text.length }),
+      userEvent: "input.complete",
+      scrollIntoView: true,
+    });
+    return;
+  }
+  const speaker = /^\\\p{L}+ $/u.test(it.text) && (it.group === "character" || it.group === "scene") && view.state.sliceDoc(line.from, from).trim() === "";
   view.dispatch({
     effects: speaker ? openRaw.of(null) : [],
     changes: { from, to, insert: it.text },
@@ -104,15 +120,40 @@ export function openMenu(view: EditorView, type: (view: EditorView) => void) {
   opened = at;
 }
 
+/// Tab was pressed before the menu was there.
+let early = false;
+
 export function completion(hooks: CompleteHooks): Extension {
   return [
     autocompletion({
       override: [source(hooks)],
       activateOnTyping: true,
       icons: false,
+      // The menu comes when asked for (\ or #): a quick Tab or Enter means it.
+      interactionDelay: 0,
       maxRenderedOptions: 60,
       closeOnBlur: true,
       tooltipClass: () => "dactile-menu",
+    }),
+    // Tab takes the suggestion too, as Enter does. Pressed while the menu is
+    // still on its way, it takes the first one as soon as it is there.
+    Prec.highest(
+      keymap.of([
+        {
+          key: "Tab",
+          run: (view) => {
+            if (acceptCompletion(view)) return true;
+            early = completionStatus(view.state) === "pending";
+            return early;
+          },
+        },
+      ]),
+    ),
+    EditorView.updateListener.of((u) => {
+      if (!early) return;
+      const status = completionStatus(u.state);
+      if (u.docChanged || u.selectionSet || status !== "pending") early = false;
+      if (!u.docChanged && status === "active") queueMicrotask(() => acceptCompletion(u.view));
     }),
     EditorView.updateListener.of((u) => {
       if (opened === null) return;

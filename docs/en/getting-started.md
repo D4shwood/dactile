@@ -54,7 +54,7 @@ on from there; Settings › Help opens it again. The plays' folder, your name an
 1. Choose **New play**: a blank page, or a skeleton to fill.
 2. Add a character. Typing an alias nobody declared, such as `\se ` (backslash,
    alias, space), opens the new-character form.
-3. Type `#sahne` and fill in the place and time.
+3. Type `#sahne`, and beside it the place and time.
 4. Start writing. Enter gives the answer to the other one; Tab changes who speaks:
 
 ```latex

@@ -55,7 +55,7 @@ dil de Ayarlar'dadır.
 1. **Yeni oyun**'u seç: boş bir sayfa ya da hazır bir iskelet.
 2. Bir kişi ekle. Tanımlı olmayan bir kısaltma yazınca, örneğin `\se ` (ters
    bölü, kısaltma, boşluk), yeni kişi formu açılır.
-3. `#sahne` yaz, yeri ve zamanı doldur.
+3. `#sahne` yaz, yanına da yeri ve zamanı.
 4. Yazmaya başla. Enter sözü karşıdakine verir, Tab konuşanı değiştirir:
 
 ```latex

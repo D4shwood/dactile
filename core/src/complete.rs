@@ -11,10 +11,6 @@ use crate::render::Doc;
 pub enum Action {
     /// Insert this text; the cursor goes `cursor` bytes into it.
     Insert { text: String, cursor: usize },
-    /// Open the scene form.
-    Scene,
-    /// Open the act form.
-    Act,
     /// Open the new-character form.
     NewCharacter,
 }
@@ -58,12 +54,17 @@ pub fn headings(nl: &str) -> Vec<Item> {
         let text = format!("#{key}{nl}{nl}");
         insert(&text, text.len())
     };
+    // Its words follow on the same line.
+    let words = |key: &str| {
+        let text = format!("#{key} ");
+        insert(&text, text.len())
+    };
     vec![
         Item {
             key: scene.into(),
             label: lang::l("yeni sahne: yer ve zaman", "new scene: place and time").into(),
             group: Group::Command,
-            action: Action::Scene,
+            action: words(scene),
         },
         Item {
             key: prologue.into(),
@@ -73,16 +74,13 @@ pub fn headings(nl: &str) -> Vec<Item> {
             )
             .into(),
             group: Group::Command,
-            action: {
-                let text = format!("#{prologue} ");
-                insert(&text, text.len())
-            },
+            action: words(prologue),
         },
         Item {
             key: act.into(),
             label: lang::l("yeni perde", "new act").into(),
             group: Group::Command,
-            action: Action::Act,
+            action: words(act),
         },
         Item {
             key: preface.into(),
@@ -155,13 +153,14 @@ pub fn items(doc: &Doc, block: Option<usize>) -> Vec<Item> {
     let commands: [(&str, &str, Action); 10] = [
         (
             "sahne",
-            lang::l(
-                "yeni sahne: yer ve zaman sorulur",
-                "new scene: asks for place and time",
-            ),
-            Action::Scene,
+            lang::l("yeni sahne: yer ve zaman", "new scene: place and time"),
+            insert("#sahne ", 7),
         ),
-        ("perde", lang::l("yeni perde", "new act"), Action::Act),
+        (
+            "perde",
+            lang::l("yeni perde", "new act"),
+            insert("#perde ", 7),
+        ),
         (
             "karakter",
             lang::l("yeni karakter", "new character"),
@@ -359,42 +358,6 @@ pub fn verbs(doc: &Doc, text: &str) -> Vec<String> {
     out
 }
 
-/// Words used before, for a field: earlier scenes' places.
-pub fn places(doc: &Doc) -> Vec<String> {
-    let mut out: Vec<String> = Vec::new();
-    for s in doc.outline.scenes.iter().rev() {
-        let place = s.place.split(" — ").next().unwrap_or("").trim().to_string();
-        if !place.is_empty() && !out.contains(&place) {
-            out.push(place);
-        }
-    }
-    out
-}
-
-/// Times of day used in earlier scenes, then the usual ones.
-pub fn times(doc: &Doc) -> Vec<String> {
-    let mut out: Vec<String> = Vec::new();
-    for s in doc.outline.scenes.iter().rev() {
-        if let Some((_, time)) = s.place.split_once(" — ") {
-            let time = time.trim().to_string();
-            if !time.is_empty() && !out.contains(&time) {
-                out.push(time);
-            }
-        }
-    }
-    let usual: &[&str] = if lang::is_tr() {
-        &["Gece", "Sabah", "Öğle", "Akşam", "Gün batımı", "Şafak"]
-    } else {
-        &["Night", "Morning", "Noon", "Evening", "Sunset", "Dawn"]
-    };
-    for t in usual {
-        if !out.iter().any(|o| o == t) {
-            out.push(t.to_string());
-        }
-    }
-    out
-}
-
 /// Whether `alias` names a character in the play.
 pub fn is_character(cast: &Cast, alias: &str) -> bool {
     cast.get(alias).is_some()
@@ -411,7 +374,13 @@ mod tests {
         let h = headings("\n");
         let keys: Vec<&str> = h.iter().map(|i| i.key.as_str()).collect();
         assert_eq!(keys, ["sahne", "önsahne", "perde", "önsöz", "notlar"]);
-        assert_eq!(h[0].action, Action::Scene);
+        assert_eq!(
+            h[0].action,
+            Action::Insert {
+                text: "#sahne ".into(),
+                cursor: 7
+            }
+        );
         assert_eq!(
             h[3].action,
             Action::Insert {
@@ -463,12 +432,10 @@ mod tests {
     }
 
     #[test]
-    fn verbs_and_places() {
+    fn usual_verbs() {
         let doc = Doc::new(PLAY);
         let v = verbs(&doc, PLAY);
         assert_eq!(&v[..3], &["Kapıyı", "Birbirlerine", "Çıkar."]);
         assert!(v.contains(&"Girer.".to_string()));
-        assert_eq!(places(&doc), vec!["Dış, Meydan", "İç, Değirmen"]);
-        assert_eq!(&times(&doc)[..2], &["Gece", "Akşam"]);
     }
 }

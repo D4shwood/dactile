@@ -6,9 +6,9 @@ export type Item = { key: string, label: string,
  */
 group: "scene" | "character" | "command" | "macro", 
 /**
- * "insert", or a form to open: "scene", "act", "character".
+ * "insert", or a form to open: "character".
  */
-action: "insert" | "scene" | "act" | "character", text: string, 
+action: "insert" | "character", text: string, 
 /**
  * Where the cursor goes in `text`.
  */

@@ -380,21 +380,6 @@ pub fn complete(
     complete::items(&text, at, &query, hash)
 }
 
-pub fn heading(
-    _app: &Shared,
-    text: String,
-    at: usize,
-    act: bool,
-    place: String,
-    time: String,
-) -> Change {
-    complete::heading(&text, at, act, &place, &time)
-}
-
-pub fn fields(_app: &Shared, text: String) -> complete::Fields {
-    complete::fields(&text)
-}
-
 pub fn verbs(_app: &Shared, text: String) -> Vec<String> {
     complete::verbs(&text)
 }
@@ -1002,8 +987,6 @@ commands! {
         board(text: String);
         relocate(text: String, card: usize, to: usize);
         complete(text: String, at: usize, query: String, hash: bool);
-        heading(text: String, at: usize, act: bool, place: String, time: String);
-        fields(text: String);
         verbs(text: String);
         cast(text: String, by_lines: bool);
         suggest_alias(text: String, name: String);

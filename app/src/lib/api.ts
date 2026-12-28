@@ -349,8 +349,6 @@ export const api = {
   complete: (text: string, at: number, query: string, hash: boolean) =>
     invoke<Item[]>("complete", { text, at, query, hash }),
   verbs: (text: string) => invoke<string[]>("verbs", { text }),
-  heading: (text: string, at: number, act: boolean, place: string, time: string) =>
-    invoke<Change>("heading", { text, at, act, place, time }),
   cast: (text: string, byLines: boolean) => invoke<CastEntry[]>("cast", { text, byLines }),
   suggestAlias: (text: string, name: string) => invoke<string>("suggest_alias", { text, name }),
   characterAdd: (text: string, form: CharacterForm, at: number | null) =>
@@ -391,7 +389,6 @@ export const api = {
   sceneAlignNext: (text: string) => invoke<Made>("scene_align_next", { text }),
   sceneSplit: (text: string, at: number) => invoke<Made>("scene_split", { text, at }),
   sceneJoin: (text: string, at: number) => invoke<Made>("scene_join", { text, at }),
-  fields: (text: string) => invoke<{ places: string[]; times: string[] }>("fields", { text }),
   castingRoles: (text: string) => invoke<Roles>("casting_roles", { text }),
   castingPerson: (text: string, alias: string) => invoke<PersonPage | null>("casting_person", { text, alias }),
   castingEdit: (edit: CastingEdit) => invoke<void>("casting_edit", { edit }),

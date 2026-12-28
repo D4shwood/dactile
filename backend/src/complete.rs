@@ -1,11 +1,9 @@
 //! The menu a backslash (or Ctrl+K, or a `#` at a line's start) opens: core's
 //! `complete`, ranked for what has been typed, with offsets in UTF-16 units.
 
-use crate::play::Change;
-use crate::view::unit_at;
 use dactile::complete::{self, Action, Group};
 use dactile::render::Doc;
-use dactile::{info, source, tex};
+use dactile::{info, source};
 use serde::Serialize;
 
 #[derive(Debug, Clone, Serialize, ts_rs::TS)]
@@ -16,8 +14,8 @@ pub struct Item {
     /// "scene" (characters in this scene), "character", "command", "macro".
     #[ts(type = "\"scene\" | \"character\" | \"command\" | \"macro\"")]
     pub group: &'static str,
-    /// "insert", or a form to open: "scene", "act", "character".
-    #[ts(type = "\"insert\" | \"scene\" | \"act\" | \"character\"")]
+    /// "insert", or a form to open: "character".
+    #[ts(type = "\"insert\" | \"character\"")]
     pub action: &'static str,
     pub text: String,
     /// Where the cursor goes in `text`.
@@ -39,8 +37,6 @@ fn item(it: complete::Item) -> Item {
             let cursor = text[..cursor].encode_utf16().count();
             ("insert", text, cursor)
         }
-        Action::Scene => ("scene", String::new(), 0),
-        Action::Act => ("act", String::new(), 0),
         Action::NewCharacter => ("character", String::new(), 0),
     };
     Item {
@@ -63,66 +59,21 @@ pub fn items(text: &str, at: usize, query: &str, hash: bool) -> Vec<Item> {
         let byte = crate::view::byte_at(text, at);
         complete::items(&doc, doc.block_at(byte))
     };
-    complete::filter(&all, query)
+    let mut found: Vec<Item> = complete::filter(&all, query)
         .into_iter()
         .take(60)
         .map(item)
-        .collect()
-}
-
-/// A new scene's heading (`place`, `time`) or act's (`place` is its title),
-/// as the terminal app's forms write it: on the cursor's line when that is
-/// empty, else on a line of its own after the cursor.
-pub fn heading(text: &str, at: usize, act: bool, place: &str, time: &str) -> Change {
-    let hash = !info::has_option(text, "nohash");
-    let parts: Vec<String> = [place, time]
-        .into_iter()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(tex::escape_text)
         .collect();
-    let (word, macro_) = if act {
-        ("#perde", "\\perde")
-    } else {
-        ("#sahne", "\\sahne")
-    };
-    let line = match (hash, parts.is_empty()) {
-        (true, true) => word.to_string(),
-        (true, false) => format!("{word} {}", parts.join(" — ")),
-        (false, true) => macro_.to_string(),
-        (false, false) => format!("{macro_}[{}]", parts.join(" — ")),
-    };
-    let nl = source::line_ending(text);
-    let at = crate::view::byte_at(text, at);
-    let start = text[..at].rfind('\n').map_or(0, |i| i + 1);
-    let end = text[at..].find(['\r', '\n']).map_or(text.len(), |i| at + i);
-    let (range, insert) = if text[start..end].trim().is_empty() {
-        (start..end, format!("{line}{nl}"))
-    } else {
-        (at..at, format!("{nl}{line}{nl}"))
-    };
-    let from = unit_at(text, range.start);
-    Change {
-        from,
-        to: unit_at(text, range.end),
-        at: from + insert.encode_utf16().count(),
-        insert,
+    // A play whose class reads no #: its macros, the words in brackets.
+    if info::has_option(text, "nohash") {
+        for it in &mut found {
+            if it.text == "#sahne " || it.text == "#perde " {
+                it.text = format!("\\{}[]", it.text[1..].trim_end());
+                it.cursor = it.text.len() - 1;
+            }
+        }
     }
-}
-
-/// What a scene's form offers: places and times used before.
-#[derive(Debug, Clone, Serialize)]
-pub struct Fields {
-    pub places: Vec<String>,
-    pub times: Vec<String>,
-}
-
-pub fn fields(text: &str) -> Fields {
-    let doc = Doc::new(text);
-    Fields {
-        places: complete::places(&doc),
-        times: complete::times(&doc),
-    }
+    found
 }
 
 /// The verbs a `\xdo` direction usually starts with.
@@ -145,12 +96,12 @@ mod tests {
         assert_eq!(found[0].action, "insert");
         assert_eq!(found[0].text, "\\se ");
         assert_eq!(found[0].cursor, 4);
-        let c = heading(PLAY, at, false, "Avlu", "Gece");
-        assert_eq!(c.insert, "\n#sahne Avlu — Gece\n");
-        assert!(
-            items(PLAY, at, "", true)
-                .iter()
-                .any(|i| i.action == "scene")
-        );
+        let scene = |text: &str| {
+            let it = items(text, 0, "sahne", true).swap_remove(0);
+            (it.text, it.cursor)
+        };
+        assert_eq!(scene(PLAY), ("#sahne ".into(), 7));
+        let plain = PLAY.replacen("[draft]", "[draft,nohash]", 1);
+        assert_eq!(scene(&plain), ("\\sahne[]".into(), 7));
     }
 }

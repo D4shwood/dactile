@@ -32,7 +32,7 @@ a name there opens that character's own page.
 |---|---|
 | `\se ` | A line for SELİN; an unknown alias opens the new-character form |
 | `\sedo ` | A direction, `(Selin …)`, with the verbs this play uses most |
-| `\` | The suggestion menu: characters (those in the scene first), commands, macros |
+| `\` | The suggestion menu: characters (those in the scene first), commands, macros; Tab or Enter takes one |
 | `SELİN:` at a line's start | A line for SELİN, under any of the names |
 | Enter after a line | The next line, for the one who answers |
 | Tab at a line's start | Another speaker |

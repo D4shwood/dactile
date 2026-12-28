@@ -32,7 +32,7 @@ uzunlukları kadar çizer; oradaki ada tıklayınca o kişinin kendi sayfası a�
 |---|---|
 | `\se ` | SELİN'in repliği; tanımsız kısaltma yeni kişi formunu açar |
 | `\sedo ` | Yönerge, `(Selin …)`, bu oyunda en çok kullanılan fiilleri önerir |
-| `\` | Öneri menüsü: kişiler (sahnedekiler önce), komutlar, makrolar |
+| `\` | Öneri menüsü: kişiler (sahnedekiler önce), komutlar, makrolar; Tab ya da Enter seçer |
 | `SELİN:` satır başında | SELİN'in repliği, adın herhangi bir biçimiyle |
 | Replikten sonra Enter | Cevap verenin repliği |
 | Replik başında Tab | Başka bir konuşan |

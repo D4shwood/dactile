@@ -191,3 +191,36 @@ test("pairs close by themselves, and parentheses make directions", async ({ site
   expect(text).toContain("\\ba \\ic{gülerek} Hayır. \\ic{susar}\n\\ad Tamam.\n");
   expect(text).toContain("\\action{Kapı kapanır.}\n");
 });
+
+// The place goes beside the word, with no form in between.
+test("a scene is written on its line, and Tab takes a suggestion", async ({ site }) => {
+  const { path, page } = await open(site);
+  await endOf(page, "Rüzgâr açtı");
+  const menu = page.locator(".dactile-menu");
+  // Tab picks the speaker, even before the menu shows, and does not go on to the next one.
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("\\b");
+  await page.keyboard.press("Tab");
+  await settle(page);
+  await page.keyboard.type("Geldim.");
+  await expect(page.locator(".cm-line", { hasText: "Geldim." }).locator(".cm-c-name")).toHaveText("BARAN");
+  // The menu's scene waits for its place on the same line.
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("#sah");
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("heading", { name: "Yeni sahne" })).toHaveCount(0);
+  await page.keyboard.type("Vagon");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".cm-c-scene", { hasText: "Vagon" })).toBeVisible();
+  await saved(page, path, "#sahne Vagon\n");
+  // From within a line: under it, on one of its own.
+  await endOf(page, "Geldim.");
+  await page.keyboard.type(" \\sahne");
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("Gar");
+  await saved(page, path, "\\ba Geldim. \n\n#sahne Gar\n");
+});

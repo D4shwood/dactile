@@ -17,7 +17,6 @@
   import { completion, openMenu } from "./completion";
   import { kept } from "./session";
   import { caretAt, mouse } from "./mouse";
-  import HeadingForm from "./HeadingForm.svelte";
   import CoverPanel from "./CoverPanel.svelte";
   import CoverSide from "./CoverSide.svelte";
   import { findLang } from "./find";
@@ -186,7 +185,6 @@
   let message = $state<{ text: string; warn: boolean } | null>(null);
   let help = $state<"" | "keys" | "about">("");
   /// A new scene's or act's form, from the menu: where it goes.
-  let headingForm = $state<{ act: boolean; at: number; places: string[]; times: string[] } | null>(null);
   let where = $state("");
 
   const l = (t: string, e: string) => (tr ? t : e);
@@ -958,26 +956,6 @@
     look.setZoom(look.zoom + (e.deltaY < 0 ? 10 : -10));
   }
 
-  /// A suggestion that is a form: a new scene or act (characters: soon).
-  async function openForm(kind: "scene" | "act" | "character", at: number) {
-    if (kind === "character") return cast.add(at);
-    const f = await api.fields(view.state.doc.toString());
-    headingForm = { act: kind === "act", at, ...f };
-  }
-
-  async function writeHeading(a: string, b: string) {
-    const f = headingForm!;
-    headingForm = null;
-    const c = await api.heading(view.state.doc.toString(), f.at, f.act, a, b);
-    view.dispatch({
-      changes: { from: c.from, to: c.to, insert: c.insert },
-      selection: { anchor: c.at },
-      scrollIntoView: true,
-      userEvent: "input.complete",
-    });
-    view.focus();
-  }
-
   /// Alt+S: the next misspelt word, picked, with its suggestions.
   function spellNext() {
     const w = nextWord(view.state, view.state.selection.main.head);
@@ -1097,7 +1075,7 @@
           }),
           completion({
             tr: () => tr,
-            form: (kind, at) => void openForm(kind, at),
+            form: (at) => void cast.add(at),
           }),
           summaries,
           focus,
@@ -1512,16 +1490,6 @@
   {/if}
 
 
-  {#if headingForm}
-    <HeadingForm
-      {tr}
-      act={headingForm.act}
-      places={headingForm.places}
-      times={headingForm.times}
-      done={writeHeading}
-      cancel={() => ((headingForm = null), view.focus())}
-    />
-  {/if}
 
   {#if help}
     <div class="modal" role="dialog" tabindex="-1" onclick={() => (help = "")} onkeydown={() => {}}>
