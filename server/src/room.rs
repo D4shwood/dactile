@@ -7,7 +7,7 @@
 //! may write: in a project written **together**, every writer; in one
 //! written **in turns**, whoever holds the pen. Readers watch.
 //!
-//! The play stays a `.tex` file: the room writes it a moment after the
+//! The play stays its file, `.dakt` or `.tex`: the room writes it a moment after the
 //! writing stops, when asked (before a PDF), when the last one leaves and
 //! when the gate stops, with its history as ever. Beside it,
 //! `.<name>.dactile-y` keeps the document as Yjs has it, so editors cut off
@@ -24,6 +24,9 @@
 use crate::door;
 use crate::projects::{self, Mode, Project, Role};
 use axum::extract::ws::{Message as Ws, WebSocket};
+use dactile::dakt::{Look, disk};
+use dactile::notes::Notes;
+use dactile::sidecar::Sidecar;
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -50,6 +53,10 @@ pub const REFUSED: u8 = 104;
 /// The play's notes changed: `{"by": "Ada"}`; the page reads them again.
 /// Not said to whoever changed them.
 pub const NOTES: u8 = 105;
+/// What a `.dakt` keeps beside its text changed (a scene's colour, the
+/// corkboard, a summary): the page reads it again. Not said to whoever
+/// changed it.
+pub const BESIDE: u8 = 106;
 
 /// The play is written this long after the writing stops.
 const QUIET: Duration = Duration::from_secs(2);
@@ -90,6 +97,8 @@ enum Out {
     Bye { who: Option<String>, why: String },
     /// The notes changed, by the person `id`, named `name`.
     Notes { id: String, name: String },
+    /// What is kept beside the text changed, by the person `id`.
+    Beside { id: String },
 }
 
 struct Inner {
@@ -120,8 +129,7 @@ pub struct Room {
     pub project: String,
     inner: Mutex<Inner>,
     tx: broadcast::Sender<Out>,
-    /// When the play's notes file was last seen changed.
-    notes_seen: Mutex<Option<std::time::SystemTime>>,
+    seen: Mutex<Seen>,
 }
 
 /// The rooms open now, by their play.
@@ -135,8 +143,25 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-fn notes_time(play: &Path) -> Option<std::time::SystemTime> {
-    dactile::file::modified(&dactile::notes::path_for(play))
+/// What was last seen of what others change while the room writes the text.
+struct Seen {
+    /// When the notes' file changed.
+    time: Option<std::time::SystemTime>,
+    /// A `.dakt` has it all in the one file, which the room writes too: what
+    /// is in it tells what changed.
+    pack: Option<(Notes, Look, Sidecar)>,
+}
+
+impl Seen {
+    fn of(play: &Path) -> Seen {
+        Seen {
+            time: dactile::file::modified(&dactile::notes::path_for(play)),
+            pack: disk::is(play)
+                .then(|| disk::load(play).ok())
+                .flatten()
+                .map(|p| (p.notes, p.data.look, p.data.play)),
+        }
+    }
 }
 
 /// `.<name>.dactile-y` beside the play.
@@ -171,7 +196,7 @@ impl Inner {
     /// The play from the disk, and the document Yjs had of it if it still
     /// says the same.
     fn load(path: &Path) -> Result<Inner, String> {
-        let text = dactile::file::read(path).map_err(|e| e.to_string())?;
+        let text = dactile::file::read(path).map_err(|e| format!("{e:#}"))?;
         let kept = std::fs::read(state_file(path)).ok().and_then(|b| {
             let at = b.iter().position(|c| *c == b'\n')?;
             let epoch = String::from_utf8(b[..at].to_vec()).ok()?;
@@ -222,7 +247,7 @@ impl Inner {
         }
         let text = self.current();
         if text != self.written {
-            dactile::file::write_atomic(path, &text).map_err(|e| e.to_string())?;
+            dactile::file::write_play(path, &text).map_err(|e| format!("{e:#}"))?;
             let _ = dactile::file::snapshot(&dactile::file::history_dir(path), &text, false);
         }
         let mut state = self.epoch.clone().into_bytes();
@@ -673,6 +698,10 @@ impl Room {
                         open = ws.send(Ws::Binary(said(NOTES, by).into())).await.is_ok();
                     }
                     Ok(Out::Notes { .. }) => {}
+                    Ok(Out::Beside { id }) if me.as_ref() != Some(&id) => {
+                        open = ws.send(Ws::Binary(said(BESIDE, json!({})).into())).await.is_ok();
+                    }
+                    Ok(Out::Beside { .. }) => {}
                     // Fell behind: what it missed is lost to it. It comes
                     // back and catches up.
                     Err(broadcast::error::RecvError::Lagged(_)) => {
@@ -706,7 +735,7 @@ impl Rooms {
             )
         };
         let play = Path::new(path).canonicalize().map_err(|_| not())?;
-        if play.extension().is_none_or(|e| e != "tex") {
+        if !disk::is(&play) && play.extension().is_none_or(|e| e != "tex") {
             return Err(not());
         }
         for (p, role) in projects::of(&self.home, who) {
@@ -755,7 +784,7 @@ impl Rooms {
                     project: project.id.clone(),
                     inner: Mutex::new(inner),
                     tx: broadcast::channel(1024).0,
-                    notes_seen: Mutex::new(notes_time(&play)),
+                    seen: Mutex::new(Seen::of(&play)),
                 });
                 all.insert(play.clone(), room.clone());
                 let (rooms, r) = (self.clone(), room.clone());
@@ -830,18 +859,33 @@ impl Rooms {
         }
     }
 
-    /// Someone's call may have changed a play's notes: the others in its
-    /// room hear of it.
+    /// Someone's call may have changed a play's notes, or what else a
+    /// `.dakt` keeps beside its text: the others in its room hear of it.
     pub fn check_notes(&self, who: &Who) {
         for r in self.of(None) {
-            let now = notes_time(&r.path);
-            let mut seen = lock(&r.notes_seen);
-            if *seen != now {
-                *seen = now;
+            let mut seen = lock(&r.seen);
+            if seen.time == dactile::file::modified(&dactile::notes::path_for(&r.path)) {
+                continue;
+            }
+            let now = Seen::of(&r.path);
+            let (notes, beside) = match (&seen.pack, &now.pack) {
+                (Some((n, l, s)), Some((n2, l2, s2))) => (n != n2, l != l2 || s != s2),
+                // One that doesn't read now is looked at again.
+                _ if disk::is(&r.path) => (false, false),
+                _ => (true, false),
+            };
+            *seen = Seen {
+                pack: now.pack.or(seen.pack.take()),
+                time: now.time,
+            };
+            if notes {
                 r.tell(Out::Notes {
                     id: who.id.clone(),
                     name: who.name.clone(),
                 });
+            }
+            if beside {
+                r.tell(Out::Beside { id: who.id.clone() });
             }
         }
     }

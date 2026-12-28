@@ -1,13 +1,14 @@
 // A project's play, open on two people's pages at once.
 
-import { mkdirSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { clickIn, expect, onDisk, PLAY, sheet, type Site, test, writeUnder } from "./site";
 
-/// Ada makes a project with Baran as a writer in it, written `how`, and
-/// both open its play.
-async function together(site: Site, how: "Sırayla" | "Birlikte") {
+/// Ada makes a project with Baran as a writer in it, written `how`: her page
+/// and the folder of its plays.
+async function project(site: Site, how: "Sırayla" | "Birlikte") {
   const ada = await site.enter("ada");
   await ada.getByRole("button", { name: "Projeler" }).click();
   await ada.getByLabel("Projenin adı").fill("Kış Oyunları");
@@ -22,7 +23,13 @@ async function together(site: Site, how: "Sırayla" | "Birlikte") {
   await expect(ada.getByRole("radio", { name: how })).toBeChecked();
 
   const projects: { id: string }[] = await ada.request.get(`${site.url}/api/projects`).then((r) => r.json());
-  const dir = join(site.home, "projects", projects[0].id, "plays", "kar-masali");
+  return { ada, plays: join(site.home, "projects", projects[0].id, "plays") };
+}
+
+/// Such a project's play, open to both.
+async function together(site: Site, how: "Sırayla" | "Birlikte") {
+  const { ada, plays } = await project(site, how);
+  const dir = join(plays, "kar-masali");
   mkdirSync(dir, { recursive: true });
   const path = join(dir, "kar-masali.tex");
   writeFileSync(path, PLAY);
@@ -88,4 +95,48 @@ test("a note one leaves shows on the other's page", async ({ site }) => {
   await ada.getByPlaceholder("“alıntı” ve not").fill("“Rüzgâr açtı” daha kısık söylensin");
   await ada.getByRole("button", { name: "Ekle", exact: true }).last().click();
   await expect(baran.getByText("daha kısık söylensin")).toBeVisible();
+});
+
+test("a new play of a project is written together from its first word", async ({ site }) => {
+  const { ada, plays } = await project(site, "Birlikte");
+  await ada.goto(site.url);
+  await ada.getByRole("button", { name: "Oyunlar", exact: true }).click();
+  await ada.getByRole("button", { name: /Kış Oyunları/ }).first().click();
+  await ada.getByRole("button", { name: "Yeni oyun", exact: true }).click();
+  await expect(ada.locator("footer.status")).toContainText("canlı");
+  await expect(sheet(ada)).toBeFocused();
+  for (const line of ["Kar Masalı", "Ada Yıldız", "ADA — Köy öğretmeni", "BARAN", "", "Kar Yağarken", "Değirmen", "ADA: Kapıyı kim açık bıraktı?"]) {
+    await ada.keyboard.type(line);
+    await ada.keyboard.press("Enter");
+  }
+  await ada.keyboard.type("Rüzgâr açtı.");
+  const path = () => {
+    const files = (existsSync(plays) ? readdirSync(plays, { recursive: true }) : []).map(String).filter((f) => f.endsWith(".dakt"));
+    expect(files).toHaveLength(1);
+    return join(plays, files[0]);
+  };
+  const inFile = () => execFileSync("unzip", ["-p", path(), "play.txt"]).toString();
+  await expect.poll(inFile).toContain("BARAN: Rüzgâr açtı.");
+
+  const baran = await site.enter("baran");
+  await baran.goto(site.url);
+  await baran.getByRole("button", { name: /Kar Masalı/ }).first().click();
+  await expect(baran.locator("footer.status")).toContainText("canlı");
+  await writeUnder(baran, "Rüzgâr açtı.", "Üşüdüm.");
+  await expect(sheet(ada)).toContainText("Üşüdüm.");
+  // Under each other's hands, each line stays whole.
+  await writeUnder(ada, "Kapıyı kim açık bıraktı?", "Kar da getirdi.");
+  await expect(sheet(baran)).toContainText("Kar da getirdi.");
+  await expect.poll(inFile).toContain("ADA: Kapıyı kim açık bıraktı?\nBARAN: Kar da getirdi.\nBARAN: Rüzgâr açtı.\nADA: Üşüdüm.");
+
+  // A note one leaves, on the other's page and in the one file.
+  await baran.keyboard.press("Control+n");
+  await clickIn(ada, "Rüzgâr açtı");
+  await ada.keyboard.press("Alt+n");
+  await ada.getByPlaceholder("“alıntı” ve not").fill("“Rüzgâr açtı” daha kısık söylensin");
+  await ada.getByRole("button", { name: "Ekle", exact: true }).last().click();
+  await expect(baran.getByText("daha kısık söylensin")).toBeVisible();
+  await writeUnder(baran, "Üşüdüm.", "Çay koyayım.");
+  await expect.poll(inFile).toContain("Çay koyayım.");
+  expect(execFileSync("unzip", ["-p", path(), "notes.md"]).toString()).toContain("daha kısık söylensin");
 });

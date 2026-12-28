@@ -493,7 +493,7 @@
   /// place on the corkboard) finds the scene in the file: the scene has to
   /// be there.
   async function inFile() {
-    if (dakt && dirty && !locked && !live) await save();
+    if (dakt && !locked && (dirty || live)) await save();
   }
 
   /// What is done on the corkboard. A scene it needs an id for is given one
@@ -1011,6 +1011,7 @@
         else close(opened.path);
       },
       notes: (by) => void notes.came(by),
+      beside: () => view && refresh(true),
     });
     // Its name and colour are the gate's; the room fills them in.
     live.awareness.setLocalStateField("user", { name: "", color: "#888888", colorLight: "#88888833" });

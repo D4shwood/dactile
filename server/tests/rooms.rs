@@ -3,7 +3,7 @@
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
-use dactile_server::room::{ASK, BYE, INFO, NOTES, REFUSED, TEXT};
+use dactile_server::room::{ASK, BESIDE, BYE, INFO, NOTES, REFUSED, TEXT};
 use dactile_server::{gate, people, projects};
 use futures_util::{SinkExt, StreamExt};
 use http_body_util::BodyExt;
@@ -80,6 +80,8 @@ struct Page {
     refused: bool,
     /// Who changed the notes, each time the room said so.
     notes: Vec<String>,
+    /// How often the room said what is beside the text changed.
+    beside: usize,
 }
 
 impl Page {
@@ -101,6 +103,7 @@ impl Page {
             bye: None,
             refused: false,
             notes: vec![],
+            beside: 0,
         };
         let sv = page.doc.transact().state_vector();
         page.send(Message::Sync(SyncMessage::SyncStep1(sv))).await;
@@ -145,6 +148,7 @@ impl Page {
                         }
                     }
                 }
+                Message::Custom(BESIDE, _) => self.beside += 1,
                 Message::Custom(REFUSED, _) => self.refused = true,
                 Message::Custom(NOTES, d) => {
                     let v: Value = serde_json::from_slice(&d).unwrap();
@@ -567,4 +571,90 @@ async fn notes_are_everyones_and_live() {
 
     drop((a, b, app, g));
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A play in the new format: the room writes its text and leaves all else in
+/// its file, and the others hear what of that changed, and only then.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_play_is_written_live_with_all_its_file_holds() {
+    use dactile::dakt::disk;
+    let dir = std::env::temp_dir().join(format!("dactile-room-dakt-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let home = dir.canonicalize().unwrap();
+    for (id, name, owner) in [("ada", "Ada Yıldız", true), ("baran", "Baran Deniz", false)] {
+        people::add(&home, id, name, owner, None).unwrap();
+        people::set_password(&home, id, &format!("{id} için parola")).unwrap();
+    }
+    let p = projects::create(&home, "Kar Masalı", "ada").unwrap();
+    projects::set_member(&home, &p.id, "ada", "baran", Some(projects::Role::Writer)).unwrap();
+    projects::set_mode(&home, &p.id, "ada", projects::Mode::Together).unwrap();
+    let play = projects::folder(&home, &p.id).join("kar.dakt");
+    let text = "Kar\n\nKişiler:\nADA\n\n# \n## Köy\nADA: Kar.\n\n## Köprü\nADA: Buz.\n";
+    dactile::file::write_play(&play, text).unwrap();
+    let path = play.display().to_string();
+
+    let server = env!("CARGO_BIN_EXE_dactile-server").into();
+    let g = Arc::new(gate::Gate::new(home.clone(), server, false));
+    let app = gate::router(g.clone(), None);
+    let addr = serve(g.clone()).await;
+    let ada = sign_in(&app, "ada").await;
+    let baran = sign_in(&app, "baran").await;
+    for who in [&ada, &baran] {
+        let (s, opened) = call(&app, who, "open", json!({ "path": path })).await;
+        assert_eq!((s, &opened["live"]), (StatusCode::OK, &json!(true)));
+    }
+    let mut a = Page::open(&addr, &ada, &path, None).await;
+    let mut b = Page::open(&addr, &baran, &path, None).await;
+    assert_eq!(a.now(), text);
+
+    // Ada colours the second scene; Baran's page hears of it.
+    let units = |t: &str, what: &str| t[..t.find(what).unwrap()].encode_utf16().count();
+    let red = dactile::sidecar::SCENE_COLORS[0];
+    let args = json!({ "text": text, "at": units(text, "## Köprü"), "color": red });
+    let (s, _) = call(&app, &ada, "scene_color", args).await;
+    assert_eq!(s, StatusCode::OK);
+    a.listen(SHORT).await;
+    b.listen(SHORT).await;
+    assert_eq!((a.beside, b.beside, b.notes.len()), (0, 1, 0));
+
+    // Both write above it. Saved, its colour is still that scene's, and
+    // nobody is told of a note.
+    a.write(0, "Beyaz ").await;
+    b.listen(SHORT).await;
+    let at = b.now().find("## Köprü").unwrap() as u32;
+    b.write(at, "## Göl\nADA: Su.\n\n").await;
+    a.listen(SHORT).await;
+    a.ask("save").await;
+    a.listen(SHORT).await;
+    let now = a.now();
+    let (s, parts) = call(&app, &ada, "scene_parts", json!({ "text": now })).await;
+    assert_eq!(s, StatusCode::OK);
+    let pack = disk::load(&play).unwrap();
+    assert_eq!(pack.text, now);
+    assert!(now.starts_with("Beyaz Kar") && now.contains("## Göl"));
+    assert_eq!(pack.data.ids.len(), 1);
+    assert!(pack.text[pack.data.ids[0].at..].starts_with("## Köprü"));
+    assert_eq!(pack.data.play.colors.values().collect::<Vec<_>>(), [red]);
+    assert!(parts.to_string().contains(red), "{parts}");
+    a.listen(SHORT).await;
+    b.listen(SHORT).await;
+    assert_eq!((b.beside, a.notes.len(), b.notes.len()), (1, 0, 0));
+
+    // A note is in the file too, and stays there as they write on.
+    let at = units(&now, "ADA: Buz.");
+    let args = json!({ "text": now, "at": at, "author": "Baran Deniz", "body": "daha kısık" });
+    let (s, said) = call(&app, &baran, "note_add", args).await;
+    assert_eq!(s, StatusCode::OK, "{said}");
+    a.listen(SHORT).await;
+    assert_eq!(a.notes, ["Baran Deniz"]);
+    a.write(0, "Bir ").await;
+    a.ask("save").await;
+    a.listen(SHORT).await;
+    let pack = disk::load(&play).unwrap();
+    assert!(pack.text.starts_with("Bir Beyaz Kar"));
+    assert_eq!(pack.notes.list.len(), 1);
+
+    drop((app, g));
+    std::fs::remove_dir_all(&dir).unwrap();
 }

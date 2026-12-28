@@ -14,6 +14,7 @@
   import { localPlays, siteLink } from "./site/desk";
   import { applyLook, lookSeed, pickLook } from "./look";
   import Plays from "./Plays.svelte";
+  import { isDakt } from "./dakt";
   import NewPlay from "./NewPlay.svelte";
   import FirstTime from "./FirstTime.svelte";
   import Temporary from "./Temporary.svelte";
@@ -147,16 +148,12 @@
     await api.launch(home.folder.path).catch((e) => (error = String(e)));
   }
 
-  /// A new play: its page at once, and the name it is given
-  /// there. In a project the templates' form still makes it.
+  /// A new play, in the open tab's project if there is one: its page at
+  /// once, and the name it is given there.
   async function begin() {
     error = "";
-    if (into) {
-      section = "new";
-      return;
-    }
     try {
-      open(await api.begin(null));
+      open(await api.begin(into?.folder ?? null));
     } catch (e) {
       error = String(e);
     }
@@ -237,15 +234,18 @@
         : kind === "copy"
           ? await api.copyStart(p.title)
           : await api.renameStart(p.path);
-    form = { kind, ...s, touched: false, error: "" };
+    form = { kind, ...s, file: alike(p.path, s.file), touched: false, error: "" };
   }
+
+  /// A copy is in the format of what it is made from.
+  const alike = (path: string, file: string) => (isDakt(path) ? file.replace(/\.tex$/, ".dakt") : file);
 
   /// The file name follows the title or the draft until edited by hand.
   async function follow() {
     const f = form!;
     if (f.touched || f.kind === "rename") return;
     const file = f.kind === "fork" ? await api.forkFile(chosen!.path, f.draft) : await api.titleFile(f.title);
-    if (form === f) f.file = file;
+    if (form === f) f.file = alike(chosen!.path, file);
   }
 
   async function submitForm() {
