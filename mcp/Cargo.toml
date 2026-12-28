@@ -1,0 +1,12 @@
+[package]
+name = "dactile-mcp"
+description = "Dactile's plays for an AI agent, over the Model Context Protocol"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow = "1"
+dactile = { path = "../core" }
+serde_json = "1"

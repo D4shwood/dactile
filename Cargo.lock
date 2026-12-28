@@ -1054,6 +1054,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "dactile-mcp"
+version = "0.3.0-beta.2"
+dependencies = [
+ "anyhow",
+ "dactile",
+ "serde_json",
+]
+
+[[package]]
 name = "dactile-server"
 version = "0.3.0-beta.2"
 dependencies = [
