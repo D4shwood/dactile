@@ -475,7 +475,8 @@ export class Sheets {
       s.page = page;
       const view = this.viewOf(page, (this.zoom / 100) * UNIT);
       s.base = this.viewOf(page, 1);
-      const ratio = Math.min(devicePixelRatio || 1, Math.sqrt(MAX_PIXELS / (view.width * view.height)));
+      // At least two dots a pixel: small print is sharp beside the writer too.
+      const ratio = Math.min(Math.max(devicePixelRatio || 1, 2), Math.sqrt(MAX_PIXELS / (view.width * view.height)));
       const canvas = document.createElement("canvas");
       canvas.width = Math.floor(view.width * ratio);
       canvas.height = Math.floor(view.height * ratio);

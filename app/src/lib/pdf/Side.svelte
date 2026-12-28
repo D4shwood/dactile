@@ -7,6 +7,7 @@
   let {
     tr,
     tab,
+    bare = false,
     doc,
     page,
     bytes,
@@ -17,6 +18,8 @@
   }: {
     tr: boolean;
     tab: string;
+    /// The new look: the pages alone, without tabs.
+    bare?: boolean;
     doc: PDFDocumentProxy | null;
     page: number;
     bytes: number;
@@ -183,12 +186,14 @@
   });
 </script>
 
-<div class="side">
+<div class={["side", { bare }]}>
+  {#if !bare}
   <div class="tabs" role="tablist">
     {#each TABS as [id, t, e] (id)}
       <button role="tab" aria-selected={tab === id} class={{ on: tab === id }} title={l(t, e)} onclick={() => choose(id)}>{l(t, e)}</button>
     {/each}
   </div>
+  {/if}
   <div class="body">
     {#if tab === "thumbs"}
       <div class="thumbs" bind:this={list}>
@@ -317,5 +322,38 @@
   li {
     margin-bottom: 5px;
     overflow-wrap: anywhere;
+  }
+  .bare {
+    flex-basis: 160px;
+    font: 13px var(--sans);
+    background: var(--page);
+  }
+  .bare .thumbs button {
+    width: 122px;
+    min-height: 0;
+    margin-bottom: 12px;
+    padding: 0;
+    color: var(--chrome-muted);
+    border: 0;
+  }
+  .bare .thumbs button:not(:has(:global(canvas))) {
+    min-height: 172px;
+  }
+  .bare .thumbs button :global(canvas) {
+    margin-bottom: 2px;
+    outline: 1px solid var(--chrome-line);
+    box-shadow: none;
+  }
+  .bare .thumbs button.on {
+    color: var(--chrome-fg);
+    font-weight: 700;
+    background: none;
+  }
+  .bare .thumbs button.on :global(canvas) {
+    outline: 2px solid var(--chrome-fg);
+  }
+  .bare .thumbs button.on span {
+    padding: 0 4px;
+    background: var(--marker);
   }
 </style>

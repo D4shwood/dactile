@@ -12,8 +12,13 @@
     page,
     sheets,
     say,
+    line = false,
+    close,
   }: {
     tr: boolean;
+    /// The new look: one line, without the choices and the list.
+    line?: boolean;
+    close?: () => void;
     doc: PDFDocumentProxy | null;
     page: number;
     sheets: Sheets;
@@ -124,6 +129,26 @@
   }
 </script>
 
+{#if line}
+  <div class="one" role="search">
+    <input
+      bind:this={input}
+      bind:value={query}
+      placeholder={l("PDF'te ara", "Search the PDF")}
+      aria-label={l("PDF'te ara", "Search the PDF")}
+      onkeydown={(e) => {
+        if (e.key !== "Enter") return;
+        e.preventDefault();
+        e.stopPropagation();
+        again(e.shiftKey);
+      }}
+    />
+    <span aria-live="polite">{#if reading}{l("aranıyor…", "searching…")}{:else if query}{hits.length ? `${at + 1} / ${hits.length}` : l("yok", "none")}{/if}</span>
+    <button title="Shift+F3" disabled={!hits.length} onclick={() => again(true)}>{l("Önceki", "Previous")}</button>
+    <button title="F3" disabled={!hits.length} onclick={() => again()}>{l("Sonraki", "Next")}</button>
+    <button title="Esc" onclick={close}>{l("Bitti", "Done")}</button>
+  </div>
+{:else}
 <div class="search">
   <div class="line">
     <input
@@ -156,8 +181,52 @@
     {#if hits.length > LISTED}<p class="count">{l(`ilk ${LISTED} sonuç gösteriliyor`, `showing the first ${LISTED}`)}</p>{/if}
   </div>
 </div>
+{/if}
 
 <style>
+  .one {
+    display: flex;
+    flex: none;
+    gap: 16px;
+    align-items: center;
+    padding: 8px 16px;
+    color: var(--chrome-muted);
+    font: 14px var(--sans);
+    white-space: nowrap;
+    background: var(--page);
+    border-bottom: 1px solid var(--chrome-line);
+  }
+  .one input {
+    flex: 1;
+    min-width: 0;
+    padding: 4px 8px;
+    color: var(--chrome-fg);
+    font: inherit;
+    background: none;
+    border: 1px solid var(--chrome-line);
+  }
+  .one input:focus {
+    border-color: var(--chrome-fg);
+    outline: none;
+  }
+  .one span {
+    font-variant-numeric: tabular-nums;
+  }
+  .one button {
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+  .one button:hover:not(:disabled) {
+    color: var(--chrome-fg);
+  }
+  .one button:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
   .search {
     display: flex;
     flex-direction: column;

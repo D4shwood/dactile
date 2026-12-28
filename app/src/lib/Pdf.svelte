@@ -8,6 +8,7 @@
   import BottomBar from "./pdf/BottomBar.svelte";
   import Clock from "./pdf/Clock.svelte";
   import Icon from "./pdf/Icon.svelte";
+  import Line from "./pdf/Line.svelte";
   import { centimetres, clampZoom, MAX_COPIES, printProblem, stepOf, stepZoom, Trail, type Mode } from "./pdf/layout";
   import { Lens } from "./pdf/lens";
   import { lineAt, placesOf, type Spots } from "./pdf/places";
@@ -20,6 +21,8 @@
 
   let {
     tr,
+    modern = false,
+    rebuild,
     result,
     spots,
     building,
@@ -28,6 +31,9 @@
     say,
   }: {
     tr: boolean;
+    /// The new look: one line of words over the pages, and few choices.
+    modern?: boolean;
+    rebuild: () => void;
     result: BuildResult | null;
     /// Where the lines are, in a PDF of Typst's; null for XeLaTeX's.
     spots: Spots | null;
@@ -132,6 +138,7 @@
     const v = (await api.settings()).viewer;
     if (!host) return;
     o = v;
+    if (modern) mode = "select";
     kept = { ...v };
     sheets = new Sheets(host, {
       page: (n) => (page = n),
@@ -140,8 +147,10 @@
       link: follow,
     });
     apply();
-    sheets.fit(v.fit);
-    if (!v.fit) sheets.setZoom(clampZoom(v.zoom));
+    // The new look opens on the words, the paper's margins out of sight.
+    if (modern) sheets.fit("text");
+    else sheets.fit(v.fit);
+    if (!v.fit && !modern) sheets.setZoom(clampZoom(v.zoom));
     pinching(host);
   });
 
@@ -289,7 +298,8 @@
     if (!full) api.fullScreen(false).catch((e) => say(String(e), true));
     apply();
     if (!o) return;
-    if (o.fit) sheets?.fit(o.fit);
+    if (modern) sheets?.fit("text");
+    else if (o.fit) sheets?.fit(o.fit);
     else sheets?.setZoom(clampZoom(o.zoom));
     host?.focus();
   }
@@ -375,6 +385,7 @@
   /// Ctrl+F: the search panel, ready to type in.
   async function openSearch() {
     if (!o) return;
+    menu = false;
     if (o.right !== "search") choose({ right: "search" });
     await tick();
     search?.focus();
@@ -552,7 +563,7 @@
   }
 
   function gotoBox() {
-    if (o && !o.toolbar) choose({ toolbar: true });
+    if (o && !o.toolbar && !modern) choose({ toolbar: true });
     requestAnimationFrame(() => box?.focus());
   }
 
@@ -748,6 +759,11 @@
   }
 
   const none = $derived(result?.kind !== "built" && pages === 0);
+  /// The new look's More: what is done, then what stays chosen.
+  const pick = (act: () => void) => () => ((menu = false), act());
+  const desktop = "__TAURI_INTERNALS__" in window;
+  const spread = $derived(!!o && o.columns === 2 && o.rows === 1);
+
   const grids: [number, number][] = [
     [1, 1],
     [2, 1],
@@ -810,10 +826,39 @@
   </span>
 {/snippet}
 
+{#snippet choice(name: string, on: boolean, act: () => void, roomy = false)}
+  <button class={{ roomy }} role="menuitemcheckbox" aria-checked={on} onclick={pick(act)}><span>{name}</span>{#if on}<span class="is">{l("açık", "on")}</span>{/if}</button>
+{/snippet}
+
+{#snippet rest()}
+  {#if o}
+    {const v = $derived(o)}
+    <div class="rest" role="menu">
+      <button role="menuitem" disabled={none} onclick={pick(startShow)}>{l("Sunum", "Presentation")}</button>
+      <button role="menuitem" disabled={none} onclick={pick(openPrint)}>{l("Yazdır", "Print")}</button>
+      <button role="menuitem" disabled={none} onclick={pick(() => act("external"))}>{desktop ? l("Başka programda aç", "Open in another program") : l("Yeni sekmede aç", "Open in a new tab")}</button>
+      {#if desktop}<button role="menuitem" disabled={none} onclick={pick(() => act("reveal"))}>{l("Klasöründe göster", "Show in its folder")}</button>{/if}
+      <hr />
+      <button role="menuitem" disabled={none} onclick={pick(() => fit("window"))}>{l("Bütün sayfayı göster", "Show the whole page")}</button>
+      {@render choice(l("Küçük sayfalar", "Small pages"), !!v.left, () => choose({ left: v.left ? "" : "thumbs" }), true)}
+      {@render choice(l("İki sayfa yan yana", "Two pages side by side"), spread, () => choose(spread ? { columns: 1, rows: 1, offset: 0 } : { columns: 2, rows: 1, offset: 0 }), true)}
+      {@render choice(l("Pencereyi kapla", "Fill the window"), wide, () => (wide = !wide), true)}
+      {@render choice(l("Gece renkleri", "Night colours"), v.invert, () => choose({ invert: !v.invert, gray: false }))}
+      {@render choice(l("Yazdığım yeri izle", "Follow where I write"), v.follow_cursor, () => choose({ follow_cursor: !v.follow_cursor }))}
+      {@render choice(l("Büyüteç", "Magnifier"), mode === "magnify", () => (mode = mode === "magnify" ? "select" : "magnify"))}
+    </div>
+  {/if}
+{/snippet}
+
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-<aside class={["pdf", { wide: wide || full || present, present }]} bind:this={root} tabindex="-1" onkeydown={onkey} onmouseup={onmouseup}>
+<aside class={["pdf", { modern, wide: wide || full || present, present }]} bind:this={root} tabindex="-1" onkeydown={onkey} onmouseup={onmouseup}>
   {#if present}
     <!-- No bars in a presentation. -->
+  {:else if modern && o}
+    <Line {tr} bind:menu bind:box {page} {pages} label={labels?.[page - 1] ?? ""} {zoom} disabled={!pages} {building} finding={o.right === "search"} go={goPage} step={(up) => setZoom(stepZoom(zoom, up))} fit={() => fit("text")} find={() => (o?.right === "search" ? choose({ right: "" }) : openSearch())} {rebuild} {close} more={rest} />
+    {#if o.right === "search" && sheets}
+      <Search bind:this={search} line {tr} {doc} {page} {sheets} {say} close={() => (choose({ right: "" }), host?.focus())} />
+    {/if}
   {:else if o?.toolbar}
     <TopBar {tr} bind:mode bind:box fit={o.fit} {page} {pages} label={labels?.[page - 1] ?? ""} {canBack} {canForward} {wide} disabled={none} {act} go={goPage} {more} />
   {:else if o}
@@ -824,7 +869,7 @@
       <strong>{tr ? "PDF çıkmadı" : "No PDF"}</strong>
       <p>{result.message}</p>
       {#if result.line}
-        <button onclick={() => goto(result.line!)}>
+        <button class={{ "ui-btn": modern }} onclick={() => goto(result.line!)}>
           {tr ? `${result.line}. satıra git` : `Go to line ${result.line}`}
         </button>
       {/if}
@@ -837,14 +882,15 @@
   {:else if !result && !building}
     <p class="muted empty">{tr ? "F5 ile derle." : "Build with F5."}</p>
   {/if}
-  {#if building}<p class="muted note">{tr ? "derleniyor…" : "building…"}</p>{/if}
+  {#if modern && building && !pages}<p class="muted empty">{l("PDF hazırlanıyor…", "Making the PDF…")}</p>{/if}
+  {#if building && !modern}<p class="muted note">{tr ? "derleniyor…" : "building…"}</p>{/if}
   <div class="middle">
     {#if o?.left && !present}
-      <Side {tr} tab={o.left} {doc} {page} bytes={size} {labels} choose={(tab) => choose({ left: tab })} go={(n) => jump(() => sheets?.go(n))} {follow} />
+      <Side {tr} bare={modern} tab={modern ? "thumbs" : o.left} {doc} {page} bytes={size} {labels} choose={(tab) => choose({ left: tab })} go={(n) => jump(() => sheets?.go(n))} {follow} />
     {/if}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_static_element_interactions -->
     <div class={[`pages ${mode}`, { invert: o?.invert, gray: o?.gray, dim: building, holding: !!glass }]} bind:this={host} tabindex="0" onpointerdown={ondown} {onwheel} {onscroll} oncontextmenu={(e) => present && e.preventDefault()}></div>
-    {#if o?.right && sheets && !present}
+    {#if o?.right && sheets && !present && !modern}
       <div class="panel">
         <div class="tabs" role="tablist">
           <button role="tab" aria-selected={o.right === "search"} class={{ on: o.right === "search" }} title={l("Ara (Ctrl+F)", "Search (Ctrl+F)")} onclick={() => choose({ right: "search" })}>{l("Ara", "Search")}</button>
@@ -858,7 +904,7 @@
       </div>
     {/if}
   </div>
-  {#if !present}
+  {#if !present && !modern}
     <BottomBar {tr} hasLeft left={!!o?.left} right={!!o?.right} {page} {pages} {zoom} disabled={none} {toggle} {setZoom} step={(up) => setZoom(stepZoom(zoom, up))} />
   {/if}
   {#if laser}
@@ -875,8 +921,8 @@
       <label>{l("Kopya", "Copies")} <input type="number" min="1" max={MAX_COPIES} bind:value={printing.copies} /></label>
       {#if printNote}<p class="note-print" role="alert">{printNote}</p>{/if}
       <div class="row">
-        <button class="word" title={l("Varsayılan yazıcıya gönder", "Send to the default printer")} onclick={print}>{l("Yazdır", "Print")}</button>
-        <button class="word" title={l("Vazgeç (Esc)", "Cancel (Esc)")} onclick={() => (printing = null)}>{l("Vazgeç", "Cancel")}</button>
+        <button class={["word", { "ui-btn small primary": modern }]} title={l("Varsayılan yazıcıya gönder", "Send to the default printer")} onclick={print}>{l("Yazdır", "Print")}</button>
+        <button class={["word", { "ui-btn small": modern }]} title={l("Vazgeç (Esc)", "Cancel (Esc)")} onclick={() => (printing = null)}>{l("Vazgeç", "Cancel")}</button>
       </div>
     </div>
   {/if}
@@ -1343,5 +1389,134 @@
     border-radius: 4px;
     padding: 3px 10px;
     cursor: pointer;
+  }
+
+  /* ---- the new look ---- */
+  .modern .rest {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    display: grid;
+    min-width: 250px;
+    max-height: calc(100vh - 140px);
+    padding: 8px 0;
+    overflow: auto;
+    background: var(--page);
+    border: 1px solid var(--chrome-fg);
+  }
+  .modern .rest button {
+    display: flex;
+    gap: 24px;
+    justify-content: space-between;
+    padding: 6px 16px;
+    color: var(--chrome-fg);
+    font: 14px var(--sans);
+    text-align: left;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+  .modern .rest button:hover:not(:disabled),
+  .modern .rest button:focus-visible {
+    background: var(--hover);
+    outline: none;
+  }
+  .modern .rest button:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  .modern .rest hr {
+    width: 100%;
+    margin: 8px 0;
+    border: 0;
+    border-top: 1px solid var(--chrome-line);
+  }
+  .modern .is {
+    color: var(--chrome-muted);
+  }
+  .modern .empty {
+    padding: 24px 16px;
+    font-size: 14px;
+  }
+  .modern .pages {
+    scrollbar-color: var(--chrome-muted) transparent;
+  }
+  .modern .pages.dim {
+    opacity: 1;
+  }
+  .modern:not(.present) .pages :global(.sheet) {
+    outline: 1px solid var(--chrome-line);
+    box-shadow: none;
+  }
+  /* The paper is white in every theme, and so is the marker's yellow. */
+  .modern .pages :global(.marks .flash) {
+    background: #ffe45c;
+  }
+  .modern .pages :global(.marks div) {
+    border-radius: 0;
+  }
+  .modern .pages.invert :global(.marks div) {
+    mix-blend-mode: normal;
+    opacity: 0.4;
+  }
+  .modern .error {
+    margin: 0;
+    padding: 16px;
+    font: 14px/1.45 var(--sans);
+    background: var(--page);
+    border: 0;
+    border-bottom: 1px solid var(--chrome-fg);
+    border-radius: 0;
+  }
+  .modern .error p {
+    max-height: 30vh;
+    overflow: auto;
+    font-size: 13px;
+    user-select: text;
+  }
+  .modern .print {
+    top: 48px;
+    gap: 10px;
+    padding: 16px;
+    font: 14px var(--sans);
+    background: var(--page);
+    border-color: var(--chrome-fg);
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .modern .print label {
+    align-items: center;
+    gap: 24px;
+  }
+  .modern .print input {
+    padding: 4px 6px;
+    background: none;
+    border-radius: 0;
+  }
+  .modern .print .word.primary {
+    color: var(--on-claret);
+    background: var(--claret);
+  }
+  .modern .lens {
+    border-radius: 0;
+    outline: 1px solid #000;
+    box-shadow: none;
+  }
+  .modern .band {
+    border-color: #000;
+  }
+  /* On a phone the PDF has the whole screen under the top line. */
+  @media (max-width: 900px) {
+    .pdf.modern:not(.wide) {
+      position: absolute;
+      inset: 0;
+      z-index: 8;
+      border: 0;
+    }
+    /* No room beside the page: the small pages stay away. */
+    .modern .middle > :global(.side),
+    .modern .rest .roomy {
+      display: none;
+    }
   }
 </style>

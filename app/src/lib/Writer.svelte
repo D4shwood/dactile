@@ -1224,7 +1224,7 @@
           requestAnimationFrame(() => view.requestMeasure());
         }}
       ></div>
-      <Pdf bind:this={pdf} {tr} result={built} {spots} {building} close={() => ((side = ""), view.focus())} {goto} {say} />
+      <Pdf bind:this={pdf} {tr} {modern} rebuild={() => key("build")} result={built} {spots} {building} close={() => ((side = ""), view.focus())} {goto} {say} />
     {:else if side === "files"}
       <aside class="files">
         <div class="head">
@@ -1470,8 +1470,12 @@
     padding-bottom: 60vh;
   }
   @media (max-width: 900px) {
-    .body.noted {
+    .body.noted,
+    .modern .body.split:has(> :global(.pdf)) {
       grid-template-columns: minmax(0, 1fr);
+    }
+    .modern .pdf-edge {
+      display: none;
     }
   }
   .pdf-edge {

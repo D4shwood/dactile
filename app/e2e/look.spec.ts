@@ -280,6 +280,39 @@ test("notes stand beside their lines, and a word on the page picks its own", asy
   await expect(note("Atölye")).toContainText("yapıldı");
 });
 
+test("the PDF opens on its words, and is searched on one line", async ({ site }) => {
+  test.setTimeout(120_000);
+  site.play("ada", "kar-masali");
+  const page = await site.enter("ada");
+  await wear(page, { screen: "new", tone: "day" });
+  await page.getByRole("button", { name: /Kar Masalı.*Yazmaya devam/ }).click();
+  await page.getByRole("button", { name: "PDF", exact: true }).click();
+  const pdf = page.locator("aside.pdf");
+  const paper = pdf.locator(".sheet").first();
+  await expect(paper.locator("canvas")).toBeVisible({ timeout: 90_000 });
+  // The paper runs past the panel on both sides: its margins are out of sight.
+  await expect
+    .poll(async () => {
+      const [a, b] = [await paper.boundingBox(), await pdf.locator(".pages").boundingBox()];
+      return a!.x < b!.x && a!.x + a!.width > b!.x + b!.width;
+    })
+    .toBe(true);
+
+  await pdf.getByRole("button", { name: "Ara", exact: true }).click();
+  await page.keyboard.type("kar getirdi");
+  await expect(pdf.getByRole("search")).toContainText("1 / 1");
+  await expect(pdf.locator(".marks .now")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(pdf.getByRole("search")).toHaveCount(0);
+
+  await pdf.getByRole("button", { name: "Daha" }).click();
+  await pdf.getByRole("menuitemcheckbox", { name: "Gece renkleri" }).click();
+  await expect(pdf.locator(".pages")).toHaveClass(/invert/);
+  await expect(pdf.getByRole("menu")).toHaveCount(0);
+  await pdf.getByRole("button", { name: "Kapat" }).click();
+  await expect(pdf).toHaveCount(0);
+});
+
 test("the corkboard keeps cards, notes and threads where they are hung", async ({ site }) => {
   const path = site.play("ada", "kar-masali", PLAY.slice(0, PLAY.indexOf("\\begin{document}")) + SCENES);
   const page = await site.enter("ada");
