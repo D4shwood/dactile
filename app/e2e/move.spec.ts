@@ -9,7 +9,9 @@ const THREE = PLAY.replace(
 );
 const order = (path: string) => [...onDisk(path).matchAll(/^#(?:sahne|perde) (\S+)/gm)].map((m) => m[1].replace(",", ""));
 
-test("a scene dragged on the board goes where it is let go", async ({ site }) => {
+test("a scene dragged on the board goes where it is let go", async ({ site, wears }) => {
+  // The corkboard's cards hang anywhere, and leave the play's order alone.
+  test.skip(wears === "new", "the old look's board");
   const path = site.play("ada", "kar-masali", THREE);
   const page = await site.enter("ada");
   await page.getByRole("button", { name: /Kar Masalı.*Yazmaya devam/ }).click();

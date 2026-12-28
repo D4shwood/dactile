@@ -2,36 +2,36 @@
 
 Oyun bitince Dactile provaya da hazırlar.
 
-## Pano
+## Mantar pano
 
-**Ctrl+G** panoyu açar. Dactile Light'ta bir kez basmak yanda sahne şeridini,
-çabuk iki kez basmak tam ekran panoyu açar; Tab liste ve kartlar arasında geçer.
+**Ctrl+G** mantar panoyu açar: her sahne raptiyesinde bir karttır.
 
-![Pano](../board.png)
+![Mantar pano](../board.png)
 
-- ⏎ sahneye gider, `e` özetini yazar. Özet PDF'e girmez.
-- Alt+↑↓ sahneyi taşır. `m` alır, oklar yer seçer, ⏎ bırakır.
-- `j` sonrakiyle birleştirir; Alt+B yazarken sahneyi imleçten böler.
-- `n` gizli sahne açar: ⏎ ile yazıya açılana kadar PDF'e girmez.
-- `h` gizler, `t` oyunun çöpüne atar, `c` çöpü gösterir.
-
-Oturumun ilk taşımasından önce oyunun o anki hâli taslak olarak yanına saklanır.
+- Kartı istediğin yere sürükle. Oyundaki sıra değişmez; sahneyi oyunda taşımak için
+  yazının yanındaki listede sürükle.
+- Raptiyeden raptiyeye çekince ip olur. İpe tıklayınca üstüne yazar, rengini seçer,
+  kartların arkasına atarsın; tutup çekince sallanır.
+- Boş yere çift tıklamak ya da **+ Not** kendi notunu asar.
+- Raptiyeye tıklayınca sahnenin rengi ve özeti gelir. Özet PDF'e girmez.
+- Karta çift tıklamak sahneye götürür.
+- **Sade** aynı panonun mantarsız hâlidir.
 
 ## Dağıtım
 
-**F9** üç görünüm açar:
+**F9** ya da **Kişiler** kimin hangi sahnede olduğunu gösterir: sahneler
+uzunluklarınca geniştir, dolu çubuk konuşur, ince çizgi sahnededir ama konuşmaz.
 
-- **Dağıtım:** Roller, oyuncuları, replikleri, süreleri. Bir oyunun A ve B gibi
-  birden çok dağıtımı olabilir.
-- **Tablo:** Sahneler ve roller. ● konuşuyor, ○ sahnede ama sessiz. `x` CSV, `p`
-  yatay PDF yazar.
-- **Sayılar:** Rol, sahne ve perde uzunlukları. `w` dakikadaki kelime hızını ayarlar.
+- Oyuncuyu kişinin adının altına yaz. Bir oyunun A ve B gibi birden çok dağıtımı
+  olabilir.
+- Ada tıklayınca o kişinin kendi sayfası açılır.
+- Sağda herkesin repliği, süresi ve payı yazar.
 
 Oyuncu adları oyunun PDF'inde asla görünmez.
 
 ## Oyuncu kopyaları
 
-Dağıtımda `k` her oyuncuya ayrı PDF üretir (`oyun-kopyalar/` klasörüne):
+**Kişiler**'deki **Oyuncu kopyaları** her oyuncuya ayrı PDF üretir (`oyun-kopyalar/` klasörüne):
 
 | | |
 |---|---|
@@ -43,7 +43,7 @@ Kapakta oyuncunun adı, sahneleri ve sayfaları ile ne kadar konuştuğu yazar.
 
 ## Ezber
 
-Dağıtımda `z`: rolün her repliğinden önceki ipuçlarını gösterir, repliği gizler.
+Her kişinin yanındaki **Ezberle** rolün her repliğinden önceki ipuçlarını gösterir, repliği gizler.
 Boşluk önce kelimelerin baş harflerini, sonra tamamını gösterir, sonra ilerler.
 
 ## Notlar
@@ -78,22 +78,21 @@ Bir projenin oyununda notlar herkesindir, dosya taşımaya gerek kalmaz:
 - **Okurlar** da not düşer ve cevap yazar; kendi notlarını silebilirler. Notu
   kapatmak, gizlemek, arşivlemek ve düzeltmeyi uygulamak oyunu yazanlarındır.
 
-Dışarıdan gelen bir not dosyasını yüklemek (⇲) notları **birleştirir**: zaten
+Dışarıdan gelen bir not dosyasını yüklemek (**Daha › Dosyadan**) notları **birleştirir**: zaten
 olan not ikinci kez gelmez, yalnızca yeni cevapları eklenir. Aynı dosyayı iki
 kez yüklemek bir şey bozmaz.
 
-**Ctrl+N** paneli açar. Dactile Light'ta panelde:
+**Ctrl+N** notları açar, her biri kendi satırının yanında durur; **Alt+N** seçili yere
+yeni not başlatır. Notun kendi düğmeleri düzeltmesini uygular (`“yanlış” → doğru`;
+Ctrl+Z geri alır), cevap yazar, yapıldı der; **Daha** altında arşivler, gizler ya da
+siler. **Tümünü uygula** bütün düzeltmeleri birlikte yapar. Not listesindeyken tuşlar da
+çalışır: ↑↓ notlar arasında gezer, `n` yeni not, `r` cevap, ␣ yapıldı, `u` uygula,
+`h` gizle, `a` arşivle, Esc oyuna döner.
 
-| Tuş | |
-|---|---|
-| `p`, `i` | Yanıt yapıştır, dosyadan not al; numaralı her madde not olur |
-| `n` | Kendi notun |
-| ␣ | Tamam ya da yeniden açık |
-| `u` | Notun düzeltmesini uygula, `“yanlış” → doğru`; Ctrl+Z geri alır |
-| `g`, `U` | Bu kısmın ya da bütün notların düzeltmelerini birlikte uygula |
-| `r`, `e` | Yanıtla, düzenle |
-| `h`, `a`, `x` | Gizle, arşivle, sil (iki kez) |
-| `c`, `o` | Notlu PDF kopyası (`oyun - notlu.pdf`), aç |
-| `w` | Notlu Word kopyası: açık notlar Word yorumu olarak repliklerin yanında (`oyun - notlu.docx`), açılır |
+Üst satırdaki **Daha** altında:
+
+- **Panodan** ve **Dosyadan** dışarıdan not alır; numaralı her madde bir not olur.
+- **Notlu PDF**, açık notları kenarında gösteren bir kopyadır (`oyun - notlu.pdf`).
+- **Notlu Word**'de açık notlar Word yorumu olarak repliklerin yanındadır (`oyun - notlu.docx`).
 
 Notlar oyunu kendiliğinden değiştirmez.

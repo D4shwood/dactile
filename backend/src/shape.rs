@@ -131,11 +131,11 @@ pub struct LeftOff {
 }
 
 /// The few lines up to UTF-16 `at`, in its scene, or the scene's first ones
-/// when it is at the heading; with no `at`, the play's last.
+/// when it is at the heading; with no `at`, the play's first, where it opens.
 pub fn left_off(text: &str, at: Option<usize>) -> LeftOff {
     const LINES: usize = 3;
     let doc = Doc::new(text);
-    let to = at.map_or(text.len(), |a| byte_at(text, a));
+    let to = at.map_or(0, |a| byte_at(text, a));
     let scenes = &doc.outline.scenes;
     let starts = |s: &dactile::outline::Scene| doc.blocks[doc.body.start + s.block].span.start;
     // Before the first scene (the cover, a preface) it is the first.
@@ -238,7 +238,7 @@ mod tests {
         let l = left_off(PLAY, Some(at));
         assert!(l.scene.contains("Meydan"), "{}", l.scene);
         assert_eq!(l.lines[0].1, "Kar dinmeyecek bu gece.");
-        assert!(!left_off(PLAY, None).lines.is_empty());
+        assert!(left_off(PLAY, None).scene.contains("Değirmen"));
         assert!(left_off("", None).lines.is_empty());
     }
 }

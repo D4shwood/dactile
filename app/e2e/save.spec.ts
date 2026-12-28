@@ -1,6 +1,6 @@
 // What is written stays written.
 
-import { clickIn, expect, onDisk, PLAY, sheet, test, writeUnder } from "./site";
+import { clickIn, command, expect, onDisk, PLAY, sheet, test, writeUnder } from "./site";
 
 const resume = { name: /Kar Masalı.*Yazmaya devam/ };
 
@@ -26,7 +26,7 @@ test("leaving the play saves it without being asked", async ({ site }) => {
   const page = await site.enter("ada");
   await page.getByRole("button", resume).click();
   await writeUnder(page, "Rüzgâr açtı, kar getirdi.", "Kapat öyleyse.");
-  await page.getByRole("button", { name: "⌂" }).click();
+  await page.getByRole("button", { name: "⌂" }).or(page.getByTitle("Bütün oyunlar")).click();
   await expect(page.getByRole("button", { name: "Örnek oyun" })).toBeVisible();
   expect(onDisk(path)).toContain("\\ad Kapat öyleyse.\n");
 });
@@ -93,12 +93,12 @@ test("a direction from the ribbon goes in whole, on a line of its own or in a sp
   await page.getByRole("button", resume).click();
   await clickIn(page, "Kapıyı kim açık bıraktı?");
   await page.keyboard.press("End");
-  await page.getByRole("button", { name: /Eylem/ }).click();
+  await command(page, "Eylem");
   await page.keyboard.type("Işık {yavaşça} söner.", { delay: 60 });
   await clickIn(page, "Rüzgâr açtı");
   await page.keyboard.press("End");
   await page.keyboard.type(" ");
-  await page.getByRole("button", { name: /Replik içi/ }).click();
+  await command(page, "Replik içi");
   await page.keyboard.type("güler", { delay: 60 });
   await page.keyboard.press("Control+s");
   await expect.poll(() => onDisk(path)).toContain("güler}");

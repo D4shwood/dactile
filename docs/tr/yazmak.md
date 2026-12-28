@@ -21,11 +21,10 @@ Her kişinin bir adı ve bir kısaltması vardır:
 Bütün biçimler için [tiyatro sınıfı](tiyatro-sinifi.md#kişiler) sayfasına bak.
 
 Kişileri kişiler panelinden (**Ctrl+O**) yönetmek daha kolaydır: düzenleme,
-kısaltmayı her yerde değiştirme, sıralama, kişi kartları. Dactile Light'ta aynı
-panelde `m` iki kişiyi birleştirir, `b` birini seçtiğin sahnelerle ikiye ayırır,
-`g` yeni grup açar.
+kısaltmayı her yerde değiştirme, sıralama. Üstteki **Kişiler** herkesin sahnelerini
+uzunlukları kadar çizer; oradaki ada tıklayınca o kişinin kendi sayfası açılır.
 
-![Kişiler paneli](../cast.png)
+![Kişiler](../cast.png)
 
 ## Replik ve yönerge
 
@@ -35,7 +34,8 @@ panelde `m` iki kişiyi birleştirir, `b` birini seçtiğin sahnelerle ikiye ay�
 | `\sedo ` | Yönerge, `(Selin …)`, bu oyunda en çok kullanılan fiilleri önerir |
 | `\` | Öneri menüsü: kişiler (sahnedekiler önce), komutlar, makrolar |
 | `SELİN:` satır başında | SELİN'in repliği, adın herhangi bir biçimiyle |
-| Boş satırda Tab | Sıradaki konuşmacı: son konuşandan öncekinin adı soluk görünür |
+| Replikten sonra Enter | Cevap verenin repliği |
+| Replik başında Tab | Başka bir konuşan |
 | `((` | Replik içinde yönerge, `\ic{…}` |
 | Satır başında Ctrl+V | Dışarıdan yapıştırılan taslak: `AD: …` replik, `(…)` yönerge, `#…` başlık olur |
 
@@ -56,50 +56,58 @@ Satır başındaki `#` başlık menüsünü açar:
 
 Sahnede kim varsa başlığının altında kendiliğinden toplanır.
 
+## Ekran
+
+Üstte oyunun bölümleri (**Metin**, **Mantar pano**, **Kişiler**) ve yazarken
+kullanılanlar durur. **Daha**, ya da tek başına Alt, bütün komutları açar; orada
+arama da var.
+
+Sahneler solda liste, sağda şerittir; şeritte her sahne uzunluğu kadar yer tutar.
+Tıklayınca oraya gidersin. Listede sürüklenen sahne oyunda da taşınır, sağ tık renk
+verir.
+
+**Tek sahne** (F4) ötekileri gizler. **Ad üstte** adları sözün üstüne alır.
+
 ## Görünüm
 
-**F6** temayı değiştirir: kâğıt, sepya, gece, yüksek kontrast, koyu. Dactile'da
-Ayarlar'daki **Sürpriz yap** düğmesi her basışta yeni renkler üretir. Vurgu
-rengi, yazı tipi, boyut, satır aralığı ve sayfa genişliği de oradadır.
+**F6** gündüz ile gece arasında geçer. **Görünüm**'de ikisinin de temaları (üstüne
+gelince denenir), Noto Sans ya da Literata, yazı boyutu, satır aralığı ve sayfa
+genişliği vardır.
 
-![Tema seçimi ve Sürpriz yap](../look.png)
+![Görünüm](../look.png)
 
 **F7** A4 sayfa görünümüdür: sayfalar PDF'in kırıldığı yerde kırılır.
 
-## Tuşlar
+Dactile'ın şeritli eski görünümü de duruyor: **Daha › Eski görünüme dön** ya da
+Ayarlar'ın sonu. Dönüş yolu eski görünümün ayarlarındaki "Yeni görünüme geç".
 
-Her iki uygulamada:
+## Tuşlar
 
 | Tuş | |
 |---|---|
 | Ctrl+S | Kaydet (kendiliğinden de kaydeder) |
+| Alt, Ctrl+P | Bütün komutlar |
+| F1 | Tuşlar |
 | F2 | Bütün kaynak |
-| F3, F4, F8 | Daktilo, sahne odağı, geri kalanı soldur |
-| F5 | PDF derle |
-| F6, F7 | Tema, sayfa görünümü |
-| F9 | Dağıtım, tablo, sayılar |
-| Ctrl+G | Pano |
+| F3, F4, F8 | Daktilo, tek sahne, geri kalanı soldur |
+| F5, F12 | PDF derle; PDF yazının yanında |
+| F6, F7 | Gündüz ve gece, sayfa görünümü |
+| F9 | Kişiler ve dağıtım |
+| Ctrl+F | Bul ve değiştir |
+| Ctrl+G | Mantar pano |
 | Ctrl+K | Kişi ve komut menüsü |
-| Ctrl+N, Alt+N | Notlar paneli; seçili yere not |
-| Ctrl+O | Kişiler |
+| Ctrl+N, Alt+N | Notlar; seçili yere not |
+| Ctrl+O | Kişiler paneli |
 | Alt+E | Sahnenin özeti (PDF'e girmez) |
 | Alt+B, Alt+J | Sahneyi imleçte böl; sonrakiyle birleştir |
 | Alt+S | Yazım önerileri |
-
-Yalnızca Dactile'da: solda perde ve sahne listesi (tıklayınca oraya gider; Görünüm > Sahne listesi kapatır), **F12** PDF paneli (PDF'te bir yere tıklamak o satırı yazıda gösterir), **Ctrl + / − / 0** sayfa yakınlığı,
-**Ctrl+F1** şeridi katla, **Alt** şerit harfleri.
-
-Yalnızca Dactile Light'ta: **F10** şerit, **Ctrl+P** komut paleti, **F1**
-her tuşun ne yaptığını gösteren klavye.
+| Ctrl + / − / 0 | Sayfayı büyüt, küçült, eski hâline getir |
 
 ## Başlangıç ekranı
 
-Dactile'da **Shift** ve **Ctrl** birkaç oyunu seçer. Oyuna **sağ tıklamak** şunları
-açar: aç, adını değiştir, kopya, yeni taslak, dosya gezgininde göster, çöpe at.
-Kitap olan oyunlarda kitabın PDF'i de buradadır.
-
-Dactile Light'ta oyun listesinde `d` kopyalar, `f` yeni taslak açar, F2 adını
-değiştirir, `p` PDF'i açar. Del iki kez basılınca çöpe atar, `u` geri getirir.
-`?` bütün tuşları listeler.
+Bıraktığın oyun son sözleriyle en üstte, ötekiler altında durur. Oyuna **sağ
+tıklamak** şunları açar: aç, adını değiştir, kopya, yeni taslak, dosya gezgininde
+göster, çöpe at. Kitap olan oyunlarda kitabın PDF'i de buradadır. **Dosyalar** her
+oyunun taslaklarını, PDF'lerini ve kopyalarını gösterir.
 
 Taslaklar oyunun yanında durur: `kar-masali-0.2.tex`.

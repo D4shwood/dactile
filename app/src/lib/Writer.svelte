@@ -274,8 +274,12 @@
         const doc = view.state.doc;
         const text = doc.toString();
         // Together, so a heading and its scene's length say the same text.
-        const [v, p] = await Promise.all([api.view(text), modern ? api.sceneParts(text).catch(() => []) : []]);
-        parts = p;
+        // Not the first time: the page is source until it is read, and the
+        // lengths may come from a server.
+        const lengths = modern ? api.sceneParts(text).catch(() => []) : Promise.resolve([]);
+        if (currentView(view.state)) await lengths;
+        const v = await api.view(text);
+        void lengths.then((p) => view?.state.doc === doc && (parts = p));
         // Typed on meanwhile: the next one is on its way.
         sceneAlign = v.scene_align;
         heads = v.heads;
@@ -435,7 +439,7 @@
     board = false;
     casting = false;
     view.dispatch({ selection: { anchor: pos }, effects: EditorView.scrollIntoView(pos, { y: "start", yMargin: 60 }) });
-    view.focus();
+    toPage();
   }
 
   /// The scenes for F4, as the board sees them.
@@ -450,6 +454,7 @@
   async function openBoard() {
     cards = await api.board(view.state.doc.toString());
     board = !board;
+    if (!board) toPage();
   }
 
   /// What is done on the corkboard. A scene it needs an id for is given one
@@ -801,16 +806,22 @@
         }
         break;
     }
-    if (!["commands", "casting", "memorize", "find", "spelling", "search", "summary", "note-here", "notes-paste", "notes-file"].includes(id)) view.focus();
+    if (!["commands", "casting", "memorize", "find", "spelling", "search", "summary", "note-here", "notes-paste", "notes-file"].includes(id)) toPage();
+  }
+
+  /// The keyboard to the page: once it shows, if a board is closing over it.
+  function toPage() {
+    view.focus();
+    if (!view.hasFocus) void tick().then(() => view?.focus());
   }
 
   /// Closes what is open over the play, the topmost; false if nothing was.
   function closeTop(): boolean {
     if (help) return (help = ""), true;
     if (backstage) return (backstage = false), true;
-    if (board) return (board = false), true;
-    if (memo) return (memo = null), casting || view.focus(), true;
-    if (casting) return people?.back() || ((casting = false), view.focus()), true;
+    if (board) return (board = false), toPage(), true;
+    if (memo) return (memo = null), casting || toPage(), true;
+    if (casting) return people?.back() || ((casting = false), toPage()), true;
     if (notes.draft !== null || notes.pasting !== null) return (notes.draft = null), (notes.pasting = null), true;
     return false;
   }
@@ -1000,28 +1011,31 @@
     const text = view.state.doc;
     const left = modern ? placeIn(opened.path) : null;
     if (left !== null && left <= text.length) {
-      view.dispatch({ selection: { anchor: left }, effects: EditorView.scrollIntoView(left, { y: "center" }) });
+      view.dispatch({ selection: { anchor: left } });
       view.focus();
+      void bring(left, "center");
       return;
     }
     void api.view(text.toString()).then((v) => {
       if (!view) return;
       const first = v.blocks.find((b) => b.cls === "line" || b.cls === "scene");
       if (first && view.state.doc.eq(text)) view.dispatch({ selection: { anchor: first.to }, scrollIntoView: true });
-      if (first && rehearsing && modern) void fromTop(first.from);
+      if (first && modern) void bring(first.from, "start");
       view.focus();
     });
   }
 
-  /// The rehearsal opens on its first scene, past the cover: it is read
-  /// from there. Scrolled to once the page is drawn as a play, and its
-  /// heights are the ones it keeps.
-  async function fromTop(at: number) {
+  /// The page opened at `at`: scrolled to once it is drawn as a play, and
+  /// its heights are the ones it keeps.
+  async function bring(at: number, y: "start" | "center") {
     while (view && !currentView(view.state)) await new Promise(requestAnimationFrame);
     await document.fonts.ready;
+    const put = view?.state.selection.main.head;
     for (let i = 0; i < 3; i++) {
       await new Promise(requestAnimationFrame);
-      view?.dispatch({ effects: EditorView.scrollIntoView(at, { y: "start", yMargin: 40 }) });
+      // Gone elsewhere already: the page stays with them.
+      if (view?.state.selection.main.head !== put || at > view.state.doc.length) return;
+      view.dispatch({ effects: EditorView.scrollIntoView(at, { y, yMargin: 40 }) });
     }
   }
 
@@ -1237,7 +1251,7 @@
       {:else if board}
         <Board {tr} {cards} {move} open={at} close={() => (board = false)} summaries={sceneNotes} />
       {:else if memo}
-        <Memorize {tr} {modern} {memo} close={() => ((memo = null), casting || view.focus())} />
+        <Memorize {tr} {modern} {memo} close={() => ((memo = null), casting || toPage())} />
       {:else if casting}
         <Casting
           {tr}
@@ -1251,7 +1265,7 @@
           add={() => cast.add()}
           redo={(alias) => void cast.redo(alias)}
           asking={!!cast.form}
-          close={() => ((casting = false), view.focus())}
+          close={() => ((casting = false), toPage())}
         />
       {/if}
     </div>

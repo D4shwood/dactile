@@ -21,10 +21,10 @@ Each character has a name and an alias:
 Every form is on the [tiyatro class](tiyatro-class.md#characters) page.
 
 The cast panel (**Ctrl+O**) is the easier way: edit, rename an alias everywhere,
-order, character cards. In Dactile Light the same panel has `m` to merge two
-characters, `b` to split one by the scenes you pick, `g` for a new group.
+order. **Characters**, along the top, draws each one's scenes as long as they run;
+a name there opens that character's own page.
 
-![The cast panel](../cast.png)
+![The characters](../cast.png)
 
 ## Lines and directions
 
@@ -34,7 +34,8 @@ characters, `b` to split one by the scenes you pick, `g` for a new group.
 | `\sedo ` | A direction, `(Selin …)`, with the verbs this play uses most |
 | `\` | The suggestion menu: characters (those in the scene first), commands, macros |
 | `SELİN:` at a line's start | A line for SELİN, under any of the names |
-| Tab on an empty line | Who speaks next, shown faint: the one before the last speaker |
+| Enter after a line | The next line, for the one who answers |
+| Tab at a line's start | Another speaker |
 | `((` | A direction inside a line, `\ic{…}` |
 | Ctrl+V at a line's start | A pasted draft: `NAME: …` become lines, `(…)` directions, `#…` headings |
 
@@ -55,49 +56,57 @@ A `#` at a line's start opens the headings menu:
 
 Who appears in a scene gathers under its heading by itself.
 
+## The screen
+
+Along the top are the play's parts (**Text**, **Corkboard**, **Characters**) and what
+is used while writing. **More**, or Alt alone, has every command, with a search.
+
+The scenes stand on the left, and again as a strip down the right where each is as
+tall as it is long. A click goes there; dragged in the list, a scene moves in the
+play; a right click gives it a colour.
+
+**One scene** (F4) hides the others. **Names above** puts the names over the speech.
+
 ## The look
 
-**F6** changes the theme: paper, sepia, night, high contrast, dark. In Dactile,
-**Surprise me** under Settings makes new colours at every press. The accent, font,
-size, line spacing and page width are there too.
+**F6** goes between day and night. **Look** has the themes for each (pointing at one
+tries it), Noto Sans or Literata, and the text's size, spacing and width.
 
-![Themes and Surprise me](../look.png)
+![Look](../look.png)
 
 **F7** is the A4 page view: sheets break where the PDF breaks.
 
-## Keys
+The look Dactile had before, with its ribbon, is still there: **More › Back to the
+old look**, or the end of the settings. The way back is in its settings, "Switch to
+the new look".
 
-In both apps:
+## Keys
 
 | Key | |
 |---|---|
 | Ctrl+S | Save (it saves by itself anyway) |
+| Alt, Ctrl+P | Every command |
+| F1 | The keys |
 | F2 | All of the source |
-| F3, F4, F8 | Typewriter, scene focus, dim the rest |
-| F5 | Build the PDF |
-| F6, F7 | Theme, page view |
-| F9 | Casting, table, numbers |
-| Ctrl+G | The board |
+| F3, F4, F8 | Typewriter, one scene, dim the rest |
+| F5, F12 | Build the PDF; the PDF beside the writing |
+| F6, F7 | Day and night, page view |
+| F9 | Characters and casting |
+| Ctrl+F | Find and replace |
+| Ctrl+G | The corkboard |
 | Ctrl+K | Characters and commands |
-| Ctrl+N, Alt+N | Notes panel; a note on the selection |
+| Ctrl+N, Alt+N | Notes; a note on the selection |
 | Ctrl+O | The cast |
 | Alt+E | The scene's summary (never printed) |
 | Alt+B, Alt+J | Split the scene at the cursor; join it with the next |
 | Alt+S | Spelling suggestions |
-
-In Dactile only: the acts and scenes down the left (a click goes there; View > Scene list hides it), **F12** the PDF panel (a click in the PDF shows that line in the writing), **Ctrl + / − / 0** page zoom, **Ctrl+F1**
-fold the ribbon, **Alt** ribbon letters.
-
-In Dactile Light only: **F10** the ribbon, **Ctrl+P** the command palette, **F1**
-a keyboard that shows what each key does.
+| Ctrl + / − / 0 | The page larger, smaller, as it was |
 
 ## The start screen
 
-In Dactile, **Shift** and **Ctrl** choose several plays. A **right click** on a play
-gives open, rename, copy, new draft, show in the file manager and trash. For a
-book, its PDF is there too.
-
-In Dactile Light's list, `d` copies, `f` starts a new draft, F2 renames, `p` opens
-the PDF. Del pressed twice trashes, `u` brings back. `?` lists every key.
+The play you left off stands first, with its last lines; the others are under it. A
+**right click** on a play gives open, rename, copy, new draft, show in the file
+manager and trash. For a book, its PDF is there too. **Files** has each play's drafts,
+PDFs and copies.
 
 Drafts stand next to the play: `kar-masali-0.2.tex`.

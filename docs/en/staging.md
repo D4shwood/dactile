@@ -2,36 +2,36 @@
 
 Once the play is written, Dactile helps with rehearsals too.
 
-## The board
+## The corkboard
 
-**Ctrl+G** opens the board. In Dactile Light, once gives the scene strip beside the
-writing and twice quickly the full-screen board; Tab goes between list and cards.
+**Ctrl+G** opens the corkboard: each scene a card on its pin.
 
-![The board](../board.png)
+![The corkboard](../board.png)
 
-- ⏎ goes to the scene, `e` writes its summary. A summary is never printed.
-- Alt+↑↓ moves a scene. `m` picks it up, the arrows choose where, ⏎ puts it down.
-- `j` joins it with the next; Alt+B in the writer splits it at the cursor.
-- `n` opens a hidden scene: out of the PDF until ⏎ opens it to write in.
-- `h` hides, `t` moves to the play's trash, `c` shows the trash.
-
-Before a session's first move, the play as it was is kept as a draft beside it.
+- Drag a card anywhere. The play's order stays as it is; to move a scene in the
+  play, drag it in the list beside the writing.
+- Pull from pin to pin for a thread. Click a thread to write on it, colour it or put
+  it behind the cards; pull at it and it swings.
+- Double-click an empty place, or press **+ Note**, for a note of your own.
+- Click a pin for the scene's colour and summary. A summary is never printed.
+- Double-click a card to go to its scene.
+- **Plain** is the same board without the cork.
 
 ## Casting
 
-**F9** opens three views:
+**F9**, or **Characters**, shows who is in which scene: scenes as wide as they are
+long, a full bar where a character speaks, a thin line where they are silent.
 
-- **Casting:** Roles, their actors, lines and times. A play can have several
-  castings, an A and a B lineup.
-- **Table:** Scenes by roles. ● speaks, ○ on stage without a line. `x` writes CSV,
-  `p` a landscape PDF.
-- **Numbers:** Lengths by role, scene and act. `w` sets the pace in words a minute.
+- Write the actor under the character's name. A play can have several castings, an A
+  and a B lineup.
+- A name opens that character's own page.
+- On the right are each one's lines, time and share.
 
 Actors' names never reach the play's own PDF.
 
 ## Actor copies
 
-`k` under casting builds a PDF for each actor, in `oyun-kopyalar/`:
+Under **Characters**, **Actors' copies** builds a PDF for each actor, in `oyun-kopyalar/`:
 
 | | |
 |---|---|
@@ -43,7 +43,7 @@ The cover has the actor's name, their scenes with pages, and how much they say.
 
 ## Memorizing
 
-`z` under casting shows the cues before each of the role's lines and hides the line.
+**Memorize**, beside each character, shows the cues before each of the role's lines and hides the line.
 Space shows the first letters of its words, then all of it, then goes on.
 
 ## Notes
@@ -76,21 +76,19 @@ On a project's play the notes are everyone's, with no file to pass around:
 - **Readers** add notes and reply too, and delete their own. Closing, hiding and
   archiving notes, and applying corrections, are for those who write the play.
 
-Loading a notes file from elsewhere (⇲) **merges** it: a note already here doesn't
+Loading a notes file from elsewhere (**More › From a file**) **merges** it: a note already here doesn't
 come twice, only its new replies do. Loading the same file twice breaks nothing.
 
-**Ctrl+N** opens the panel. In Dactile Light:
+**Ctrl+N** opens the notes, each beside its line; **Alt+N** starts one on the selection.
+A note's own buttons apply its correction (`“wrong” → right`; Ctrl+Z undoes it), reply,
+mark it done, and under **More** archive, hide or delete it. **Apply all** makes every
+correction together. With the list of notes in hand, keys work too: ↑↓ go between them,
+`n` is a new one, `r` reply, ␣ done, `u` apply, `h` hide, `a` archive, Esc back to the play.
 
-| Key | |
-|---|---|
-| `p`, `i` | Paste a reply, take a file of notes; each numbered item is a note |
-| `n` | A note of your own |
-| ␣ | Done, or open again |
-| `u` | Make the note's correction, `“wrong” → right`; Ctrl+Z undoes it |
-| `g`, `U` | Apply the corrections of this part, or of all the notes, together |
-| `r`, `e` | Reply, edit |
-| `h`, `a`, `x` | Hide, archive, delete (twice) |
-| `c`, `o` | A PDF copy with the notes (`oyun - notlu.pdf`), open it |
-| `w` | A Word copy with the open notes as Word comments, beside their lines (`oyun - notlu.docx`), opened |
+Under the top line's **More**:
+
+- **Clipboard** and **From a file** take notes from elsewhere; each numbered item is a note.
+- **PDF with notes** is a copy with the open notes in its margin (`oyun - notlu.pdf`).
+- **Word with notes** has them as Word comments, beside their lines (`oyun - notlu.docx`).
 
 Nothing changes the play by itself.

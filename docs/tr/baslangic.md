@@ -4,8 +4,8 @@ Dactile sahne oyunu yazmak için bir uygulamadır. İki biçimi vardır:
 
 | | Komut | Nasıl çalışır |
 |---|---|---|
-| **Dactile** | `dactile` | Masaüstü uygulaması: sayfa, şerit ve fare |
-| **Dactile Light** | `dactile-light` | Aynı yazar, terminalde |
+| **Dactile** | `dactile` | Uygulamanın kendisi: masaüstünde ve tarayıcıda |
+| **Dactile Light** | `dactile-light` | Aynı yazıcının terminal sürümü; emekli, artık değişmiyor |
 
 İkisi de aynı oyunları, aynı ayarları kullanır. Oyun her zaman düz bir `.tex`
 dosyasıdır: başka bir TeX düzenleyicisinde de açılır, XeLaTeX ile derlenir.
@@ -35,7 +35,8 @@ cd dactile-light-*-x86_64-linux
 
 **İsteğe bağlı olanlar:**
 
-- **PDF için XeLaTeX:** `texlive-xetex` ve `texlive-latexextra`, ya da tam TeX Live.
+- **XeLaTeX:** `texlive-xetex` ve `texlive-latexextra`, ya da tam TeX Live. Masaüstünde
+  PDF için gerekmez; oyuncu kopyaları, notlu kopyalar ve kitaplar için gerekir.
 - **Yazım denetimi için Türkçe Hunspell sözlüğü:** Arch'ta `paru -S hunspell-tr`.
   Sözlük yoksa geri kalan her şey çalışır.
 
@@ -43,17 +44,18 @@ cd dactile-light-*-x86_64-linux
 
 ## İlk açılış
 
-İlk açılışta dil, oyunların duracağı klasör, adın ve öneri menüsünün nasıl
-açılacağı sorulur. Bunların hepsi sonradan Ayarlar'dan değişir.
+Henüz oyunun yoksa üç yol var: **Üç dakikada öğren** kısa bir oyun açar, içinde
+yazdıkça gösterir; **Yeni bir oyuna başla**; elindekini **İçe aktar**. Provayı
+istediğin an bırakırsın, Ayarlar › Yardım'dan yine açılır. Oyunların klasörü, adın ve
+dil de Ayarlar'dadır.
 
 ## İlk oyun
 
-1. Başlangıç ekranında boş oyunu, tek perdelik ya da üç perdelik iskeleti seç.
-   Dactile Light'ta aynısı: `dactile-light new "Kar Masalı"`.
+1. **Yeni oyun**'u seç: boş bir sayfa ya da hazır bir iskelet.
 2. Bir kişi ekle. Tanımlı olmayan bir kısaltma yazınca, örneğin `\se ` (ters
    bölü, kısaltma, boşluk), yeni kişi formu açılır.
 3. `#sahne` yaz, yeri ve zamanı doldur.
-4. Yazmaya başla:
+4. Yazmaya başla. Enter sözü karşıdakine verir, Tab konuşanı değiştirir:
 
 ```latex
 #sahne İç, Değirmen — Akşam
@@ -66,14 +68,14 @@ Dactile kendiliğinden kaydeder. Eski sürümleri de saklar.
 
 ## İlk PDF
 
-**F5** PDF'i oyunun yanına derler. Dactile'da **F12** PDF panelini açar.
-Komut satırından:
+**F5** PDF'i oyunun yanına derler ve yazının yanında gösterir.
+Dactile Light'ta komut satırından:
 
 ```sh
 dactile-light pdf oyun.tex --open
 ```
 
-Word belgesi için Dactile'da **Giriş › Word'e aktar ve aç**, Dactile Light'ta Ctrl+P
+Word belgesi için Dactile'da **Daha › Word'e aktar ve aç**, Dactile Light'ta Ctrl+P
 ile "Word'e aktar ve aç", komut satırında `dactile-light docx oyun.tex`. Belge oyunun
 yanına yazılır; başkasının aynı adlı belgesi ezilmez. Dipnotlar köşeli parantezle
 metinde kalır.

@@ -4,8 +4,8 @@ Dactile is an app for writing stage plays. It comes in two forms:
 
 | | Command | How it works |
 |---|---|---|
-| **Dactile** | `dactile` | A desktop app: a page, a ribbon and the mouse |
-| **Dactile Light** | `dactile-light` | The same writer, in a terminal |
+| **Dactile** | `dactile` | The app: on the desktop and in the browser |
+| **Dactile Light** | `dactile-light` | The same writer in a terminal, retired: no more changes |
 
 Both use the same plays and settings. A play is always a plain `.tex` file: it
 opens in any TeX editor and compiles with XeLaTeX.
@@ -35,7 +35,8 @@ cd dactile-light-*-x86_64-linux
 
 **Optional:**
 
-- **XeLaTeX for PDFs:** `texlive-xetex` and `texlive-latexextra`, or a full TeX Live.
+- **XeLaTeX:** `texlive-xetex` and `texlive-latexextra`, or a full TeX Live. The
+  desktop app makes PDFs without it; actors' copies, copies with notes and books need it.
 - **A Turkish Hunspell dictionary for spell checking:** on Arch,
   `paru -S hunspell-tr`. Everything else works without one.
 
@@ -43,17 +44,18 @@ cd dactile-light-*-x86_64-linux
 
 ## The first run
 
-The first run asks for the language, the folder your plays live in, your name,
-and how the suggestion menu opens. All of it can change later under Settings.
+With no plays yet, there are three ways to begin: **Learn it in three minutes**
+opens a short play that shows how it is done, as you write in it; **Start a new
+play**; **Import** one you have. Leave the lesson whenever you like; Settings › Help
+opens it again. The plays' folder, your name and the language are in the settings too.
 
 ## Your first play
 
-1. On the start screen, choose an empty play or a one-act or three-act skeleton.
-   In a terminal: `dactile-light new "Kar Masalı"`.
+1. Choose **New play**: a blank page, or a skeleton to fill.
 2. Add a character. Typing an alias nobody declared, such as `\se ` (backslash,
    alias, space), opens the new-character form.
 3. Type `#sahne` and fill in the place and time.
-4. Start writing:
+4. Start writing. Enter gives the answer to the other one; Tab changes who speaks:
 
 ```latex
 #sahne İç, Değirmen — Akşam
@@ -66,14 +68,14 @@ Dactile saves by itself and keeps earlier versions.
 
 ## Your first PDF
 
-**F5** builds the PDF next to the play. In Dactile, **F12** opens the PDF panel.
-From the command line:
+**F5** builds the PDF next to the play and shows it beside the writing.
+From the command line, in Dactile Light:
 
 ```sh
 dactile-light pdf oyun.tex --open
 ```
 
-For a Word document: **Home › Export and open in Word** in Dactile, "Export and open in Word" on Ctrl+P
+For a Word document: **More › Export and open in Word** in Dactile, "Export and open in Word" on Ctrl+P
 in Dactile Light, `dactile-light docx oyun.tex` on the command line. It lands next to
 the play; someone else's document of that name stays. Footnotes stay in the text, in
 brackets.

@@ -1,7 +1,7 @@
 // Writing as a person does it: keys, the menu, the ribbon, the clipboard.
 
 import type { Page } from "@playwright/test";
-import { clickIn, expect, onDisk, PLAY, sheet, type Site, test } from "./site";
+import { clickIn, command, expect, onDisk, PLAY, sheet, type Site, test } from "./site";
 
 async function open(site: Site) {
   const path = site.play("ada", "kar-masali");
@@ -126,7 +126,7 @@ test("formats go one in another, are seen, and come off one by one", async ({ si
   await expect(sheet(page)).not.toContainText("\\");
   await page.keyboard.press("Control+b");
   await saved(page, path, "getirdi. \\textit{\\underline{Soğuk}}\n");
-  await page.getByTitle("Biçimi temizle").first().click();
+  await command(page, "Biçimi temizle");
   await saved(page, path, "getirdi. Soğuk\n");
 });
 
@@ -137,7 +137,7 @@ test("pasted text reads as it did, by the key and by the ribbon", async ({ site 
   await endOf(page, "Kapıyı kim açık bıraktı?");
   await page.keyboard.press("Control+v");
   await endOf(page, "Rüzgâr açtı");
-  await page.getByRole("button", { name: /Yapıştır/ }).click();
+  await command(page, "Yapıştır");
   await expect(page.locator(".cm-content")).toContainText("getirdi. ");
   await saved(page, path, "getirdi. \\%20 \\& \\#1\n");
   expect(onDisk(path)).toContain("bıraktı? \\%20 \\& \\#1\n");
@@ -147,7 +147,7 @@ test("a pasted note is applied and saved from the notes", async ({ site }) => {
   const { path, page } = await open(site);
   await clickIn(page, "Kapıyı kim açık bıraktı?");
   await page.keyboard.press("Control+n");
-  await page.getByTitle("Panodan yapıştır").click();
+  await command(page, "Panodan");
   await page.getByPlaceholder("Kimden (Claude, Atölye…)").fill("Atölye");
   await page.locator("aside.notes textarea").fill("1: “Kapıyı kim açık bıraktı?” → “Kapıyı kim açtı?”");
   await page.getByRole("button", { name: "Notlara çevir" }).click();

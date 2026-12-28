@@ -612,7 +612,7 @@ fn change(cfg: &mut Config, key: &str, value: &serde_json::Value) -> anyhow::Res
         "scene_list_width" => cfg.scene_list_width = value.as_u64().unwrap_or(0).min(1000) as u16,
         "line_numbers" => cfg.line_numbers = value.as_bool().unwrap_or(true),
         "toolbar" => cfg.toolbar = one_of(value, &["ribbon", "slim"]),
-        "screen" => cfg.screen = one_of(value, &["classic", "new"]),
+        "screen" => cfg.screen = one_of(value, &["new", "classic"]),
         "tone" => cfg.tone = one_of(value, &["auto", "day", "night", "own"]),
         "day_theme" => cfg.day_theme = value.as_str().unwrap_or("").to_string(),
         "night_theme" => cfg.night_theme = value.as_str().unwrap_or("").to_string(),

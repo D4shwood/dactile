@@ -62,7 +62,27 @@ function freePort(): Promise<number> {
   });
 }
 
-async function start(browser: Browser): Promise<{ site: Site; stop: () => Promise<void> }> {
+/// The look everyone in a test has: the one they get by themselves, or the
+/// old one chosen in the settings.
+export interface Wears {
+  wears: "new" | "classic";
+}
+
+/// A setting changed as the interface does it.
+export async function set(page: Page, key: string, value: string | boolean) {
+  const status = await page.evaluate(
+    ([key, value]) =>
+      fetch("/api/call/set_setting", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-dactile": "1" },
+        body: JSON.stringify({ key, value }),
+      }).then((r) => r.status),
+    [key, value],
+  );
+  expect(status).toBe(200);
+}
+
+async function start(browser: Browser, wears: Wears["wears"]): Promise<{ site: Site; stop: () => Promise<void> }> {
   for (const f of [GATE, WEB]) if (!existsSync(f)) throw new Error(`${f} is not there: npm run e2e builds it`);
   const root = mkdtempSync(join(tmpdir(), "dactile-e2e-"));
   const home = join(root, "site");
@@ -127,7 +147,14 @@ async function start(browser: Browser): Promise<{ site: Site; stop: () => Promis
       await page.getByLabel("Kullanıcı adı ya da e-posta").fill(who);
       await page.getByLabel("Parola", { exact: true }).fill(password(who));
       await page.getByRole("button", { name: "Gir", exact: true }).click();
-      await expect(page.getByRole("button", { name: "Örnek oyun" })).toBeVisible();
+      const home = page.getByRole("button", { name: "Örnek oyun" });
+      await expect(home).toBeVisible();
+      if (wears === "classic") {
+        await set(page, "screen", wears);
+        await page.reload();
+        await expect(home).toBeVisible();
+      }
+      await expect(page.locator("html")).toHaveAttribute("data-screen", wears);
       return page;
     },
     play(who, name, text = PLAY) {
@@ -141,9 +168,10 @@ async function start(browser: Browser): Promise<{ site: Site; stop: () => Promis
   return { site, stop };
 }
 
-export const test = base.extend<{ site: Site }>({
-  site: async ({ browser }, use) => {
-    const { site, stop } = await start(browser);
+export const test = base.extend<{ site: Site } & Wears>({
+  wears: ["new", { option: true }],
+  site: async ({ browser, wears }, use) => {
+    const { site, stop } = await start(browser, wears);
     await use(site);
     for (const c of browser.contexts()) await c.close();
     await stop();
@@ -152,6 +180,21 @@ export const test = base.extend<{ site: Site }>({
 
 /// The play's text on the page.
 export const sheet = (page: Page) => page.locator(".cm-content");
+
+/// A command by its name, wherever the look keeps it: under "Daha", or on the
+/// ribbon, in the tab `tab` when it isn't the open one.
+export async function command(page: Page, name: string, tab?: string) {
+  // Which look it is shows once the play is open.
+  await expect(sheet(page)).toBeVisible();
+  const more = page.locator("header .more > button");
+  if (await more.isVisible()) {
+    await more.click();
+    await page.getByRole("dialog", { name: "Bütün komutlar" }).getByRole("button", { name }).first().click();
+    return;
+  }
+  if (tab) await page.getByRole("navigation").getByRole("button", { name: tab, exact: true }).click();
+  await page.getByRole("button", { name }).or(page.getByTitle(name)).first().click();
+}
 
 /// The cursor put in the line that says `text`. A play just opened scrolls to
 /// its first scene, and a click meanwhile can land a line off: once more then.

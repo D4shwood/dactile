@@ -29,8 +29,7 @@ async function together(site: Site, how: "Sırayla" | "Birlikte") {
 
   const open = async (page: Page) => {
     await page.goto(site.url);
-    await page.getByRole("tab", { name: /Kış Oyunları/ }).click();
-    await page.getByRole("button", { name: /Kar Masalı/ }).last().dblclick();
+    await page.getByRole("button", { name: /Kar Masalı.*Yazmaya devam/ }).click();
     await expect(page.locator("footer.status")).toContainText("canlı");
   };
   await open(ada);

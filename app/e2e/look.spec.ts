@@ -2,22 +2,11 @@
 
 import { writeFileSync } from "node:fs";
 import { type Locator, type Page } from "@playwright/test";
-import { clickIn, expect, onDisk, PLAY, sheet, test } from "./site";
+import { clickIn, expect, onDisk, PLAY, set, sheet, test } from "./site";
 
 /// Settings changed as the interface does it, then the page opened again.
 async function wear(page: Page, settings: Record<string, string | boolean>) {
-  for (const [key, value] of Object.entries(settings)) {
-    const status = await page.evaluate(
-      ([key, value]) =>
-        fetch("/api/call/set_setting", {
-          method: "POST",
-          headers: { "content-type": "application/json", "x-dactile": "1" },
-          body: JSON.stringify({ key, value }),
-        }).then((r) => r.status),
-      [key, value],
-    );
-    expect(status).toBe(200);
-  }
+  for (const [key, value] of Object.entries(settings)) await set(page, key, value);
   await page.reload();
   await expect(page.getByRole("button", { name: "Örnek oyun" })).toBeVisible();
 }
@@ -31,10 +20,8 @@ const loaded = (page: Page) =>
 
 test("the new look brings its font and follows the system's day and night", async ({ site }) => {
   const page = await site.enter("ada");
-  expect(await loaded(page)).toEqual([]);
-  const old = await style(page, "--page");
-
-  await wear(page, { screen: "new" });
+  // It is there without being chosen.
+  await expect(page.locator("html")).toHaveAttribute("data-screen", "new");
   expect(await loaded(page)).toContain("Dactile Sans");
   const day = await style(page, "--page");
   await page.emulateMedia({ colorScheme: "dark" });
@@ -45,15 +32,17 @@ test("the new look brings its font and follows the system's day and night", asyn
   expect(await loaded(page)).toContain("Dactile Literata");
   expect(await style(page, "--page")).toBe(day);
 
+  // The old look is one setting away, with its own colours, and so is the way back.
   await wear(page, { screen: "classic" });
   expect(await loaded(page)).toEqual([]);
-  expect(await style(page, "--page")).toBe(old);
+  await wear(page, { screen: "new" });
+  expect(await style(page, "--page")).toBe(day);
 });
 
 test("the new look writes, and every command is under More", async ({ site }) => {
   const path = site.play("ada", "kar-masali");
   const page = await site.enter("ada");
-  await wear(page, { screen: "new", tone: "night" });
+  await wear(page, { tone: "night" });
   await page.getByRole("button", { name: /Kar Masalı.*Yazmaya devam/ }).click();
 
   // What is said is marked where the cursor is; the name before it is not.
@@ -79,6 +68,13 @@ test("the new look writes, and every command is under More", async ({ site }) =>
   await expect(page.locator(".board .card").first()).toBeVisible();
   await page.getByRole("button", { name: "Kişiler", exact: true }).click();
   await expect(page.locator(".board")).toHaveCount(0);
+  // Back on the page, the keyboard is the play's again.
+  for (const back of [() => page.getByRole("button", { name: "Metin" }).click(), () => page.keyboard.press("Control+g")]) {
+    await back();
+    await expect(sheet(page)).toBeFocused();
+    await page.getByRole("button", { name: "Mantar pano" }).click();
+    await expect(sheet(page)).toBeHidden();
+  }
   await page.getByRole("button", { name: "Metin" }).click();
   await expect(sheet(page)).toBeVisible();
   await page.getByRole("button", { name: "Gündüz" }).click();
@@ -113,7 +109,7 @@ test("the start screen, the scene list and the map draw the play's scenes", asyn
   const path = site.play("ada", "kar-masali", PLAY.slice(0, PLAY.indexOf("\\begin{document}")) + SCENES);
   site.play("ada", "ikinci", PLAY.replace("Kar Masalı", "İkinci Oyun"));
   const page = await site.enter("ada");
-  await wear(page, { screen: "new", tone: "day" });
+  await wear(page, { tone: "day" });
   await page.getByRole("button", { name: /Kar Masalı/ }).click();
 
   // Each scene once in the list and once on the map; the longer the taller.
@@ -161,7 +157,7 @@ test("the start screen, the scene list and the map draw the play's scenes", asyn
 test("one scene shows alone, and what is hidden is safe", async ({ site }) => {
   const path = site.play("ada", "kar-masali", PLAY.slice(0, PLAY.indexOf("\\begin{document}")) + SCENES);
   const page = await site.enter("ada");
-  await wear(page, { screen: "new", tone: "day" });
+  await wear(page, { tone: "day" });
   await page.getByRole("button", { name: /Kar Masalı.*Yazmaya devam/ }).click();
   const text = page.locator(".cm-content");
   const near = page.locator(".near");
@@ -238,7 +234,7 @@ test("notes stand beside their lines, and a word on the page picks its own", asy
 `,
   );
   const page = await site.enter("ada");
-  await wear(page, { screen: "new", tone: "day" });
+  await wear(page, { tone: "day" });
   await page.getByRole("button", { name: /Kar Masalı.*Yazmaya devam/ }).click();
   await page.getByRole("button", { name: /^Notlar/ }).click();
   const note = (who: string) => page.locator("aside.notes article", { hasText: who });
@@ -284,7 +280,7 @@ test("the PDF opens on its words, and is searched on one line", async ({ site })
   test.setTimeout(120_000);
   site.play("ada", "kar-masali");
   const page = await site.enter("ada");
-  await wear(page, { screen: "new", tone: "day" });
+  await wear(page, { tone: "day" });
   await page.getByRole("button", { name: /Kar Masalı.*Yazmaya devam/ }).click();
   await page.getByRole("button", { name: "PDF", exact: true }).click();
   const pdf = page.locator("aside.pdf");
@@ -329,7 +325,7 @@ test("the PDF opens on its words, and is searched on one line", async ({ site })
 test("the corkboard keeps cards, notes and threads where they are hung", async ({ site }) => {
   const path = site.play("ada", "kar-masali", PLAY.slice(0, PLAY.indexOf("\\begin{document}")) + SCENES);
   const page = await site.enter("ada");
-  await wear(page, { screen: "new", tone: "night" });
+  await wear(page, { tone: "night" });
   const board = async () => {
     await page.getByRole("button", { name: /Kar Masalı.*Yazmaya devam/ }).click();
     await page.getByRole("button", { name: "Mantar pano" }).click();
@@ -426,7 +422,7 @@ test("the corkboard keeps cards, notes and threads where they are hung", async (
 test("a thread on the corkboard is pulled by hand and swings back", async ({ site }) => {
   site.play("ada", "kar-masali", PLAY.slice(0, PLAY.indexOf("\\begin{document}")) + SCENES);
   const page = await site.enter("ada");
-  await wear(page, { screen: "new", tone: "day" });
+  await wear(page, { tone: "day" });
   await page.getByRole("button", { name: /Kar Masalı.*Yazmaya devam/ }).click();
   await page.getByRole("button", { name: "Mantar pano" }).click();
   const middle = async (l: Locator) => {
@@ -474,7 +470,7 @@ test("a thread on the corkboard is pulled by hand and swings back", async ({ sit
 test("the characters stand against the scenes, as long as those run", async ({ site }) => {
   site.play("ada", "kar-masali", PLAY.slice(0, PLAY.indexOf("\\begin{document}")) + SCENES);
   const page = await site.enter("ada");
-  await wear(page, { screen: "new", tone: "day" });
+  await wear(page, { tone: "day" });
   await page.getByRole("button", { name: /Kar Masalı.*Yazmaya devam/ }).click();
   await page.getByRole("button", { name: "Kişiler", exact: true }).click();
   const chart = page.getByRole("table");
@@ -500,7 +496,7 @@ test("a character's page opens from the chart and stays beside the play", async 
   const path = site.play("ada", "kar-masali", PLAY.slice(0, PLAY.indexOf("\\begin{document}")) + SCENES);
   const before = onDisk(path);
   const page = await site.enter("ada");
-  await wear(page, { screen: "new", tone: "day" });
+  await wear(page, { tone: "day" });
   await page.getByRole("button", { name: /Kar Masalı.*Yazmaya devam/ }).click();
   await page.getByRole("button", { name: "Kişiler", exact: true }).click();
   const names = page.getByRole("table").getByRole("rowheader");
@@ -529,7 +525,7 @@ test("a character's page opens from the chart and stays beside the play", async 
 
 test("a play is started and set up in the new look", async ({ site }) => {
   const page = await site.enter("ada");
-  await wear(page, { screen: "new", tone: "day" });
+  await wear(page, { tone: "day" });
   await page.getByRole("button", { name: "Yeni bir oyuna başla" }).click();
   await expect(page.getByLabel("Adı ne?")).toBeFocused();
   await page.keyboard.type("Kar Masalı");
@@ -552,7 +548,7 @@ test("a play is started and set up in the new look", async ({ site }) => {
 test("a role is learnt with the buttons as with the keys", async ({ site }) => {
   site.play("ada", "kar-masali");
   const page = await site.enter("ada");
-  await wear(page, { screen: "new", tone: "day" });
+  await wear(page, { tone: "day" });
   await page.getByRole("button", { name: /Kar Masalı.*Yazmaya devam/ }).click();
   await page.getByRole("button", { name: "Kişiler", exact: true }).click();
   await page.getByRole("button", { name: "Ezberle" }).first().click();
@@ -567,7 +563,7 @@ test("a role is learnt with the buttons as with the keys", async ({ site }) => {
 
 test("a text is brought in on the new look's import screen", async ({ site }) => {
   const page = await site.enter("ada");
-  await wear(page, { screen: "new", tone: "day" });
+  await wear(page, { tone: "day" });
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "İçe aktar" }).click();
   const text = "KAR MASALI\n\nSAHNE 1\n\nADA: Kapıyı kim açık bıraktı?\nBARAN: Rüzgâr açtı.\nADA: Kilidi de mi?\nBARAN: Kilidi de.\n";
@@ -580,7 +576,7 @@ test("a text is brought in on the new look's import screen", async ({ site }) =>
 test("a theme is tried by pointing, and day and night keep their own", async ({ site }) => {
   const path = site.play("ada", "kar-masali");
   const page = await site.enter("ada");
-  await wear(page, { screen: "new", tone: "day" });
+  await wear(page, { tone: "day" });
   await page.getByRole("button", { name: /Kar Masalı.*Yazmaya devam/ }).click();
   await clickIn(page, "Rüzgâr açtı");
   await page.getByRole("button", { name: "Görünüm", exact: true }).click();
@@ -624,7 +620,7 @@ test("a theme is tried by pointing, and day and night keep their own", async ({ 
 
 test("the screen goes from white to black slowly, but at once without animations", async ({ site }) => {
   const page = await site.enter("ada");
-  await wear(page, { screen: "new", tone: "day" });
+  await wear(page, { tone: "day" });
   /// The page's brightness, frame by frame, once the night is pressed.
   const steps = (press: string) =>
     page.evaluate(async (press) => {
@@ -651,7 +647,7 @@ test("the screen goes from white to black slowly, but at once without animations
 test("the cover is written beside its page, a line's look under it", async ({ site }) => {
   const play = site.play("ada", "kar-masali");
   const page = await site.enter("ada");
-  await wear(page, { screen: "new", tone: "day" });
+  await wear(page, { tone: "day" });
   await page.getByRole("button", { name: /Kar Masalı.*Yazmaya devam/ }).last().click();
   await page.locator(".cm-cover-part").first().click();
   const panel = page.locator("aside.beside");
@@ -684,7 +680,7 @@ test("the cover is written beside its page, a line's look under it", async ({ si
 test("the settings are kept as they are changed, on the start screen and beside the page", async ({ site }) => {
   site.play("ada", "kar-masali");
   const page = await site.enter("ada");
-  await wear(page, { screen: "new", tone: "day" });
+  await wear(page, { tone: "day" });
   await page.getByRole("button", { name: "Ayarlar" }).click();
   await page.getByLabel("Yazar", { exact: true }).fill("Örnek Yazar");
   await page.getByLabel("Yazar", { exact: true }).press("Tab");
@@ -714,12 +710,12 @@ test("the settings are kept as they are changed, on the start screen and beside 
   await page.reload();
   await page.getByRole("button", { name: "Ayarlar" }).click();
   await page.getByRole("button", { name: "Eskisine dön" }).click();
-  await expect(page.getByLabel(/Yeni görünümü dene/)).not.toBeChecked();
+  await expect(page.getByLabel(/Yeni görünüme geç/)).not.toBeChecked();
 });
 
 test("someone with no plays learns it inside the rehearsal", async ({ site }) => {
   const page = await site.enter("ada");
-  await wear(page, { screen: "new", tone: "day" });
+  await wear(page, { tone: "day" });
   await page.getByRole("button", { name: "Üç dakikada öğren" }).click();
   const told = page.getByRole("complementary", { name: "Prova" });
   await expect(told).toContainText("Baran'a bir şey söylet");

@@ -239,7 +239,7 @@
     {#if !signedIn}
       <input bind:value={me} list="note-authors" placeholder={l("Kimden", "From")} aria-label={l("Kimden", "From")} />
     {/if}
-    <textarea bind:value={draft} rows="3" {@attach takesFocus} placeholder={l("“alıntı” ve not", "“quote” and the note")}></textarea>
+    <textarea bind:value={draft} rows="3" {@attach (box) => box.focus({ preventScroll: true })} placeholder={l("“alıntı” ve not", "“quote” and the note")}></textarea>
     <div class="deeds">
       <button class="ui-btn small primary">{l("Ekle", "Add")}</button>
       <button type="button" onclick={() => (draft = null)}>{l("Vazgeç", "Cancel")}</button>
@@ -444,10 +444,14 @@
   .stand {
     position: absolute;
     inset: 0 0 auto;
-    visibility: hidden;
+    /* Not `visibility`: what is written there takes the keyboard before it
+       has its place. */
+    opacity: 0;
+    pointer-events: none;
   }
   .stand.set {
-    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
     transition: transform 0.15s ease-out;
   }
   .empty,

@@ -202,7 +202,7 @@ impl Default for Config {
             ribbon_folded: false,
             ribbon_height: 0,
             toolbar: "ribbon".into(),
-            screen: "classic".into(),
+            screen: "new".into(),
             tone: "auto".into(),
             day_theme: String::new(),
             night_theme: String::new(),
