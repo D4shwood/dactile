@@ -218,7 +218,7 @@ fn length(s: &str) -> Option<String> {
 }
 
 /// The preamble's commands this reads, and those that ask for nothing here.
-const KNOWN: [&str; 30] = [
+pub(crate) const KNOWN: [&str; 30] = [
     "documentclass",
     "title",
     "author",
@@ -252,7 +252,7 @@ const KNOWN: [&str; 30] = [
 ];
 
 /// The class's words a play can put its own in place of (`\renewcommand`).
-const WORDS: [(&str, &str); 19] = [
+pub(crate) const WORDS: [(&str, &str); 19] = [
     ("casttitlename", "KİŞİLER"),
     ("prefacename", "ÖNSÖZ"),
     ("notesname", "REJİSÖRE NOTLAR"),
@@ -935,7 +935,7 @@ impl Writer<'_> {
 }
 
 /// Where the group that holds `from` closes, or `to` if none does before it.
-fn group_end(text: &str, from: usize, to: usize) -> usize {
+pub(crate) fn group_end(text: &str, from: usize, to: usize) -> usize {
     let mut depth = 0;
     for (i, c) in text[from..to].char_indices() {
         match c {

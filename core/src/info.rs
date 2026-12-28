@@ -195,7 +195,7 @@ pub struct PartLook {
 }
 
 impl PartLook {
-    fn line(&self) -> String {
+    pub(crate) fn line(&self) -> String {
         [
             ("align", &self.align),
             ("size", &self.size),

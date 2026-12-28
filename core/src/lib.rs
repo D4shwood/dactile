@@ -11,6 +11,7 @@ pub mod casting;
 pub mod check;
 pub mod complete;
 pub mod config;
+pub mod dakt;
 pub mod file;
 pub mod guide;
 pub mod import;
