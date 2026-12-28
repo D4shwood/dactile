@@ -4,9 +4,12 @@
   import { api, type Opened, type PlaySettings, type Preview } from "./api";
   import { BACKSTAGE } from "./ribbon";
   import { onMount } from "svelte";
+  import SidePanel from "./SidePanel.svelte";
 
   let {
     tr,
+    modern,
+    readOnly,
     opened,
     page = $bindable(),
     text,
@@ -16,6 +19,9 @@
     close,
   }: {
     tr: boolean;
+    /// The new look: the three pages as one, beside the play.
+    modern: boolean;
+    readOnly: boolean;
     opened: Opened;
     /// "info", "settings" or "template".
     page: string;
@@ -40,7 +46,7 @@
   let templateName = $state("");
 
   $effect(() => {
-    if (page === "settings") void api.playSettings().then((s) => (playSettings = s));
+    if (modern || page === "settings") void api.playSettings().then((s) => (playSettings = s));
   });
 
   async function setWpm(wpm: number | null) {
@@ -69,6 +75,53 @@
   }
 </script>
 
+{#if modern}
+  <SidePanel {tr} title={info?.title || opened.name} {close}>
+    <div class="beside">
+      {#if info?.author}<p>{info.author}</p>{/if}
+      <h3>{l("Dosya", "File")}</h3>
+      <p>{opened.path}</p>
+      {#if playSettings?.parent}
+        <h3>{l("Taslağı olduğu oyun", "A draft of")}</h3>
+        <p>{playSettings.parent}</p>
+      {/if}
+      {#if playSettings}
+        <h3>{l("Konuşma hızı", "Pace")}</h3>
+        <p>
+          <input
+            type="number"
+            min="30"
+            max="400"
+            aria-label={l("Dakikada kelime", "Words a minute")}
+            disabled={readOnly}
+            value={playSettings.wpm ?? playSettings.default_wpm}
+            onchange={(e) => setWpm(Number(e.currentTarget.value))}
+          />
+          {l("kelime, dakikada", "words a minute")}
+          {#if playSettings.wpm !== null && !readOnly}
+            <button onclick={() => setWpm(null)}>{l(`${playSettings.default_wpm} olsun`, `Back to ${playSettings.default_wpm}`)}</button>
+          {/if}
+        </p>
+        <small>{l("Süreler buna göre hesaplanır.", "The times follow it.")}</small>
+        <h3>{l("Oyunun sözlüğü", "The play's dictionary")}</h3>
+        {#if playSettings.words.length === 0}
+          <small>{l("Henüz kelime yok. Yazım menüsünden eklenen kelimeler burada durur.", "No words yet. Those added from the spelling menu are kept here.")}</small>
+        {/if}
+        <ul>
+          {#each playSettings.words as w (w)}
+            <li><span>{w}</span>{#if !readOnly}<button aria-label={l(`${w}: sözlükten çıkar`, `${w}: take it out`)} onclick={() => unlearn(w)}>{l("Çıkar", "Remove")}</button>{/if}</li>
+          {/each}
+        </ul>
+      {/if}
+      <h3>{l("Şablon olarak kaydet", "Save as a template")}</h3>
+      <form onsubmit={(e) => (e.preventDefault(), void saveTemplate())}>
+        <input bind:value={templateName} aria-label={l("Şablon adı", "Template name")} placeholder={l("Şablon adı", "Template name")} {@attach (el) => { if (page === "template") el.focus(); }} />
+        <button disabled={!templateName.trim()}>{l("Kaydet", "Save")}</button>
+      </form>
+      <small>{l("Kapağı, kişileri, perdeleri ve sahneleri kalır; replikleri kalmaz. Yeni oyun açarken seçersin.", "Its cover, cast, acts and scenes stay; its lines don't. Choose it when starting a new play.")}</small>
+    </div>
+  </SidePanel>
+{:else}
   <div class="backstage">
     <nav>
       <button class="back" onclick={close}>← {l("Geri", "Back")}</button>
@@ -155,8 +208,81 @@
       {/if}
     </section>
   </div>
+{/if}
 
 <style>
+  .beside h3 {
+    margin: 24px 0 4px;
+    color: var(--chrome-muted);
+    font: 14px/1.45 var(--sans);
+  }
+  .beside {
+    font-size: 15px;
+  }
+  .beside p {
+    margin: 0;
+    overflow-wrap: anywhere;
+    user-select: text;
+  }
+  .beside small {
+    display: block;
+    margin-top: 6px;
+    color: var(--chrome-muted);
+    font-size: 13px;
+  }
+  .beside form {
+    display: flex;
+    gap: 12px;
+  }
+  .beside input {
+    flex: 1;
+    min-width: 0;
+    padding: 6px 8px;
+    color: var(--chrome-fg);
+    font: inherit;
+    background: none;
+    border: 1px solid var(--chrome-line);
+    border-radius: 0;
+  }
+  .beside input[type="number"] {
+    width: 5em;
+    margin-right: 4px;
+  }
+  .beside input:focus {
+    border-color: var(--chrome-fg);
+    outline: none;
+  }
+  .beside button {
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    text-decoration: underline;
+    text-decoration-color: var(--chrome-muted);
+    text-underline-offset: 3px;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+  .beside button:disabled {
+    color: var(--chrome-muted);
+    text-decoration: none;
+    cursor: default;
+  }
+  .beside button:focus-visible {
+    outline: 2px solid var(--chrome-fg);
+    outline-offset: 2px;
+  }
+  .beside ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .beside li {
+    display: flex;
+    justify-content: space-between;
+    padding: 5px 0;
+    border-bottom: 1px solid var(--chrome-line);
+  }
   .words {
     display: flex;
     flex-wrap: wrap;

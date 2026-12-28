@@ -456,3 +456,30 @@ body {
   border-color: var(--chrome-fg);
   box-shadow: none;
 }
+:root[data-screen="new"] :is(.ui-dialog, .ask, .notice) .ui-btn {
+  min-height: 34px;
+  padding: 6px 14px;
+  font-size: 14px;
+}
+:root[data-screen="new"] .ui-dialog textarea.ui-field {
+  font: 15px/1.5 var(--sans);
+}
+/* A question and a notice, the same way. */
+:root[data-screen="new"] :is(.ask, .notice) {
+  color: var(--chrome-fg);
+  font: 14px/1.45 var(--sans);
+  background: var(--page);
+  border: 1px solid var(--chrome-fg);
+}
+:root[data-screen="new"] .ask {
+  gap: 10px;
+  max-width: min(380px, calc(100vw - 16px));
+  padding: 16px 18px 14px;
+}
+:root[data-screen="new"] .ask strong {
+  font-size: 16px;
+}
+:root[data-screen="new"] .notice.warn {
+  color: var(--warn);
+  border-color: var(--warn);
+}

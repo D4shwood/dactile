@@ -19,6 +19,7 @@
   import { localPlays } from "./site/desk";
   import { applyLook, lookSeed, pickLook } from "./look";
   import Plays from "./Plays.svelte";
+  import NewPlay from "./NewPlay.svelte";
   import Temporary from "./Temporary.svelte";
   import { getVersion } from "@tauri-apps/api/app";
 
@@ -504,8 +505,7 @@
     {/snippet}
 
     {#if section === "home" && modern}
-      {@render makeForm()}
-      {#if error && !making}<p class="error">{error}</p>{/if}
+      {#if error}<p class="error">{error}</p>{/if}
       <Plays
         {tr}
         last={filter ? null : (recentPlays[0] ?? null)}
@@ -536,7 +536,7 @@
         </p>
       {/if}
       <div class="more">
-        <button onclick={() => (section = "new")}>{l("Yeni bir oyuna başla", "Start a new play")}</button>
+        <button onclick={() => ((error = ""), (section = "new"))}>{l("Yeni bir oyuna başla", "Start a new play")}</button>
         <button onclick={importFile} title=".docx .odt .pdf .md .txt">{l("İçe aktar", "Import")}</button>
         <button onclick={browse} title={l("bir .tex dosyası", "a .tex file")}>{l("Dosya aç", "Open a file")}</button>
         <button onclick={example} title={l("bir kopyası, oynamak için", "a copy to play with")}>{l("Örnek oyun", "Example play")}</button>
@@ -624,7 +624,17 @@
       {/if}
     {/if}
 
-    {#if section === "new"}
+    {#if section === "new" && modern}
+      <NewPlay
+        {tr}
+        templates={home.templates}
+        into={into?.name ?? null}
+        asks={DETAILS}
+        last={home.settings.cover_last ?? {}}
+        {error}
+        create={(t, name, d) => ((making = t), (title = name), (details = d), void create())}
+      />
+    {:else if section === "new"}
       <h1>{l("Yeni oyun", "New play")}</h1>
       <div class="tiles">
         {#each home.templates as t}

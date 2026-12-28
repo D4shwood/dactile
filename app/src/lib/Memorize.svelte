@@ -5,7 +5,7 @@
   import { onMount, tick, untrack } from "svelte";
   import type { Memo } from "./api";
 
-  let { tr, memo: start, close }: { tr: boolean; memo: Memo; close: () => void } = $props();
+  let { tr, modern = false, memo: start, close }: { tr: boolean; modern?: boolean; memo: Memo; close: () => void } = $props();
 
   // Read once: the role doesn't change under it, and the parent lets go
   // of it on closing.
@@ -31,23 +31,35 @@
     ended = false;
   }
 
-  function onkey(e: KeyboardEvent) {
+  function more() {
     const next = ours[k + 1];
+    if (shown < 2) shown++;
+    else if (next !== undefined) to(next);
+    else ended = true;
+  }
+  function skip() {
+    if (ours[k + 1] !== undefined) to(ours[k + 1]);
+  }
+  function before() {
+    if (k > 0) to(ours[k - 1]);
+  }
+
+  function onkey(e: KeyboardEvent) {
+    // On a button, Space and Enter press it.
+    if ((e.key === " " || e.key === "Enter") && e.target instanceof HTMLButtonElement) return;
     switch (e.key) {
       case " ":
       case "Enter":
-        if (shown < 2) shown++;
-        else if (next !== undefined) to(next);
-        else ended = true;
+        more();
         break;
       case "ArrowDown":
       case "ArrowRight":
-        if (next !== undefined) to(next);
+        skip();
         break;
       case "Backspace":
       case "ArrowUp":
       case "ArrowLeft":
-        if (k > 0) to(ours[k - 1]);
+        before();
         break;
       default:
         return;
@@ -67,13 +79,13 @@
 
 <svelte:window onkeydown={onkey} />
 
-<div class="memo" tabindex="-1" bind:this={root}>
+<div class={["memo", { modern }]} tabindex="-1" bind:this={root}>
   <div class="head">
-    <strong>{l("Ezber", "Memorize")}</strong>
-    <span>{memo.who}</span>
-    {#if ours.length}<span class="muted">{k + 1}/{ours.length}</span>{/if}
+    {#if !modern}<strong>{l("Ezber", "Memorize")}</strong>{/if}
+    <span class="whose">{memo.who}</span>
+    {#if ours.length}<span class="muted">{modern ? l(`${ours.length} replikten ${k + 1}.`, `line ${k + 1} of ${ours.length}`) : `${k + 1}/${ours.length}`}</span>{/if}
     <span class="grow"></span>
-    <button onclick={close}>{l("Kapat", "Close")} · Esc</button>
+    <button onclick={close}>{l("Kapat", "Close")}{modern ? "" : " · Esc"}</button>
   </div>
   {#if ours.length === 0}
     <p class="empty">{l("Bu rolün repliği yok.", "This role has no lines.")}</p>
@@ -91,7 +103,17 @@
     </div>
   {/if}
   <div class="keys">
-    {#if ended}
+    {#if modern}
+      {#if ours.length}
+        <!-- Pressed with the mouse, the keys stay with the play. -->
+        <button class="next" title={l("Boşluk", "Space")} disabled={ended} onmousedown={(e) => e.preventDefault()} onclick={more}>
+          {shown === 0 ? l("İlk harfleri göster", "Show the first letters") : shown === 1 ? l("Hepsini göster", "Show it all") : l("Sıradaki replik", "The next line")}
+        </button>
+        <button disabled={k === 0} onmousedown={(e) => e.preventDefault()} onclick={before}>{l("Önceki", "Back")}</button>
+        <button disabled={k + 1 >= ours.length} onmousedown={(e) => e.preventDefault()} onclick={skip}>{l("Atla", "Skip")}</button>
+        <span class={["muted", { hint: !ended }]}>{ended ? l("Rolün sonu.", "The end of the role.") : l("Boşluk tuşu da ilerletir.", "Space goes on too.")}</span>
+      {/if}
+    {:else if ended}
       {l("Rolün sonu. Esc kapatır.", "The end of the role. Esc closes.")}
     {:else if shown === 0}
       {l("Boşluk ilk harfler · ⌫ önceki · ↓ atla · Esc kapat", "Space first letters · ⌫ back · ↓ skip · Esc close")}
@@ -184,5 +206,121 @@
     border-top: 1px solid var(--chrome-line);
     font-size: 12px;
     color: var(--chrome-muted);
+  }
+
+  /* The new look: the play's own page, the line being asked marked on it. */
+  .modern {
+    font: 15px/1.45 var(--sans);
+    background: var(--page);
+  }
+  .modern .head,
+  .modern .keys {
+    gap: 8px 20px;
+    padding: 14px max(20px, calc((100% - 760px) / 2));
+    border: 0;
+  }
+  .modern .whose {
+    font-size: 20px;
+    font-weight: 700;
+  }
+  .modern .muted {
+    font-size: 14px;
+  }
+  .modern button {
+    padding: 6px 0;
+    color: var(--chrome-fg);
+    font: inherit;
+    background: none;
+    border: 0;
+    border-radius: 0;
+  }
+  .modern button:disabled {
+    color: var(--chrome-muted);
+    opacity: 0.6;
+    cursor: default;
+  }
+  .modern button:focus-visible {
+    outline: 2px solid var(--chrome-fg);
+    outline-offset: 2px;
+  }
+  .modern .cues {
+    padding: 8px max(20px, calc((100% - 760px) / 2)) 24px;
+  }
+  .modern .column {
+    max-width: none;
+    font: var(--page-size) / var(--line-spacing) var(--page-font);
+  }
+  .modern .column p {
+    margin: 0 0 0.35em;
+    padding-left: 6.5em;
+  }
+  .modern p b {
+    float: left;
+    width: 7em;
+    margin: 0 0 0 -7.9em;
+    padding-top: 0.12em;
+    overflow: hidden;
+    font-size: 0.82em;
+    letter-spacing: 0;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .modern .column .heading {
+    margin-top: 1.2em;
+    color: var(--fg);
+    font-size: 1.2em;
+    /* Its own size, the same edge. */
+    padding-left: calc(6.5em / 1.2);
+  }
+  .modern .direction {
+    font-style: normal;
+  }
+  .modern .column .asked {
+    padding-block: 0.3em;
+    color: var(--fg);
+    font-weight: 400;
+    background: var(--marker);
+    border: 0;
+  }
+  .modern .asked b {
+    margin-left: -7.6em;
+  }
+  .modern .keys {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    padding-block: 14px 24px;
+    font-size: 15px;
+    border-top: 1px solid var(--chrome-line);
+  }
+  .modern .next {
+    padding: 8px 18px;
+    color: var(--on-claret);
+    font-weight: 700;
+    background: var(--claret);
+  }
+  .modern .next:disabled {
+    color: var(--on-claret);
+  }
+  @media (max-width: 720px) {
+    .modern .column p,
+    .modern .column .heading {
+      padding-left: 0;
+    }
+    .modern p b,
+    .modern .asked b {
+      display: block;
+      float: none;
+      width: auto;
+      margin: 0;
+    }
+    .modern .column .asked {
+      padding-inline: 8px;
+    }
+  }
+  @media (pointer: coarse) {
+    .modern .hint {
+      display: none;
+    }
   }
 </style>

@@ -527,6 +527,56 @@ test("a character's page opens from the chart and stays beside the play", async 
   await expect(page.getByLabel("Ne istiyor?")).toHaveValue("Kar durmadan gitmek.");
 });
 
+test("a play is started and set up in the new look", async ({ site }) => {
+  const page = await site.enter("ada");
+  await wear(page, { screen: "new", tone: "day" });
+  await page.getByRole("button", { name: "Yeni bir oyuna başla" }).click();
+  await expect(page.getByLabel("Adı ne?")).toBeFocused();
+  await page.keyboard.type("Kar Masalı");
+  await page.getByText("Tek perdelik").click();
+  await page.getByRole("button", { name: "Oluştur" }).click();
+  await expect(sheet(page)).toContainText("Kar Masalı");
+
+  // The play's own settings stand beside it; Esc closes them.
+  await page.getByRole("button", { name: "Daha", exact: true }).click();
+  await page.getByText("Oyun ayarları", { exact: true }).first().click();
+  const panel = page.getByRole("complementary", { name: "Kar Masalı" });
+  await panel.getByLabel("Dakikada kelime").fill("150");
+  await page.keyboard.press("Tab");
+  await expect(panel.getByRole("button", { name: "130 olsun" })).toBeVisible();
+  await expect(sheet(page)).toBeVisible();
+  await panel.getByRole("button", { name: "Kapat" }).click();
+  await expect(panel).toHaveCount(0);
+});
+
+test("a role is learnt with the buttons as with the keys", async ({ site }) => {
+  site.play("ada", "kar-masali");
+  const page = await site.enter("ada");
+  await wear(page, { screen: "new", tone: "day" });
+  await page.getByRole("button", { name: /Kar Masalı.*Yazmaya devam/ }).click();
+  await page.getByRole("button", { name: "Kişiler", exact: true }).click();
+  await page.getByRole("button", { name: "Ezberle" }).first().click();
+  const asked = page.locator(".memo .asked");
+  await expect(asked).not.toContainText("Kapıyı kim");
+  await page.getByRole("button", { name: "İlk harfleri göster" }).click();
+  await page.keyboard.press(" ");
+  await expect(asked).toContainText("Kapıyı kim açık bıraktı?");
+  await page.getByRole("button", { name: "Kapat" }).click();
+  await expect(page.getByRole("table")).toBeVisible();
+});
+
+test("a text is brought in on the new look's import screen", async ({ site }) => {
+  const page = await site.enter("ada");
+  await wear(page, { screen: "new", tone: "day" });
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "İçe aktar" }).click();
+  const text = "KAR MASALI\n\nSAHNE 1\n\nADA: Kapıyı kim açık bıraktı?\nBARAN: Rüzgâr açtı.\nADA: Kilidi de mi?\nBARAN: Kilidi de.\n";
+  await (await chooser).setFiles({ name: "kar.txt", mimeType: "text/plain", buffer: Buffer.from(text) });
+  await expect(page.getByLabel("Başlık", { exact: true })).toHaveValue("KAR MASALI");
+  await page.getByRole("button", { name: "Oyunu oluştur" }).click();
+  await expect(sheet(page)).toContainText("Rüzgâr açtı.");
+});
+
 test("a theme is tried by pointing, and day and night keep their own", async ({ site }) => {
   const path = site.play("ada", "kar-masali");
   const page = await site.enter("ada");

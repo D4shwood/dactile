@@ -285,7 +285,8 @@
     if (play > 0) {
       const p = parts.find((x) => x.from === play);
       if (p) sel = { a: p.from, b: p.from };
-      void show(play);
+      // On a phone the document is under the fields, which come first.
+      if (!matchMedia("(max-width: 860px)").matches) void show(play);
     }
   });
 
@@ -531,6 +532,7 @@
             </div>
             <div class="toolrow">
               <span class="lbl">{l("Oyun", "Play")}</span>
+              <span class="row">
               <button onclick={startHere}>{l("Oyun buradan başlıyor", "The play starts here")}</button>
             <button
               title={l("Seçili paragraflar sahne başlığı sayılır", "The chosen paragraphs count as scene headings")}
@@ -558,6 +560,7 @@
                 <button onclick={() => (naming = null)}>{l("Vazgeç", "Cancel")}</button>
               </span>
             {/if}
+              </span>
             </div>
           {:else}
             <span class="muted">{l("Bir paragrafa ya da soldaki bir bölüme tıkla; Shift ile toplu seç.", "Click a paragraph or a part on the left; Shift chooses many.")}</span>
@@ -1136,5 +1139,290 @@
   }
   .plain {
     color: var(--muted);
+  }
+
+  /* The new look: flat and in plain words; the play's own paragraphs in
+     full ink, the rest faint, what is chosen marked. */
+  :global(:root[data-screen="new"]) .import {
+    --edge: var(--chrome-line);
+    font: 15px/1.45 var(--sans);
+    background: var(--page);
+
+    & .head {
+      gap: 8px 20px;
+      flex-wrap: wrap;
+      padding: 10px 20px;
+    }
+    & .head strong {
+      color: var(--chrome-fg);
+      font: 700 15px var(--sans);
+    }
+    & :is(.muted, .file) {
+      font-size: 14px;
+    }
+    & :is(h2, h3) {
+      color: var(--chrome-fg);
+      font: 700 17px/1.3 var(--sans);
+      letter-spacing: 0;
+      text-transform: none;
+    }
+    & h2 {
+      font-size: 24px;
+    }
+    & h3 {
+      margin: 28px 0 8px;
+    }
+    & :is(button, select, input, textarea) {
+      font-size: 14px;
+      background: none;
+      border-color: var(--edge);
+      border-radius: 0;
+    }
+    & :is(input, textarea):focus {
+      border-color: var(--chrome-fg);
+      outline: none;
+    }
+    & select {
+      background: var(--page);
+    }
+    & label {
+      font-size: 14px;
+    }
+    & button:hover:not(:disabled) {
+      border-color: var(--chrome-fg);
+      background: none;
+    }
+    & :is(button, select):focus-visible {
+      outline-color: var(--chrome-fg);
+    }
+    & .ghost,
+    & .ghost:hover:not(:disabled) {
+      padding-inline: 0;
+      color: var(--chrome-muted);
+      border-color: transparent;
+    }
+    & .ghost:hover:not(:disabled) {
+      color: var(--chrome-fg);
+    }
+    & .primary,
+    & .primary:hover:not(:disabled) {
+      padding: 7px 16px;
+      font-weight: 700;
+      background: var(--claret);
+      border-color: var(--claret);
+    }
+    & .bookopts {
+      padding: 0;
+      background: none;
+      border: 0;
+    }
+    & .bookopts label,
+    & .onward {
+      font-size: 14px;
+    }
+    & .volume tbody tr:hover {
+      background: none;
+    }
+    & .volume .name:hover {
+      background: none;
+    }
+    & .guess {
+      padding: 0;
+      color: var(--chrome-muted);
+      font-size: 13px;
+      border: 0;
+    }
+    & .left {
+      padding: 24px 24px 48px 20px;
+    }
+    & .stats {
+      gap: 4px 20px;
+      margin-top: 20px;
+    }
+    & .stats li {
+      padding: 0;
+      font-size: 14px;
+      background: none;
+    }
+    & .stats .warn b {
+      color: var(--warn);
+    }
+    & .parts {
+      border: solid var(--edge);
+      border-width: 1px 0;
+      border-radius: 0;
+    }
+    & .part {
+      grid-template-columns: 100px 78px minmax(0, 1fr) 40px;
+      padding: 6px 4px;
+      border: 0;
+    }
+    & .part .muted {
+      font-size: 13px;
+    }
+    & .part:not(.play) b {
+      font-weight: 400;
+    }
+    & .part:hover {
+      background: var(--chrome-2);
+    }
+    & .part.on {
+      background: var(--marker);
+    }
+    & .part > :last-child {
+      text-align: right;
+    }
+    & th {
+      font-size: 13px;
+      font-weight: 400;
+    }
+    & .who {
+      font-size: 15px;
+    }
+    & .left :is(th, td):first-child {
+      padding-left: 0;
+    }
+    & .left :is(th, td):last-child {
+      padding-right: 0;
+    }
+    & .sample {
+      font-size: 13px;
+    }
+    & .acts :is(select, button) {
+      padding: 3px 6px;
+      font-size: 13px;
+    }
+    & tbody .acts > * {
+      opacity: 1;
+      color: var(--chrome-muted);
+    }
+    & tr:hover .acts > * {
+      color: var(--chrome-fg);
+    }
+    & .tabs {
+      gap: 8px 20px;
+      padding: 0 24px;
+      font-size: 15px;
+    }
+    & .seg {
+      gap: 20px;
+      padding: 0;
+      background: none;
+    }
+    & .seg button {
+      padding: 10px 0;
+      font-size: 15px;
+      border: 0;
+    }
+    & .seg .on {
+      color: var(--chrome-fg);
+      font-weight: 700;
+      background: none;
+      box-shadow: inset 0 -4px var(--mark);
+    }
+    & .tools {
+      padding: 14px 24px;
+    }
+    & .toolrow {
+      gap: 6px 16px;
+    }
+    & .toolrow .row {
+      gap: 6px 16px;
+    }
+    & .lbl {
+      width: 72px;
+      font-size: 14px;
+    }
+    & .toolrow button:not(.primary) {
+      padding: 2px 0;
+      font-size: 14px;
+      text-decoration: underline;
+      text-decoration-color: var(--chrome-muted);
+      text-underline-offset: 3px;
+      border: 0;
+    }
+    & .toolrow button:not(.primary):hover {
+      text-decoration-color: var(--mark);
+      text-decoration-thickness: 3px;
+    }
+    & .tag.play {
+      color: var(--chrome-fg);
+      font-weight: 700;
+    }
+    & .doc,
+    & .column {
+      font: 16px/1.55 var(--page-font);
+    }
+    & .doc p {
+      padding: 2px 10px;
+      border: 0;
+    }
+    & .doc p.on {
+      background: var(--marker);
+    }
+    & .pageno {
+      font: 13px var(--sans);
+      letter-spacing: 0;
+      border-bottom-style: solid;
+      border-bottom-color: var(--edge);
+    }
+    & .castlist {
+      padding: 20px 24px;
+    }
+    & .castlist textarea {
+      padding: 12px;
+      font: 15px/1.6 var(--sans);
+    }
+    & .syntax pre {
+      padding: 0;
+      font: 14px/1.6 var(--sans);
+      background: none;
+    }
+    & :is(.act, .scene, .section) {
+      color: var(--fg);
+    }
+    & .direction {
+      font-style: normal;
+    }
+    & .error {
+      padding: 10px 20px;
+      color: var(--danger);
+      font-size: 14px;
+      background: none;
+      border-bottom: 1px solid var(--danger);
+    }
+  }
+  /* On a phone, one under the other. */
+  @media (max-width: 860px) {
+    .body {
+      display: block;
+      overflow: auto;
+    }
+    .left {
+      overflow: visible;
+    }
+    .right {
+      height: 85vh;
+      border-top: 1px solid var(--chrome-line);
+      border-left: 0;
+    }
+    .left .who {
+      min-width: 0;
+    }
+    .left .sample {
+      max-width: 34vw;
+    }
+    .tabs .grow {
+      display: none;
+    }
+    .what {
+      max-width: 60vw;
+    }
+    .info {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .volume {
+      padding-inline: 16px;
+    }
   }
 </style>

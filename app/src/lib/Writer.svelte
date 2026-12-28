@@ -820,6 +820,12 @@
     }
   }
 
+  // Beside the page there is room for one: another opened takes its place.
+  $effect(() => {
+    void side;
+    untrack(() => modern && (backstage = false));
+  });
+
   function openBackstage(p = "info") {
     backstage = true;
     page = p;
@@ -1144,7 +1150,7 @@
     />
   {/if}
 
-  <main class={["body", { split: side !== "", noted: modern && ["notes", "cover", "look"].includes(side) }]} style={side === "pdf" && pdfShown ? `--pdf-col:${pdfShown}px` : ""}>
+  <main class={["body", { split: side !== "" || (backstage && modern), noted: modern && (backstage || ["notes", "cover", "look"].includes(side)) }]} style={side === "pdf" && pdfShown && !(backstage && modern) ? `--pdf-col:${pdfShown}px` : ""}>
     <div class={["left", { listed: listed && sceneList, railed: listed && !sceneList, mapped }]} style:--list-w="{sceneListWidth || 220}px">
       {#if listed}
         <SceneList
@@ -1205,7 +1211,7 @@
       {:else if board}
         <Board {tr} {cards} {move} open={at} close={() => (board = false)} summaries={sceneNotes} />
       {:else if memo}
-        <Memorize {tr} {memo} close={() => ((memo = null), casting || view.focus())} />
+        <Memorize {tr} {modern} {memo} close={() => ((memo = null), casting || view.focus())} />
       {:else if casting}
         <Casting
           {tr}
@@ -1223,7 +1229,9 @@
         />
       {/if}
     </div>
-    {#if side === "pdf"}
+    {#if backstage && modern}
+      <Backstage {tr} {modern} readOnly={locked} {opened} bind:page text={() => view.state.doc.toString()} {say} recheck={() => recheck(view)} {key} close={() => ((backstage = false), view.focus())} />
+    {:else if side === "pdf"}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div
         class="pdf-edge"
@@ -1384,8 +1392,8 @@
     resetZoom={() => look.setZoom(100)}
   />
 
-  {#if backstage}
-    <Backstage {tr} {opened} bind:page text={() => view.state.doc.toString()} {say} recheck={() => recheck(view)} {key} close={() => (backstage = false)} />
+  {#if backstage && !modern}
+    <Backstage {tr} {modern} readOnly={locked} {opened} bind:page text={() => view.state.doc.toString()} {say} recheck={() => recheck(view)} {key} close={() => ((backstage = false), view.focus())} />
   {/if}
 
   {#if cast.form}
