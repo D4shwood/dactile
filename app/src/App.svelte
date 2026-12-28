@@ -6,6 +6,7 @@
   import Writer from "./lib/Writer.svelte";
   import Ask from "./lib/Ask.svelte";
   import { isOnSite, SITE_OUT, siteUpdate, siteUpdateInstall, useSite } from "./lib/site/desk";
+  import { openFrom } from "./lib/opening";
   import { notify } from "./lib/asking.svelte";
 
   let home = $state<Home | null>(null);
@@ -30,6 +31,7 @@
       const play = await api.open(path);
       // The play's language may differ from the home screen's.
       if (home) home.settings = await api.settings();
+      openFrom(path);
       opened = play;
       session++;
     } catch (e) {

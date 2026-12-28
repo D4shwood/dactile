@@ -14,6 +14,7 @@
   import { readAnew, readIn } from "./reader";
   import { direction, speakerAt, speakerIs, extensions, insertSnippet, typeBackslash, coverClicked, openCover, pasteText, wrapSelection, unwrapSelection, setNumbers, setSource } from "./editor";
   import { centre } from "./band";
+  import { arrived } from "./opening";
   import { between, daktExtensions, directionNow, headingNow, insertNow, isDakt, openNames, plainNow, speakerIsNow, speakerOf } from "./dakt";
   import { blockAt, currentView, setView } from "./pageView";
   import type { Act } from "./ribbon";
@@ -1097,12 +1098,13 @@
       return;
     }
     // A new play: from its title on.
-    if (dakt && opened.text.startsWith("\n")) return view.focus();
+    if (dakt && opened.text.startsWith("\n")) return view.focus(), arrived();
     void (dakt ? api.page : api.view)(text.toString()).then((v) => {
       if (!view) return;
       const first = v.blocks.find((b) => b.cls === "line" || b.cls === "scene");
       if (first && view.state.doc.eq(text)) view.dispatch({ selection: { anchor: first.to }, scrollIntoView: true });
       if (first && modern) void bring(first.from, "start");
+      else arrived();
       view.focus();
     });
   }
@@ -1110,6 +1112,11 @@
   /// The page opened at `at`: scrolled to once it is drawn as a play, and
   /// its heights are the ones it keeps.
   async function bring(at: number, y: "start" | "center") {
+    await scrolled(at, y);
+    arrived();
+  }
+
+  async function scrolled(at: number, y: "start" | "center") {
     while (view && !currentView(view.state)) await new Promise(requestAnimationFrame);
     await document.fonts.ready;
     const put = view?.state.selection.main.head;

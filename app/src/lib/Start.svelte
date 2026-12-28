@@ -581,7 +581,7 @@
       {/if}
       <div class={["more", { few: !everyPlay.length && !projects.length }]}>
         {#if everyPlay.length || projects.length}
-          <button class="first" onclick={() => ((error = ""), (section = "new"))}>{l("Yeni bir oyuna başla", "Start a new play")}</button>
+          <button class="first" onclick={() => void begin()}>{l("Yeni bir oyuna başla", "Start a new play")}</button>
           <button onclick={importFile} title=".docx .odt .pdf .md .txt">{l("İçe aktar", "Import")}</button>
         {/if}
         <button onclick={browse} title={l("bir .dakt ya da .tex dosyası", "a .dakt or .tex file")}>{l("Dosya aç", "Open a file")}</button>

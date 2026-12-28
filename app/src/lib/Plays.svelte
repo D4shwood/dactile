@@ -60,12 +60,12 @@
 
 {#if last}
   {const p = $derived(last)}
-  <section class="last">
-    <h1>{p.title}</h1>
+  <section class="last" data-play={p.path}>
+    <h1 data-title>{p.title}</h1>
     {@render shape(p, 1)}
     {#if left}
       {#each left.lines as [who, said], i (i)}
-        <p class={{ dir: !who }}><b>{who}</b><span>{who ? said : `(${said})`}</span></p>
+        <p class={{ dir: !who }} data-line><b>{who}</b><span>{who ? said : `(${said})`}</span></p>
       {/each}
     {/if}
     <div class="go">
@@ -79,8 +79,8 @@
 
 {@render shelves()}
 {#each plays as p (p.path)}
-  <button class="play" style:padding-left="{p.depth * 28}px" onclick={() => open(p.path)} oncontextmenu={(e) => menu(p, e)}>
-    <b>{p.title}{#if p.draft}<em>{p.draft}</em>{/if}{#if p.book}<em>{l("kitap", "book")}</em>{/if}</b>
+  <button class="play" data-play={p.path} style:padding-left="{p.depth * 28}px" onclick={() => open(p.path)} oncontextmenu={(e) => menu(p, e)}>
+    <b><span data-title>{p.title}</span>{#if p.draft}<em>{p.draft}</em>{/if}{#if p.book}<em>{l("kitap", "book")}</em>{/if}</b>
     <span class="t">{p.minutes} {l("dk", "min")}</span>
     {#if p.shape.length}{@render shape(p, Math.max(0.02, secs(p) / longest))}{/if}
     <span class="t">{when(p.modified)}</span>
@@ -175,6 +175,9 @@
   .play b {
     font: 700 26px/1.2 var(--sans);
     overflow-wrap: anywhere;
+  }
+  .play [data-title] {
+    display: inline-block;
   }
   .play:hover b {
     text-decoration: underline;
