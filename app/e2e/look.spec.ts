@@ -750,7 +750,7 @@ test("someone with no plays learns it inside the rehearsal", async ({ site }) =>
   // Left midway, it is gone on with from there.
   await expect(asked).toContainText("nasıl söylüyor", { timeout: 20_000 });
   await page.getByRole("button", { name: "prova", exact: true }).click();
-  await page.getByRole("button", { name: "Oyunlar" }).click();
+  await page.getByRole("button", { name: "Oyunlar", exact: true }).click();
   await page.getByRole("button", { name: "Üç dakikada öğren" }).or(page.getByRole("button", { name: /Prova.*Yazmaya devam/ })).first().click();
   await expect(asked).toContainText("nasıl söylüyor");
   // The cursor is on the line that waits.
@@ -764,7 +764,7 @@ test("someone with no plays learns it inside the rehearsal", async ({ site }) =>
   await expect(page.getByLabel("Adı ne?")).toBeFocused();
 
   // Behind them: opened again, nothing is asked; from the settings a new one is.
-  await page.getByRole("button", { name: "Oyunlar" }).click();
+  await page.getByRole("button", { name: "Oyunlar", exact: true }).click();
   await page.getByRole("button", { name: /Prova.*Yazmaya devam/ }).click();
   await expect(sheet(page)).toBeVisible();
   await expect(asked).toHaveCount(0);
