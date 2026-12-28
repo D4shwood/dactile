@@ -14,7 +14,7 @@ export default defineConfig<Wears>({
   reporter: "list",
   projects: [
     { name: "new" },
-    { name: "old", use: { wears: "classic" }, testIgnore: "look.spec.ts" },
+    { name: "old", use: { wears: "classic" }, testIgnore: ["look.spec.ts", "dakt.spec.ts"] },
   ],
   use: { browserName: "chromium", trace: "retain-on-failure", screenshot: "only-on-failure" },
 });

@@ -10,9 +10,12 @@
   import { redo, selectAll, undo } from "@codemirror/commands";
   import { openSearchPanel } from "@codemirror/search";
   import { beforeClose, type Head, api, type BoardEdit, type BuildResult, type Card, type Files, type Memo, type Opened, type ScenePart, type Settings, type View } from "./api";
-  import { focus, markLine, neighbours, selectShown, setCards, setDim, setFocus, type Unit } from "./focus";
+  import { focus, neighbours, selectShown, setCards, setDim, setFocus, type Unit } from "./focus";
   import { readAnew, readIn } from "./reader";
-  import { blockAt, currentView, direction, speakerAt, speakerIs, extensions, insertSnippet, typeBackslash, coverClicked, openCover, pasteText, wrapSelection, unwrapSelection, setNumbers, setSource, setView } from "./editor";
+  import { direction, speakerAt, speakerIs, extensions, insertSnippet, typeBackslash, coverClicked, openCover, pasteText, wrapSelection, unwrapSelection, setNumbers, setSource } from "./editor";
+  import { centre } from "./band";
+  import { between, daktExtensions, directionNow, headingNow, insertNow, isDakt, openNames, plainNow, speakerIsNow, speakerOf } from "./dakt";
+  import { blockAt, currentView, setView } from "./pageView";
   import type { Act } from "./ribbon";
   import { closeMenu, nextWord, recheck, showMenu, spelling } from "./spelling";
   import { completion, openMenu } from "./completion";
@@ -69,7 +72,25 @@
     settings,
     tr,
     close,
-  }: { opened: Opened; settings: Settings; tr: boolean; close: (next?: string, to?: "home" | "new") => void } = $props();
+    moved,
+  }: {
+    opened: Opened;
+    settings: Settings;
+    tr: boolean;
+    close: (next?: string, to?: "home" | "new") => void;
+    /// The play's file has another name now.
+    moved: (path: string, name: string) => void;
+  } = $props();
+
+  /// A play in the new format goes by the title on its page.
+  let title = $state("");
+  function named(v: View, text: string) {
+    const b = dakt && v.blocks.find((b) => b.cls === "title");
+    return b ? text.slice(b.from, b.to).replace(/\s*\n\s*/g, " ").trim() : "";
+  }
+
+  /// The new format: what is on the page is what is in the file.
+  const dakt = untrack(() => isDakt(opened.path));
 
   let host = $state<HTMLDivElement>();
   let view: EditorView;
@@ -152,6 +173,8 @@
   /// Where the play's class option puts its scene headings.
   let sceneAlign = $state("center");
   let typewriter = $state(false);
+  let paper = $state<HTMLDivElement>();
+  let band = $state<HTMLDivElement>();
   /// What stands beside the page.
   let side = $state<Side>("");
   let pdf: Pdf | undefined = $state();
@@ -282,15 +305,16 @@
         // lengths may come from a server.
         const lengths = modern ? api.sceneParts(text).catch(() => []) : Promise.resolve([]);
         if (currentView(view.state)) await lengths;
-        const v = await api.view(text);
+        const v = await (dakt ? api.page(text) : api.view(text));
         void lengths.then((p) => view?.state.doc === doc && (parts = p));
         // Typed on meanwhile: the next one is on its way.
         sceneAlign = v.scene_align;
         heads = v.heads;
+        title = named(v, text);
         look.fromPlay(v.play_font, v.play_font_size);
         if (view.state.doc === doc) view.dispatch({ effects: setView.of(v) });
-        if (view.state.doc === doc) void cover.reread(doc, v.cover?.to ?? 0);
-        if ((board || sceneList) && view.state.doc === doc) cards = await api.board(doc.toString());
+        if (view.state.doc === doc && !dakt) void cover.reread(doc, v.cover?.to ?? 0);
+        if (!dakt && (board || sceneList) && view.state.doc === doc) cards = await api.board(doc.toString());
         if (focused && view.state.doc === doc) await refocus();
         if (side === "notes" && view.state.doc === doc) await notes.refresh();
         if (side === "cast" && view.state.doc === doc) await cast.refresh();
@@ -308,12 +332,12 @@
     const head = view.state.selection.main.head;
     cursorAt = head;
     who = v.cast;
-    speaking = speakerAt(view.state);
+    speaking = dakt ? speakerOf(view.state) : speakerAt(view.state);
     let act = "";
     let scene = "";
     for (const b of v.blocks) {
       if (b.from > head) break;
-      const label = b.marks[0]?.label?.split("\n")[0] ?? "";
+      const label = (dakt ? v.heads.find((h) => h.from === b.from)?.label : b.marks[0]?.label?.split("\n")[0]) ?? "";
       if (b.cls === "act") (act = label), (scene = "");
       if (b.cls === "scene") scene = label;
     }
@@ -352,6 +376,7 @@
       const r = await api.save(text, force);
       if (r.kind === "saved") {
         if (view.state.doc.toString() === text) dirty = false;
+        if (dakt) await rename();
         return true;
       }
       if (r.kind === "changed-elsewhere") {
@@ -367,6 +392,17 @@
       say(String(e), true);
     }
     return false;
+  }
+
+  /// The file takes the name written on the page, once the cursor has left
+  /// it: not each time a letter of it is saved.
+  async function rename(leaving = false) {
+    const on = blockAt(currentView(view.state), view.state.selection.main.head)?.cls === "title";
+    if (on && !leaving) return;
+    const to = await api.followTitle().catch((e) => (say(String(e), true), null));
+    if (!to) return;
+    moved(...to);
+    void loadFiles();
   }
 
   /// F5: Typst's on the desktop, unless the play has TeX only XeLaTeX knows;
@@ -548,7 +584,8 @@
     if (what === "paste") {
       try {
         const text = await navigator.clipboard.readText();
-        pasteText(view, text);
+        if (dakt) view.dispatch(view.state.replaceSelection(text), { userEvent: "input.paste", scrollIntoView: true });
+        else pasteText(view, text);
       } catch {
         document.execCommand("paste");
       }
@@ -565,7 +602,16 @@
       .catch((e) => say(String(e), true));
   }
 
+  /// What the new format has yet to learn: these still read the old one's.
+  const LATER = new Set(["cast", "new-character", "board", "casting", "memorize", "cover", "cover-look", "cover-source", "source", "split", "join", "notes", "notes-list", "note-here", "notes-paste", "notes-file", "notes-pdf", "notes-docx", "docx", "xelatex-pdf", "scene-align", "smallcaps", "superscript", "spelling", "save-template", "focus"]);
+
+  /// The typewriter: the cursor's line on its band.
+  function steady(smooth = look.settings.animations) {
+    if (typewriter && paper && band && view) centre(view, paper, band, smooth && !matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }
+
   function key(id: string) {
+    if (dakt && LATER.has(id)) return say(l("Bu, yeni biçimdeki oyunlarda henüz yok.", "Plays in the new format don't have this yet."));
     switch (id) {
       case "save":
         save().then((ok) => {
@@ -601,7 +647,8 @@
         break;
       case "search":
         view.focus();
-        if (!locked) openMenu(view, typeBackslash);
+        if (!locked && dakt) openNames(view);
+        else if (!locked) openMenu(view, typeBackslash);
         break;
       case "commands":
         ribbon?.focusSearch();
@@ -704,6 +751,7 @@
         break;
       case "typewriter":
         typewriter = !typewriter;
+        void tick().then(() => (typewriter ? steady(false) : view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main.head, { y: "center" }) })));
         say(typewriter ? l("Daktilo: imleç ortada kalır.", "Typewriter: the cursor stays in the middle.") : l("Daktilo kapalı.", "Typewriter off."));
         break;
       case "theme":
@@ -764,13 +812,16 @@
         side = side === "guide" ? "" : "guide";
         break;
       case "bold":
-        wrapSelection(view, "\\textbf{", "}");
+        if (dakt) between(view, "**");
+        else wrapSelection(view, "\\textbf{", "}");
         break;
       case "italic":
-        wrapSelection(view, "\\textit{", "}");
+        if (dakt) between(view, "*");
+        else wrapSelection(view, "\\textit{", "}");
         break;
       case "underline":
-        wrapSelection(view, "\\underline{", "}");
+        if (dakt) between(view, "_");
+        else wrapSelection(view, "\\underline{", "}");
         break;
       case "smallcaps":
         wrapSelection(view, "\\textsc{", "}");
@@ -779,7 +830,8 @@
         wrapSelection(view, "\\textsuperscript{", "}");
         break;
       case "plain-text":
-        unwrapSelection(view);
+        if (dakt) plainNow(view);
+        else unwrapSelection(view);
         break;
       case "keys":
         if (!modern) help = "keys";
@@ -839,7 +891,8 @@
     if (a.do === "key") key(a.id);
     else if (a.do === "insert") {
       board = false;
-      insertSnippet(view, a.snippet, a.block);
+      if (dakt) insertNow(view, a.snippet);
+      else insertSnippet(view, a.snippet, a.block);
     }
   }
 
@@ -877,6 +930,7 @@
   async function leave(next?: string, to?: "home" | "new") {
     await cover.settled();
     if (!(await settled())) return;
+    if (dakt && !locked) await rename(true);
     await api.close();
     close(next, to);
   }
@@ -945,6 +999,7 @@
   /// The new look's: the marker draws the line anew under the press, and no
   /// click comes then. The button let go does, and the note is asked by place.
   function pageUp(e: MouseEvent) {
+    steady();
     if (!modern || side !== "notes" || e.button || !view.state.selection.main.empty) return;
     if ((e.target as HTMLElement).closest("[data-note-dot]")) return;
     const i = notes.at(view.posAtCoords({ x: e.clientX, y: e.clientY }));
@@ -1032,7 +1087,9 @@
       void bring(left, "center");
       return;
     }
-    void api.view(text.toString()).then((v) => {
+    // A new play: from its title on.
+    if (dakt && opened.text.startsWith("\n")) return view.focus();
+    void (dakt ? api.page : api.view)(text.toString()).then((v) => {
       if (!view) return;
       const first = v.blocks.find((b) => b.cls === "line" || b.cls === "scene");
       if (first && view.state.doc.eq(text)) view.dispatch({ selection: { anchor: first.to }, scrollIntoView: true });
@@ -1063,7 +1120,8 @@
       state: EditorState.create({
         doc: opened.live ? opened.text : (kept.get(opened) ?? opened.text),
         extensions: [
-          extensions({
+          (dakt ? daktExtensions : extensions)({
+            tr,
             changed: () => {
               refresh();
               // Written live, the room saves it.
@@ -1076,18 +1134,19 @@
             save: () => key("save"),
             shared: opened.live ? sharing.of([]) : undefined,
           }),
-          completion({
-            tr: () => tr,
-            form: (at) => void cast.add(at),
-          }),
+          dakt
+            ? []
+            : completion({
+                tr: () => tr,
+                form: (at) => void cast.add(at),
+              }),
           summaries,
           focus,
           rehearsing ? rehearsal : [],
-          markLine,
           mouse,
           spelling({
             tr: () => tr,
-            on: () => true,
+            on: () => !dakt,
             missing: (why) => say(why, true),
           }),
           ro.of(guard(untrack(() => locked))),
@@ -1111,13 +1170,9 @@
                 const line = u.state.doc.lineAt(head);
                 pdf?.cursorMoved(line.number, head - line.from);
               }
-              if (typewriter) {
-                const head = u.state.selection.main.head;
-                requestAnimationFrame(() =>
-                  view.dispatch({ effects: EditorView.scrollIntoView(head, { y: "center" }) }),
-                );
-              }
             }
+            // Not under a mouse that may be selecting: once it is let go.
+            if (typewriter && (u.docChanged || u.geometryChanged || (u.selectionSet && !u.transactions.some((t) => t.isUserEvent("select.pointer"))))) steady();
           }),
         ],
       }),
@@ -1125,7 +1180,7 @@
     if (!numbers) view.dispatch({ effects: setNumbers.of(false) });
     // The notes' dots in the margin, from the start (a live play's once
     // the room's text is in).
-    const dots = () => notes.refresh().catch(() => {});
+    const dots = () => (dakt ? Promise.resolve() : notes.refresh().catch(() => {}));
     if (opened.live) void joinRoom().then(() => (toFirst(), dots()));
     else void dots();
     window.addEventListener("beforeunload", unsentWarning);
@@ -1162,7 +1217,7 @@
     <TopLine
       bind:this={ribbon}
       {tr}
-      name={opened.name.replace(/\.tex$/, "")}
+      name={title || opened.name.replace(/\.(tex|dakt)$/, "")}
       {dirty}
       section={board ? "board" : casting || memo ? "casting" : "text"}
       single={focused}
@@ -1236,6 +1291,10 @@
       {#if mapped}<SceneMap {tr} {parts} {heads} at={cursorAt} go={goHead} />{/if}
       <Page
         bind:host
+        bind:desk={paper}
+        bind:band
+        {dakt}
+        bandLook={look.settings.band}
         gone={!!(board || casting || memo)}
         plain={!sheet}
         {source}
@@ -1461,9 +1520,9 @@
       {lately}
       now={speaking}
       asked={rehearsing?.button}
-      speaker={(alias) => speakerIs(view, alias)}
-      direction={() => direction(view)}
-      scene={() => run({ do: "insert", snippet: tr ? "#sahne ‸" : "#scene ‸", block: true })}
+      speaker={(alias) => (dakt ? speakerIsNow : speakerIs)(view, alias)}
+      direction={() => (dakt ? directionNow : direction)(view)}
+      scene={() => (dakt ? headingNow(view, "##") : run({ do: "insert", snippet: tr ? "#sahne ‸" : "#scene ‸", block: true }))}
     />
   {/if}
 

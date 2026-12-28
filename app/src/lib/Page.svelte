@@ -5,6 +5,10 @@
 
   let {
     host = $bindable(),
+    desk = $bindable(),
+    band = $bindable(),
+    dakt,
+    bandLook,
     gone,
     plain,
     source,
@@ -18,6 +22,12 @@
     foot,
   }: {
     host?: HTMLDivElement;
+    /// What scrolls, and the typewriter's band behind it (band.ts).
+    desk?: HTMLDivElement;
+    band?: HTMLDivElement;
+    /// The new format's page (dakt.css).
+    dakt: boolean;
+    bandLook: string;
     gone: boolean;
     plain: boolean;
     source: boolean;
@@ -33,8 +43,9 @@
   } = $props();
 </script>
 
-<div class={["desk", { gone, plain }]} {onwheel}>
-  <div class={["page", { source, nonums: !numbers, typewriter }]} data-scene-align={sceneAlign} style={`--z: ${zoom / 100}`}>
+{#if typewriter}<div class="ground"></div><div bind:this={band} class={["band", bandLook, { gone }]} aria-hidden="true"><i></i></div>{/if}
+<div bind:this={desk} class={["desk", { gone, plain, typewriter }]} {onwheel}>
+  <div class={["page", { source, nonums: !numbers, typewriter, dakt }]} data-scene-align={sceneAlign} style={`--z: ${zoom / 100}`}>
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
     <div bind:this={host} {onclick} {onmouseup}></div>
     {@render foot?.()}
@@ -53,6 +64,60 @@
     overflow: auto;
     background: var(--desk);
     padding: 28px 0 80px;
+  }
+  /* The typewriter's band: it stays, and the paper moves under it. */
+  .band {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    right: 0;
+    z-index: 0;
+    transform: translateY(-50%);
+    box-sizing: border-box;
+    transition: height 0.15s ease-out;
+    pointer-events: none;
+  }
+  .ground {
+    position: absolute;
+    inset: 0;
+    background: var(--page);
+  }
+  .band:is(.grey, .ruler) {
+    background: color-mix(in srgb, var(--fg) 7%, var(--page));
+  }
+  .band.lines {
+    border: solid color-mix(in srgb, var(--fg) 30%, var(--page));
+    border-width: 1px 0;
+  }
+  .band.ruler {
+    border-bottom: 1px solid color-mix(in srgb, var(--fg) 35%, var(--page));
+  }
+  .band i {
+    display: none;
+  }
+  .band.ruler i {
+    display: block;
+    position: absolute;
+    left: var(--from, 0);
+    right: var(--to, 0);
+    bottom: -6px;
+    height: 5px;
+    background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--fg) 35%, var(--page)) 0 1px, transparent 1px 40px);
+  }
+  .band.gone {
+    visibility: hidden;
+  }
+  :global(:root[data-screen="new"]) .desk.typewriter,
+  :global(:root[data-screen="new"]) .desk.typewriter .page {
+    background: transparent;
+  }
+  /* The first line and the last reach the middle too. */
+  :global(:root[data-screen="new"]) .desk.typewriter .page {
+    padding-top: 50vh;
+    padding-bottom: 50vh;
+  }
+  :global(:root[data-animations="off"]) .band {
+    transition: none;
   }
   .desk.gone {
     visibility: hidden;
@@ -740,14 +805,6 @@
     box-shadow: none;
     padding-bottom: 45vh;
   }
-  :global(:root[data-screen="new"] .cm-marker) {
-    background: var(--marker);
-    box-shadow:
-      0.25em 0 var(--marker),
-      -0.25em 0 var(--marker);
-    box-decoration-break: clone;
-    -webkit-box-decoration-break: clone;
-  }
   :global(:root[data-screen="new"]) .page :global(.cm-cursor) {
     border-left-color: var(--fg);
   }
@@ -763,7 +820,7 @@
   }
   /* An empty line, and what was typed a moment ago: at the edge where the
      words will stand, so the cursor doesn't jump there with the first one. */
-  :global(:root[data-screen="new"]) .page:not(.source) :global(:is(.cm-line:not([class*="cm-b-"]), .cm-b-blank, .cm-b-prose)) {
+  :global(:root[data-screen="new"]) .page:not(.source) :global(:is(.cm-line:not([class*="cm-b-"], [class*="cm-d-"]), .cm-b-blank, .cm-b-prose)) {
     padding-left: 8.5em;
   }
   :global(:root[data-screen="new"]) .page:not(.source) :global(.cm-line.cm-empty) {
@@ -885,7 +942,7 @@
     :global(:root[data-screen="new"][data-names="top"]) .page:not(.source) :global(.cm-b-line) {
       text-indent: 0;
     }
-    :global(:root[data-screen="new"]) .page:not(.source) :global(:is(.cm-raw, .cm-b-raw, .cm-head, .cm-line:not([class*="cm-b-"]), .cm-b-blank, .cm-b-prose)) {
+    :global(:root[data-screen="new"]) .page:not(.source) :global(:is(.cm-raw, .cm-b-raw, .cm-head, .cm-line:not([class*="cm-b-"], [class*="cm-d-"]), .cm-b-blank, .cm-b-prose)) {
       padding-left: 5em;
     }
     :global(:root[data-screen="new"][data-names="side"]) .page:not(.source) :global(.cm-raw.cm-naming) {

@@ -145,6 +145,7 @@ export interface Look {
   page_face: string;
   names: Settings["names"];
   board: Settings["board"];
+  band: Settings["band"];
 }
 
 
@@ -318,6 +319,13 @@ export const api = {
   save: (text: string, force = false) => invoke<Saved>("save", { text, force }),
   saveTemplate: (text: string, name: string) => invoke<string>("save_template", { text, name }),
   view: (text: string) => invoke<View>("view", { text }),
+  /// `view`, of a play in the new format.
+  page: (text: string) => invoke<View>("page", { text }),
+  /// A play to write from its first word: where it is.
+  begin: (folder: string | null) => invoke<string>("begin", { folder }),
+  /// Its file takes the title's name: where it is and what it is called now,
+  /// if it moved.
+  followTitle: () => invoke<[string, string] | null>("follow_title"),
   board: (text: string) => invoke<Card[]>("board", { text }),
   relocate: (text: string, card: number, to: number) =>
     invoke<Change | null>("relocate", { text, card, to }),

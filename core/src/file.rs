@@ -1,6 +1,7 @@
 //! Reading and writing a play safely: atomic saves, a lock against a second
 //! Dactile editing the same file, and a history of earlier versions.
 
+use crate::dakt::disk;
 use anyhow::{Context, Result};
 use chrono::Local;
 use std::fs;
@@ -17,9 +18,24 @@ const HISTORY_DAYS: usize = 60;
 /// A version is kept at most this often while writing.
 const HISTORY_EVERY: Duration = Duration::from_secs(5 * 60);
 
+/// A play's text, whichever format it is in.
 pub fn read(path: &Path) -> Result<String> {
+    if disk::is(path) {
+        return Ok(disk::load(path)?.text);
+    }
     let bytes = fs::read(path).with_context(|| format!("reading {}", path.display()))?;
     String::from_utf8(bytes).with_context(|| format!("{} is not UTF-8 text", path.display()))
+}
+
+/// Writes a play's text; in a `.dakt` all else in the file stays.
+pub fn write_play(path: &Path, text: &str) -> Result<()> {
+    if disk::is(path) {
+        return disk::change(path, |p| {
+            p.set_text(text);
+            Ok(())
+        });
+    }
+    write_atomic(path, text)
 }
 
 /// Writes through a temporary file next to the play and renames it over,
@@ -270,7 +286,7 @@ pub fn versions(dir: &Path) -> Vec<PathBuf> {
         .flatten()
         .flatten()
         .map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|e| e == "tex"))
+        .filter(|p| p.extension().is_some_and(|e| e == "tex" || e == "txt"))
         .collect();
     out.sort();
     out
@@ -297,7 +313,15 @@ pub fn snapshot(dir: &Path, text: &str, force: bool) -> Result<bool> {
     // both, and the names still sort by time.
     let mut name;
     loop {
-        name = dir.join(format!("{}.tex", Local::now().format("%Y%m%d-%H%M%S%.3f")));
+        let ext = if crate::library::is_play(text) {
+            "tex"
+        } else {
+            "txt"
+        };
+        name = dir.join(format!(
+            "{}.{ext}",
+            Local::now().format("%Y%m%d-%H%M%S%.3f")
+        ));
         if !name.exists() {
             break;
         }

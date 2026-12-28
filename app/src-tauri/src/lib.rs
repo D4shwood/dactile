@@ -67,7 +67,7 @@ fn startup(app: Shared) -> Option<String> {
     std::env::args_os()
         .skip(1)
         .map(PathBuf::from)
-        .find(|p| p.extension().is_some_and(|e| e == "tex"))
+        .find(|p| dactile::library::is_play_file(p))
         .and_then(|p| here.join(p).canonicalize().ok())
         .map(|p| p.display().to_string())
 }
@@ -120,7 +120,7 @@ fn log(message: String) {
 #[tauri::command]
 async fn pick() -> Option<String> {
     rfd::AsyncFileDialog::new()
-        .add_filter("Oyun", &["tex"])
+        .add_filter("Oyun", &["dakt", "tex"])
         .pick_file()
         .await
         .map(|f| f.path().display().to_string())

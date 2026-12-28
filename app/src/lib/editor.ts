@@ -11,6 +11,7 @@ import { touch } from "./pointer";
 import { readNow } from "./reader";
 import { closing, codeIn, headingOf, inMacro } from "./asTyped";
 import { PAIRS, freeLine, leaveDirection, onlyCloses, pairKeys, parenthesis, putDirection, takeEmpty } from "./pairs";
+import { blockAt, playView, setView } from "./pageView";
 import { WHO } from "./color";
 import { taken } from "./shortcuts";
 import { type ChangeDesc, EditorState, RangeSet, StateEffect, StateField, type Extension, type Line, type Range, type Text } from "@codemirror/state";
@@ -32,8 +33,6 @@ import { CLASS_LOOK } from "./coverLooks";
 
 // ------------------------------------------------------------------ state
 
-/// A new view from the Rust side, for the document as it is now.
-export const setView = StateEffect.define<View>();
 /// Every block shown as its source.
 export const setSource = StateEffect.define<boolean>();
 /// The PDF's draft line numbers beside the writing, or not.
@@ -128,21 +127,8 @@ const page = StateField.define<Page>({
     }
     return next;
   },
+  provide: (f) => playView.from(f, (p) => p.view),
 });
-
-export function blockAt(v: View | null, pos: number): Block | null {
-  if (!v) return null;
-  let lo = 0;
-  let hi = v.blocks.length - 1;
-  while (lo <= hi) {
-    const mid = (lo + hi) >> 1;
-    const b = v.blocks[mid];
-    if (pos < b.from) hi = mid - 1;
-    else if (pos > b.to) lo = mid + 1;
-    else return b;
-  }
-  return null;
-}
 
 /// The block at `pos` in the text as it is now, also while the view is for
 /// an older one: what was added since belongs to the block it was added to.
@@ -670,7 +656,7 @@ function coverOrTailMoved(a: EditorState, b: EditorState) {
 export const setNotes = StateEffect.define<{ from: number; to: number; i: number; done: boolean }[]>();
 export const pickNote = StateEffect.define<number | null>();
 
-const noteMarks = StateField.define<{ deco: DecorationSet; picked: number | null; list: { from: number; to: number; i: number; done: boolean }[] }>({
+export const noteMarks = StateField.define<{ deco: DecorationSet; picked: number | null; list: { from: number; to: number; i: number; done: boolean }[] }>({
   create: () => ({ deco: Decoration.none, picked: null, list: [] }),
   update(v, tr) {
     let list = v.list;
@@ -727,7 +713,7 @@ class Dot extends WidgetType {
   }
 }
 
-const noteDots = StateField.define<DecorationSet>({
+export const noteDots = StateField.define<DecorationSet>({
   create: () => Decoration.none,
   update(deco, tr) {
     for (const e of tr.effects) {
@@ -1139,10 +1125,6 @@ export function extensions(hooks: Hooks): Extension {
 
 export function isStale(state: EditorState) {
   return state.field(page).stale;
-}
-
-export function currentView(state: EditorState) {
-  return state.field(page).view;
 }
 
 /// The selection between `open` and `close`; with none, the cursor between

@@ -14,6 +14,7 @@
 //! number is a line of the play; the note finds its place again by what it
 //! quotes, the number only says where to look first.
 
+use crate::dakt::disk;
 use crate::tex::Edit;
 use anyhow::{Context, Result};
 use std::ops::Range;
@@ -62,8 +63,11 @@ pub struct Notes {
     pub unread: Vec<String>,
 }
 
-/// `oyun.tex` → `oyun.notlar.md`.
+/// `oyun.tex` → `oyun.notlar.md`; a `.dakt` play holds its own.
 pub fn path_for(play: &Path) -> PathBuf {
+    if disk::is(play) {
+        return play.to_path_buf();
+    }
     let stem = play
         .file_stem()
         .map(|s| s.to_string_lossy().to_string())
@@ -74,6 +78,9 @@ pub fn path_for(play: &Path) -> PathBuf {
 impl Notes {
     /// The play's notes, or none.
     pub fn load(play: &Path) -> Result<Notes> {
+        if disk::is(play) {
+            return Ok(disk::load(play)?.notes);
+        }
         let path = path_for(play);
         match std::fs::read_to_string(&path) {
             Ok(t) => Ok(Notes::parse(&t)),
@@ -99,6 +106,12 @@ impl Notes {
                     ],
                 )
             );
+        }
+        if disk::is(play) {
+            return disk::change(play, |p| {
+                p.notes = self.clone();
+                Ok(())
+            });
         }
         if self.list.is_empty() {
             if path.exists() {
@@ -416,10 +429,10 @@ fn short_hash(s: &str) -> String {
 
 /// The notes file held for a change: a `.lock` file beside it, made only
 /// if there is none. One left by a process that died goes after a while.
-struct Held(PathBuf);
+pub(crate) struct Held(PathBuf);
 
 impl Held {
-    fn take(notes: &Path) -> Result<Held> {
+    pub(crate) fn take(notes: &Path) -> Result<Held> {
         let mut name = notes.as_os_str().to_owned();
         name.push(".lock");
         let path = PathBuf::from(name);

@@ -233,6 +233,24 @@ pub enum Typeset {
 
 /// Sets `play` as it stands in `text`. `tex`: XeLaTeX can be had instead.
 fn build(play: &Path, text: &str, tex: bool) -> Res<Typeset> {
+    if !dactile::dakt::disk::is(play) {
+        return build_tex(play, text, tex);
+    }
+    // Typst has a word for all that is in a `.dakt`.
+    let its = dactile::dakt::disk::tex_of(play, text).map_err(|e| format!("{e:#}"))?;
+    let mut made = build_tex(play, &its.text, false)?;
+    if let Typeset::Built { spots, .. } = &mut made {
+        // Its lines are the play's, not the TeX's.
+        spots.retain_mut(|s| {
+            let line = its.lines.get(s.0.wrapping_sub(1)).copied().flatten();
+            s.0 = line.map_or(0, |l| l + 1);
+            line.is_some()
+        });
+    }
+    Ok(made)
+}
+
+fn build_tex(play: &Path, text: &str, tex: bool) -> Res<Typeset> {
     let start = Instant::now();
     let made = dactile::typst::source(text);
     let mut left = dactile::typst::said(&made.left);
@@ -325,6 +343,25 @@ mod tests {
             assert_eq!(left, "");
             assert_eq!(Path::new(&pdf), dir.join(format!("{mode}.pdf")));
             assert!(std::fs::read(&pdf).unwrap().starts_with(b"%PDF"));
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A `.dakt` play is set too, and its places are its own lines.
+    #[test]
+    fn the_new_format_is_set_as_it_is_written() {
+        let dir = folder("dakt");
+        let play = dir.join("oyun.dakt");
+        let text = "Kar Masalı\nYazan: Ada Yıldız\n\nKişiler:\nADA\nBARAN\n\n# \n## Değirmen\n\nADA: Kapıyı kim açtı?\nBARAN: (güler) Rüzgâr.\n";
+        let Typeset::Built { spots, .. } = build(&play, text, true).unwrap() else {
+            panic!("for TeX");
+        };
+        let said = |s: &str| text.lines().position(|l| l.starts_with(s)).unwrap() + 1;
+        for line in [said("ADA: "), said("BARAN: ")] {
+            assert!(
+                format!("{spots:?}").contains(&line.to_string()),
+                "{spots:?}"
+            );
         }
         std::fs::remove_dir_all(&dir).unwrap();
     }

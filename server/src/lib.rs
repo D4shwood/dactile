@@ -559,6 +559,9 @@ async fn upload(
         );
     }
     let to = match kind.as_str() {
+        "play" if ext == dactile::dakt::EXTENSION => {
+            dactile::library::new_home(&s.plays(), &dactile::library::named_after(&stem))
+        }
         "play" if ext == "tex" => {
             let stem = dactile::library::file_name(&stem);
             let stem = if stem.is_empty() {

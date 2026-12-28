@@ -2,6 +2,7 @@
 //! `oyun.tex` → `oyun.dactile.toml`. Character cards, the play's own words
 //! for the spell checker, and its settings.
 
+use crate::dakt::disk;
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -174,6 +175,9 @@ pub fn put_aside(play: &Path) -> Result<PathBuf> {
 impl Sidecar {
     /// The play's sidecar, or an empty one.
     pub fn load(play: &Path) -> Result<Sidecar> {
+        if disk::is(play) {
+            return Ok(disk::load(play)?.data.play);
+        }
         let path = path_for(play);
         match std::fs::read_to_string(&path) {
             Ok(t) => toml::from_str(&t).with_context(|| format!("reading {}", path.display())),
@@ -193,6 +197,12 @@ impl Sidecar {
 
     /// Writes it, or removes the file when there's nothing in it.
     pub fn save(&self, play: &Path) -> Result<()> {
+        if disk::is(play) {
+            return disk::change(play, |p| {
+                p.data.play = self.clone();
+                Ok(())
+            });
+        }
         let path = path_for(play);
         if *self == Sidecar::default() {
             if path.exists() {

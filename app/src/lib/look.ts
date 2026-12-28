@@ -66,8 +66,8 @@ export function installedFonts(chosen: string): string[] {
 }
 
 export function pickLook(s: Look): Look {
-  const { theme, surprise, saved_surprises, accent, page_font, page_size, line_spacing, page_width, page_zoom, animations, character_colors, screen, tone, day_theme, night_theme, app_font, page_face, names, board } = s;
-  return { theme, surprise, saved_surprises, accent, page_font, page_size, line_spacing, page_width, page_zoom, animations, character_colors, screen, tone, day_theme, night_theme, app_font, page_face, names, board };
+  const { theme, surprise, saved_surprises, accent, page_font, page_size, line_spacing, page_width, page_zoom, animations, character_colors, screen, tone, day_theme, night_theme, app_font, page_face, names, board, band } = s;
+  return { theme, surprise, saved_surprises, accent, page_font, page_size, line_spacing, page_width, page_zoom, animations, character_colors, screen, tone, day_theme, night_theme, app_font, page_face, names, board, band };
 }
 
 /// The colours on the screen now, and the ones they are on their way to.

@@ -29,12 +29,13 @@ export function readIn(tr: boolean) {
   if (can) set_lang(lang);
 }
 
-/// The text's view, now; null when it has to come from the backend.
-export function readNow(text: string): View | null {
+/// The text's view, now; null when it has to come from the backend. A play
+/// in the new format is read by `page`.
+export function readNow(text: string, how: "view" | "page" = "view"): View | null {
   if (!can || slow > 3) return null;
   const t = performance.now();
   try {
-    const v = JSON.parse(call("view", JSON.stringify({ text }))) as View;
+    const v = JSON.parse(call(how, JSON.stringify({ text }))) as View;
     // Several in a row: one alone may be the machine busy with other things.
     slow = performance.now() - t > MOST ? slow + 1 : 0;
     return v;

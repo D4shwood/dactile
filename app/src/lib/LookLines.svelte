@@ -24,6 +24,11 @@
     [52, "Geniş", "Wide"],
     [60, "Çok geniş", "Very wide"],
   ];
+  const BANDS: [Look["band"], string, string][] = [
+    ["ruler", "Daktilo cetveli", "Typewriter's ruler"],
+    ["grey", "Düz gri", "Plain grey"],
+    ["lines", "İki ince çizgi", "Two thin lines"],
+  ];
   const [SMALLEST, LARGEST] = [13, 24];
   const size = (by: number) => set("page_size", Math.min(LARGEST, Math.max(SMALLEST, look.page_size + by)));
 </script>
@@ -61,6 +66,7 @@
   </div>
   {@render words(l("Satır aralığı", "Line spacing"), SPACINGS.map(([v, t, e]) => [v, l(t, e)]), look.line_spacing, (v) => set("line_spacing", v))}
   {@render words(l("Sayfa genişliği", "Page width"), WIDTHS.map(([v, t, e]) => [v, l(t, e)]), look.page_width, (v) => set("page_width", v))}
+  {@render words(l("Daktilo (F3)", "Typewriter (F3)"), BANDS.map(([v, t, e]) => [v, l(t, e)]), look.band, (v) => set("band", v))}
   <label class="tick">
     <input type="checkbox" checked={look.character_colors !== false} onchange={(e) => set("character_colors", e.currentTarget.checked)} />
     {l("Her karakterin adı kendi renginde", "Each character's name in a colour of its own")}

@@ -8,6 +8,7 @@ pub mod corkboard;
 pub mod cover;
 pub mod importing;
 pub mod notes;
+pub mod page;
 pub mod people;
 pub mod play;
 pub mod plays;

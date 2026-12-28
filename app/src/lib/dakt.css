@@ -1,0 +1,147 @@
+/* The page of a `.dakt` play (dakt.ts): all that is said from one straight
+   edge, names and the headings' marks in the margin before it. No line and no
+   widget of its own line has a margin above or below: the editor doesn't see
+   it. Padding it sees. */
+/* Lengths of the page, not of the line that uses them. */
+@property --em {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --edge {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+.page.dakt.dakt {
+  --em: calc(var(--page-size) * var(--z));
+  --edge: calc(8.5 * var(--em));
+}
+.page.dakt.dakt .cm-line {
+  padding-left: var(--edge);
+}
+.page.dakt.dakt .cm-line.cm-d-line {
+  padding-bottom: 0.15em;
+}
+
+/* ---- the margin ---- */
+.page.dakt.dakt :is(.cm-m-name, .cm-lead) {
+  display: inline-block;
+  box-sizing: border-box;
+  width: var(--edge);
+  margin-left: calc(-1 * var(--edge));
+  padding-right: 1.15em;
+  text-align: right;
+}
+.page.dakt.dakt .cm-m-name {
+  font-family: var(--sans);
+  font-size: 0.82em;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+/* The space after the name stands in the margin, not before the speech. */
+.page.dakt.dakt .cm-m-name {
+  padding-right: 0.95em;
+  margin-right: -0.32em;
+}
+.page.dakt.dakt .cm-lead,
+.page.dakt.dakt .cm-m-sign {
+  color: var(--faint);
+  font-weight: 400;
+}
+.page.dakt.dakt .cm-lead {
+  font-size: var(--em);
+}
+.page.dakt.dakt .cm-count {
+  color: var(--muted);
+  font-size: calc(0.82 * var(--em));
+}
+/* A name's colon: there, and seen where the cursor is. */
+.page.dakt.dakt .cm-colon {
+  color: transparent;
+}
+.page.dakt.dakt .cm-open .cm-colon {
+  color: var(--faint);
+}
+:root[data-who="on"] .page.dakt.dakt .cm-m-name {
+  color: var(--who, var(--name-ref));
+}
+:root[data-names="top"] .page.dakt.dakt .cm-m-name {
+  width: 100%;
+  margin: 0;
+  padding: 0.4em 0 0;
+  text-align: left;
+}
+
+/* ---- the play's own page ---- */
+.page.dakt.dakt .cm-d-title {
+  padding-top: 0.6em;
+  padding-bottom: 0.1em;
+  font-size: 1.9em;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.page.dakt.dakt .cm-m-key,
+.page.dakt.dakt :is(.cm-d-field, .cm-d-people, .cm-d-group, .cm-d-others) {
+  color: var(--muted);
+}
+.page.dakt.dakt .cm-d-act {
+  padding-top: 1.4em;
+  color: var(--muted);
+}
+.page.dakt.dakt :is(.cm-d-scene, .cm-d-section) {
+  padding-top: 0.8em;
+  padding-bottom: 0.4em;
+  font-size: 1.45em;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.page.dakt.dakt :is(.cm-d-direction, .cm-d-stage, .cm-d-middir) {
+  font-style: italic;
+  color: var(--muted);
+}
+.page.dakt.dakt .cm-d-page {
+  color: var(--faint);
+}
+.page.dakt.dakt .cm-m-wrap {
+  color: var(--muted);
+}
+
+/* ---- what is said and not written ---- */
+.page.dakt.dakt .cm-ghost {
+  color: var(--faint);
+  font-weight: 400;
+}
+.page.dakt.dakt .cm-d-title .cm-ghost {
+  font-weight: 700;
+}
+.page.dakt.dakt .cm-new-name {
+  margin-left: 1em;
+  color: var(--muted);
+  font: 0.82em var(--sans);
+  user-select: none;
+}
+.page.dakt.dakt .cm-new-name button {
+  padding: 0;
+  color: var(--fg);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.page.dakt.dakt .cm-new-name button:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+
+@media (max-width: 720px) {
+  .page.dakt.dakt {
+    --edge: calc(5 * var(--em));
+  }
+  :root:not([data-names="top"]) .page.dakt.dakt .cm-m-name {
+    padding-right: 0.8em;
+    font-size: 0.7em;
+  }
+}

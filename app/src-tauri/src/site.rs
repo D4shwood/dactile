@@ -360,13 +360,13 @@ pub async fn site_fetch(path: String) -> Res<String> {
     .await
 }
 
-/// A file picked here, sent to the site (`play`: a .tex; `import`: a
+/// A file picked here, sent to the site (`play`: a .dakt or .tex; `import`: a
 /// document to read): its path there, or None if none was picked.
 #[tauri::command]
 pub async fn site_upload(kind: String) -> Res<Option<String>> {
     let dialog = rfd::AsyncFileDialog::new();
     let dialog = if kind == "play" {
-        dialog.add_filter("Oyun", &["tex"])
+        dialog.add_filter("Oyun", &["dakt", "tex"])
     } else {
         dialog.add_filter(
             l("Oyun belgeleri", "Play documents"),

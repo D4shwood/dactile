@@ -107,6 +107,8 @@ impl Roots {
 pub const WRITES: &[&str] = &[
     "play_imported",
     "save",
+    "begin",
+    "follow_title",
     "build",
     "note_add",
     "note_set",

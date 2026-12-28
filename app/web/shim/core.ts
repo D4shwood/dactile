@@ -155,7 +155,7 @@ export async function invoke<T>(cmd: string, args: Args = {}): Promise<T> {
     case "startup":
       return done(null);
     case "pick":
-      return done(await upload("play", ".tex"));
+      return done(await upload("play", ".tex,.dakt"));
     case "pick_import":
       return done(await upload("import", IMPORT));
     case "pick_text": {

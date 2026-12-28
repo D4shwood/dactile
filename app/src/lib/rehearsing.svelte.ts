@@ -2,7 +2,8 @@
 // asked for under the line it is asked for on, and the house lights.
 import { Annotation, EditorState, Prec, StateEffect, StateField, Transaction, type Extension } from "@codemirror/state";
 import { Decoration, EditorView, WidgetType, type DecorationSet } from "@codemirror/view";
-import { currentView, isStale, openRaw, speakerAt } from "./editor";
+import { isStale, openRaw, speakerAt } from "./editor";
+import { currentView } from "./pageView";
 import { touch } from "./pointer";
 import { LAST, OPENS, answered, asks, beat, playedIn, theirs, type Said } from "./rehearsal";
 

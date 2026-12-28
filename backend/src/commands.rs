@@ -5,8 +5,8 @@
 use crate::notes::NoteCard;
 use crate::play::{BuildResult, Card, Change, Home, Open, Opened, Preview, Saved, Settings};
 use crate::{
-    casting, complete, corkboard, cover, importing, notes, people, play, plays, scenes, shape,
-    spell, summary, view,
+    casting, complete, corkboard, cover, importing, notes, page, people, play, plays, scenes,
+    shape, spell, summary, view,
 };
 use dactile::config::Config;
 use dactile::notes::Notes;
@@ -146,8 +146,10 @@ pub fn preview(_app: &Shared, path: String) -> Res<Preview> {
 }
 
 pub fn left_off(_app: &Shared, path: String, at: Option<usize>) -> Res<shape::LeftOff> {
-    let text = dactile::file::read(&PathBuf::from(path)).map_err(err)?;
-    Ok(shape::left_off(&text, at))
+    let path = PathBuf::from(path);
+    let text = dactile::file::read(&path).map_err(err)?;
+    let tex = page::as_tex(&text, Some(&path)).map_err(err)?;
+    Ok(shape::left_off(&tex.tex, at.map(|a| tex.there(a))))
 }
 
 pub fn create(
@@ -160,6 +162,14 @@ pub fn create(
     let a = app.lock();
     let folder = folder.map(PathBuf::from);
     play::create(&a.cfg, template, &title, &details, folder.as_deref())
+        .map(|p| p.display().to_string())
+        .map_err(err)
+}
+
+/// A play to write from its first word: an empty page, no name yet.
+pub fn begin(app: &Shared, folder: Option<String>) -> Res<String> {
+    let folder = folder.map(PathBuf::from);
+    play::begin(&app.lock().cfg, folder.as_deref())
         .map(|p| p.display().to_string())
         .map_err(err)
 }
@@ -199,6 +209,22 @@ pub fn open(app: &Shared, path: String) -> Res<Opened> {
     Ok(opened)
 }
 
+/// A `.dakt` play's file takes the name written on its page: where it is
+/// now, if it moved.
+pub fn follow_title(app: &Shared) -> Res<Option<(String, String)>> {
+    let mut a = app.lock();
+    let a = &mut *a;
+    let Some(open) = a.open.as_mut() else {
+        return Ok(None);
+    };
+    if !plays::follow_title(open, &mut a.cfg)? {
+        return Ok(None);
+    }
+    a.notes_time = dactile::file::modified(&dactile::notes::path_for(&open.path));
+    let name = open.path.file_name().unwrap_or_default().to_string_lossy();
+    Ok(Some((open.path.display().to_string(), name.into())))
+}
+
 pub fn close(app: &Shared) {
     app.lock().open = None;
 }
@@ -224,6 +250,11 @@ pub fn save_template(_app: &Shared, text: String, name: String) -> Res<String> {
 
 pub fn view(_app: &Shared, text: String) -> view::View {
     view::view(&text)
+}
+
+/// `view`, of a play in the new format.
+pub fn page(_app: &Shared, text: String) -> view::View {
+    page::page(&text)
 }
 
 pub fn board(_app: &Shared, text: String) -> Vec<Card> {
@@ -462,25 +493,68 @@ fn sidecar(app: &Shared) -> Res<(PathBuf, dactile::sidecar::Sidecar)> {
 }
 
 pub fn summaries(app: &Shared, text: String) -> Res<Vec<summary::Summary>> {
-    Ok(summary::list(&text, &sidecar(app)?.1))
+    let (path, side) = sidecar(app)?;
+    let tex = page::as_tex(&text, Some(&path)).map_err(err)?;
+    let mut all = summary::list(&tex.tex, &side);
+    if dactile::dakt::disk::is(&path) {
+        for s in &mut all {
+            s.at = tex.back(s.at);
+            s.end = page::line_end(&text, s.at);
+        }
+    }
+    Ok(all)
 }
 
 pub fn summary_here(app: &Shared, text: String, at: usize) -> Res<summary::Here> {
-    summary::here(&text, at, &sidecar(app)?.1)
+    let (path, side) = sidecar(app)?;
+    let tex = page::as_tex(&text, Some(&path)).map_err(err)?;
+    let mut here = summary::here(&tex.tex, tex.there(at), &side)?;
+    here.at = tex.back(here.at);
+    Ok(here)
 }
 
 pub fn summary_set(app: &Shared, text: String, at: usize, summary: String) -> Res<Option<Change>> {
-    let (path, _) = sidecar(app)?;
-    summary::set(&text, at, &summary, &path).map_err(err)
+    let (path, mut side) = sidecar(app)?;
+    if !dactile::dakt::disk::is(&path) {
+        return summary::set(&text, at, &summary, &path).map_err(err);
+    }
+    let summary = summary.trim();
+    if let Some(id) = page::id_at(&path, &text, at, !summary.is_empty()).map_err(err)? {
+        side.summaries.remove(&id);
+        if !summary.is_empty() {
+            side.summaries.insert(id, summary.into());
+        }
+        side.save(&path).map_err(err)?;
+    }
+    Ok(None)
 }
 
 pub fn scene_parts(app: &Shared, text: String) -> Res<Vec<shape::ScenePart>> {
-    Ok(shape::list(&text, &sidecar(app)?.1))
+    let (path, side) = sidecar(app)?;
+    let tex = page::as_tex(&text, Some(&path)).map_err(err)?;
+    let mut parts = shape::list(&tex.tex, &side);
+    for p in &mut parts {
+        p.at = tex.back(p.at);
+    }
+    Ok(parts)
 }
 
 pub fn scene_color(app: &Shared, text: String, at: usize, color: String) -> Res<Option<Change>> {
-    let (path, _) = sidecar(app)?;
-    shape::set_color(&text, at, &color, &path).map_err(err)
+    let (path, mut side) = sidecar(app)?;
+    if !dactile::dakt::disk::is(&path) {
+        return shape::set_color(&text, at, &color, &path).map_err(err);
+    }
+    if !color.is_empty() && !dactile::sidecar::SCENE_COLORS.contains(&color.as_str()) {
+        return Err(format!("no such colour: {color}"));
+    }
+    if let Some(id) = page::id_at(&path, &text, at, !color.is_empty()).map_err(err)? {
+        side.colors.remove(&id);
+        if !color.is_empty() {
+            side.colors.insert(id, color);
+        }
+        side.save(&path).map_err(err)?;
+    }
+    Ok(None)
 }
 
 pub fn corkboard(app: &Shared, text: String) -> Res<corkboard::Wall> {
@@ -984,6 +1058,7 @@ macro_rules! commands {
 commands! {
     text {
         view(text: String);
+        page(text: String);
         board(text: String);
         relocate(text: String, card: usize, to: usize);
         complete(text: String, at: usize, query: String, hash: bool);
@@ -1018,6 +1093,8 @@ commands! {
         open(path: String);
         close();
         save(text: String, force: bool);
+        follow_title();
+        begin(folder: Option<String>);
         save_template(text: String, name: String);
         build();
         notes_list(text: String);

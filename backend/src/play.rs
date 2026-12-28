@@ -5,6 +5,7 @@
 use crate::view;
 use dactile::build;
 use dactile::config::{self, Config};
+use dactile::dakt::{self, disk};
 use dactile::file::{self, Lock, LockState};
 use dactile::lang::{self, Lang};
 use dactile::library;
@@ -105,6 +106,8 @@ pub struct Settings {
     pub names: String,
     #[ts(type = "\"cork\" | \"plain\"")]
     pub board: String,
+    #[ts(type = "\"ruler\" | \"grey\" | \"lines\"")]
+    pub band: String,
     pub scene_list: bool,
     pub scene_list_width: u16,
     pub line_numbers: bool,
@@ -163,6 +166,7 @@ pub fn settings(cfg: &Config) -> Settings {
         page_face: cfg.page_face.clone(),
         names: cfg.names.clone(),
         board: cfg.board.clone(),
+        band: cfg.band.clone(),
         scene_list: cfg.scene_list,
         scene_list_width: cfg.scene_list_width,
         line_numbers: cfg.line_numbers,
@@ -259,6 +263,7 @@ pub struct Preview {
 /// A play's cover and outline, for the home screen.
 pub fn preview(path: &Path) -> anyhow::Result<Preview> {
     let text = file::read(path)?;
+    let text = crate::page::as_tex(&text, Some(path))?.tex.into_owned();
     let v = view::view(&text);
     let doc = Doc::new(&text);
     let mut acts: Vec<(String, Vec<String>)> = Vec::new();
@@ -323,6 +328,18 @@ pub fn create(
     Ok(path)
 }
 
+/// A play with nothing in it but where its parts go, in the new format: the
+/// window shows in grey what belongs in each.
+pub fn begin(cfg: &Config, folder: Option<&Path>) -> anyhow::Result<PathBuf> {
+    let home = folder.map_or_else(|| cfg.plays_dir(), Path::to_path_buf);
+    let path = library::new_home(&home, &library::named_after(""))?;
+    let (by, people) = (lang::l("Yazan", "By"), lang::l("Kişiler", "Characters"));
+    let author = cfg.author.trim();
+    let text = format!("\n{by}: {author}\n\n{people}:\n\n# \n## \n\n");
+    file::write_play(&path, &text)?;
+    Ok(path)
+}
+
 /// The example play, copied into the plays folder.
 pub fn example(cfg: &Config) -> anyhow::Result<PathBuf> {
     templates::copy_example(&cfg.plays_dir())
@@ -340,6 +357,11 @@ pub struct Open {
     lock: Option<Lock>,
     history: PathBuf,
     disk_time: Option<SystemTime>,
+    /// The text as this Dactile last read or wrote it: the file may change
+    /// without it (a `.dakt` holds its notes too).
+    last: String,
+    /// A `.dakt` play's title when its file was last named after it.
+    title: String,
     /// Written by its room, not from here.
     pub live: bool,
 }
@@ -413,7 +435,7 @@ fn open_at(
         reader: how == Opening::Read,
         live: how != Opening::Own,
         who: Some(crate::notes::author("")).filter(|w| !w.is_empty()),
-        text,
+        text: text.clone(),
     };
     let open = Open {
         path: path.to_path_buf(),
@@ -421,6 +443,8 @@ fn open_at(
         lock,
         history,
         disk_time: file::modified(path),
+        title: title(&text),
+        last: text,
     };
     Ok((open, opened))
 }
@@ -437,7 +461,39 @@ pub enum Saved {
     },
 }
 
+/// What a `.dakt` play calls itself.
+fn title(text: &str) -> String {
+    let play = dakt::read(text);
+    let title = play.field(text, "title").unwrap_or_default();
+    dakt::plain(title.lines().next().unwrap_or_default())
+}
+
 impl Open {
+    /// The file takes the title's name (`library::follow_title`), once it is
+    /// saved with it.
+    pub fn follow_title(&mut self, drafts: &[PathBuf]) -> anyhow::Result<bool> {
+        let now = title(&self.last);
+        if self.lock.is_none() || !disk::is(&self.path) || now == self.title {
+            return Ok(false);
+        }
+        // The lock has the file's name.
+        self.lock = None;
+        let moved = library::follow_title(&self.path, &self.title, &now, drafts);
+        if let Ok(Some(to)) = &moved {
+            // The history stays where it was asked for.
+            if self.history == file::history_dir(&self.path) {
+                self.history = file::history_dir(to);
+            }
+            self.path.clone_from(to);
+            self.disk_time = file::modified(to);
+        }
+        if let LockState::Ours(l) = file::lock(&self.path)? {
+            self.lock = Some(l);
+        }
+        self.title = now;
+        Ok(moved?.is_some())
+    }
+
     pub fn save(&mut self, text: &str, force: bool) -> anyhow::Result<Saved> {
         if self.lock.is_none() {
             return Ok(Saved::ReadOnly);
@@ -445,7 +501,7 @@ impl Open {
         let now = file::modified(&self.path);
         if !force && now.is_some() && now != self.disk_time {
             let theirs = file::read(&self.path)?;
-            if theirs != text {
+            if theirs != text && theirs != self.last {
                 return Ok(Saved::ChangedElsewhere { text: theirs });
             }
         }
@@ -455,9 +511,13 @@ impl Open {
                 let _ = file::snapshot(&self.history, &theirs, true);
             }
         }
-        file::write_atomic(&self.path, text)?;
+        file::write_play(&self.path, text)?;
         self.disk_time = file::modified(&self.path);
+        self.last = text.to_string();
         let _ = file::snapshot(&self.history, text, false);
+        if disk::is(&self.path) {
+            return Ok(Saved::Saved);
+        }
         let _ = build::seed(&self.path, &build::casts(&build::outline_of(text)), false);
         Ok(Saved::Saved)
     }
@@ -478,9 +538,31 @@ pub enum BuildResult {
     },
 }
 
+/// A `.dakt` play's PDF by XeLaTeX, from its TeX set elsewhere.
+fn build_dakt(path: &Path) -> Result<build::Built, build::Failed> {
+    let pack = disk::load(path).map_err(|e| build::Failed {
+        line: None,
+        message: format!("{e:#}"),
+    })?;
+    let tex = pack.tex();
+    let casts = build::casts(&build::outline_of(&tex.text));
+    build::build_aside(path, &tex.text, &casts, &build::pdf_path(path)).map_err(|mut f| {
+        f.line = f
+            .line
+            .and_then(|l| tex.lines.get(l.checked_sub(1)?).copied().flatten())
+            .map(|l| l + 1);
+        f
+    })
+}
+
 /// Builds the PDF from the play as it is on disk.
 pub fn build_pdf(path: &Path) -> BuildResult {
-    match build::build(path) {
+    let made = if disk::is(path) {
+        build_dakt(path)
+    } else {
+        build::build(path)
+    };
+    match made {
         Ok(b) => BuildResult::Built {
             pdf: b.pdf.display().to_string(),
             pages: b.pages,
@@ -619,6 +701,7 @@ fn change(cfg: &mut Config, key: &str, value: &serde_json::Value) -> anyhow::Res
         "app_font" => cfg.app_font = one_of(value, &["sans", "literata"]),
         "names" => cfg.names = one_of(value, &["side", "top"]),
         "board" => cfg.board = one_of(value, &["plain", "cork"]),
+        "band" => cfg.band = one_of(value, &["ruler", "grey", "lines"]),
         "ribbon_height" => cfg.ribbon_height = value.as_u64().unwrap_or(0).min(400) as u16,
         "pdf_width" => cfg.pdf_width = value.as_u64().unwrap_or(0).min(4000) as u16,
         "cover_last" => {
@@ -777,6 +860,49 @@ mod tests {
         let cards = board(PLAY);
         let i = cards.iter().position(|c| !c.act).unwrap();
         assert!(relocate(PLAY, i, i).is_none());
+    }
+
+    #[test]
+    fn a_new_play_takes_the_name_written_on_it() {
+        lang::set(Lang::Tr);
+        let dir = std::env::temp_dir().join(format!("dactile-begin-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let cfg = Config {
+            plays_dir: dir.display().to_string(),
+            author: "Ada Yıldız".into(),
+            ..Config::default()
+        };
+        let path = begin(&cfg, None).unwrap();
+        assert!(path.ends_with("adsizproje/adsizproje.dakt"), "{path:?}");
+        let (mut open, opened) = open_at(&path, "tr", dir.join("h"), Opening::Own).unwrap();
+        assert!(!open.follow_title(&[]).unwrap());
+        let mut write = |text: &str| {
+            assert!(matches!(open.save(text, false).unwrap(), Saved::Saved));
+            open.follow_title(&[]).unwrap()
+        };
+        let text = format!("Kar Masalı{}", opened.text);
+        assert!(write(&text));
+        // Written on, and called something else.
+        assert!(!write(&format!("{text}(Rüzgâr.)\n")));
+        assert!(write(&text.replace("Kar Masalı", "Kar")));
+        assert!(open.path.ends_with("kar/kar.dakt"), "{:?}", open.path);
+        assert!(file::lock_path(&open.path).exists());
+        assert_eq!(library::read(&open.path, 150).unwrap().author, "Ada Yıldız");
+        // Notes written into the file are not someone else's writing.
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        dactile::notes::Notes::change(&open.path, |_| Ok(())).unwrap();
+        std::fs::write(&open.path, std::fs::read(&open.path).unwrap()).unwrap();
+        assert!(matches!(open.save(&text, false).unwrap(), Saved::Saved));
+        // One named by hand keeps its name.
+        let own = dir.join("baska.dakt");
+        drop(open);
+        std::fs::rename(dir.join("kar/kar.dakt"), &own).unwrap();
+        let (mut open, _) = open_at(&own, "tr", dir.join("h"), Opening::Own).unwrap();
+        open.save(&text.replace("Kar Masalı", "Değirmen"), false)
+            .unwrap();
+        assert!(!open.follow_title(&[]).unwrap());
+        drop(open);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

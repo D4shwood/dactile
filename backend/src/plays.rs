@@ -260,6 +260,22 @@ pub fn rename(from: &Path, title: &str, name: &str, cfg: &mut Config) -> Result<
     Ok(to)
 }
 
+/// The open `.dakt` play's file takes the name written on its page; whether
+/// it moved.
+pub fn follow_title(open: &mut crate::play::Open, cfg: &mut Config) -> Result<bool, String> {
+    let from = open.path.clone();
+    let drafts = drafts_of(&from, &library::list(cfg));
+    if !open.follow_title(&drafts).map_err(|e| format!("{e:#}"))? {
+        return Ok(false);
+    }
+    let (old, new) = (from.to_string_lossy(), open.path.to_string_lossy());
+    for r in cfg.recent.iter_mut().filter(|r| **r == old) {
+        *r = new.to_string();
+    }
+    keep(cfg);
+    Ok(true)
+}
+
 /// How many drafts stay when the play goes.
 pub fn drafts(path: &Path, cfg: &Config) -> usize {
     drafts_of(path, &library::list(cfg)).len()

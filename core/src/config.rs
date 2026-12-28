@@ -81,6 +81,9 @@ pub struct Config {
     pub names: String,
     /// The new look's board: a "plain" wall, or a "cork" one.
     pub board: String,
+    /// The typewriter's band (F3): a typewriter's "ruler", plain "grey", or
+    /// two thin "lines".
+    pub band: String,
     /// The desktop app: the acts and scenes down the left of the writing.
     pub scene_list: bool,
     /// Its width in pixels, dragged by hand; 0 is its own.
@@ -211,6 +214,7 @@ impl Default for Config {
             page_face: String::new(),
             names: "side".into(),
             board: "plain".into(),
+            band: "ruler".into(),
             scene_list: true,
             scene_list_width: 0,
             line_numbers: true,

@@ -45,12 +45,9 @@ test("the new look writes, and every command is under More", async ({ site }) =>
   await wear(page, { tone: "night" });
   await page.getByRole("button", { name: /Kar Masalı.*Yazmaya devam/ }).click();
 
-  // What is said is marked where the cursor is; the name before it is not.
   await clickIn(page, "Rüzgâr açtı");
-  await expect(page.locator(".cm-marker")).toHaveText("Rüzgâr açtı, kar getirdi.");
   await page.keyboard.press("End");
   await page.keyboard.type(" Bak.");
-  await expect(page.locator(".cm-marker")).toHaveText("Rüzgâr açtı, kar getirdi. Bak.");
 
   // Alt alone opens the list, with the search ready.
   await page.keyboard.press("Alt");
@@ -160,7 +157,7 @@ test("the start screen, the scene list and the map draw the play's scenes", asyn
   await expect(last.locator(".shape i").nth(1)).toHaveAttribute("style", /--scene-green/);
   await expect(page.locator("button.play")).toHaveCount(1);
   await page.getByRole("button", { name: /Kar Masalı.*Yazmaya devam/ }).click();
-  await expect(page.locator(".cm-marker")).toHaveText("Kısa bir söz. Evet.");
+  await expect(page.locator(".cm-line", { hasText: "Kısa bir söz. Evet." })).toBeInViewport();
 });
 
 test("one scene shows alone, and what is hidden is safe", async ({ site }) => {
@@ -541,16 +538,14 @@ test("a play is started and set up in the new look", async ({ site }) => {
   const page = await site.enter("ada");
   await wear(page, { tone: "day" });
   await page.getByRole("button", { name: "Yeni bir oyuna başla" }).click();
-  await expect(page.getByLabel("Adı ne?")).toBeFocused();
+  await expect(sheet(page)).toBeFocused();
   await page.keyboard.type("Kar Masalı");
-  await page.getByText("Tek perdelik").click();
-  await page.getByRole("button", { name: "Oluştur" }).click();
   await expect(sheet(page)).toContainText("Kar Masalı");
 
   // The play's own settings stand beside it; Esc closes them.
   await page.getByRole("button", { name: "Daha", exact: true }).click();
   await page.getByText("Oyun ayarları", { exact: true }).first().click();
-  const panel = page.getByRole("complementary", { name: "Kar Masalı" });
+  const panel = page.getByRole("complementary").filter({ has: page.getByLabel("Dakikada kelime") });
   await panel.getByLabel("Dakikada kelime").fill("150");
   await page.keyboard.press("Tab");
   await expect(panel.getByRole("button", { name: "130 olsun" })).toBeVisible();

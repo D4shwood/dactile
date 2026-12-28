@@ -185,6 +185,21 @@
     error = "";
   }
 
+  /// A new play in the new look: its page at once, and the name it is given
+  /// there. In a project the templates' form still makes it.
+  async function begin() {
+    error = "";
+    if (!modern || into) {
+      section = "new";
+      return;
+    }
+    try {
+      open(await api.begin(null));
+    } catch (e) {
+      error = String(e);
+    }
+  }
+
   async function create() {
     if (!making) return;
     try {
@@ -461,7 +476,7 @@
       <strong>Dactile</strong>
       <nav aria-label="Dactile">
         {#each TOP.filter(([id]) => isHere(id) && (id !== "site" || linked || !local || section === "site")) as [id, t, e] (id)}
-          <button aria-current={section === id} onclick={() => (section = id)}>{l(t, e)}</button>
+          <button aria-current={section === id} onclick={() => (id === "new" ? void begin() : (section = id))}>{l(t, e)}</button>
         {/each}
       </nav>
       <span class="grow"></span>
@@ -530,7 +545,7 @@
         <FirstTime
           {tr}
           rehearse={home.settings.rehearsed ? null : () => void rehearse()}
-          begin={() => ((error = ""), (section = "new"))}
+          begin={() => void begin()}
           bring={() => void importFile()}
         />
       {:else}
@@ -569,7 +584,7 @@
           <button class="first" onclick={() => ((error = ""), (section = "new"))}>{l("Yeni bir oyuna başla", "Start a new play")}</button>
           <button onclick={importFile} title=".docx .odt .pdf .md .txt">{l("İçe aktar", "Import")}</button>
         {/if}
-        <button onclick={browse} title={l("bir .tex dosyası", "a .tex file")}>{l("Dosya aç", "Open a file")}</button>
+        <button onclick={browse} title={l("bir .dakt ya da .tex dosyası", "a .dakt or .tex file")}>{l("Dosya aç", "Open a file")}</button>
         <button onclick={example} title={l("bir kopyası, oynamak için", "a copy to play with")}>{l("Örnek oyun", "Example play")}</button>
       </div>
     {/if}
@@ -599,7 +614,7 @@
             {/if}
           </div>
           <button class="ui-btn" onclick={importFile} title=".docx .odt .pdf .md .txt">⇱ {l("İçe aktar", "Import")}</button>
-          <button class="ui-btn" onclick={browse} title={l("bir .tex dosyası", "a .tex file")}>⇲ {l("Dosya aç", "Open a file")}</button>
+          <button class="ui-btn" onclick={browse} title={l("bir .dakt ya da .tex dosyası", "a .dakt or .tex file")}>⇲ {l("Dosya aç", "Open a file")}</button>
           <button class="ui-btn ghost" onclick={example} title={l("bir kopyası, oynamak için", "a copy to play with")}>{l("Örnek oyun", "Example play")}</button>
         </div>
       </header>

@@ -10,6 +10,9 @@
 
   let home = $state<Home | null>(null);
   let opened = $state<Opened | null>(null);
+  /// Counts the plays opened: each has a writer of its own, which stays
+  /// when its file is renamed.
+  let session = $state(0);
   let error = $state("");
   /// Where the start screen opens, back from a play.
   let at = $state<"home" | "new">("home");
@@ -28,6 +31,7 @@
       // The play's language may differ from the home screen's.
       if (home) home.settings = await api.settings();
       opened = play;
+      session++;
     } catch (e) {
       error = String(e);
       // A site's play that didn't open: home stays this computer's.
@@ -71,11 +75,14 @@
 </script>
 
 {#if opened && home}
-  {#key opened.path}
+  {#key session}
     <Writer
       {opened}
       settings={home.settings}
       {tr}
+      moved={(path, name) => {
+        if (opened) Object.assign(opened, { path, name });
+      }}
       close={async (next, to = "home") => {
         opened = null;
         at = to;

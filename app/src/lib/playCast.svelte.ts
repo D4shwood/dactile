@@ -3,7 +3,7 @@
 import { untrack } from "svelte";
 import { EditorView } from "@codemirror/view";
 import { api, type CastEntry, type CharacterForm, type Made } from "./api";
-import { currentView } from "./editor";
+import { currentView } from "./pageView";
 import type { Desk } from "./desk";
 
 export class PlayCast {

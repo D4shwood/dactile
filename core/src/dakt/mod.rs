@@ -32,6 +32,7 @@
 //! the block above it whatever it starts with. `\` before a mark makes it a
 //! letter. Only who is in the cast list speaks: `Not: kar yağacak` is prose.
 
+pub mod disk;
 mod from_tex;
 mod inline;
 mod pack;
@@ -76,7 +77,7 @@ pub struct Look {
 
 impl Look {
     /// One of the class's printed words, in the play's own if it has one.
-    fn word(&self, name: &str) -> &str {
+    pub fn word(&self, name: &str) -> &str {
         self.words
             .get(name)
             .map(String::as_str)

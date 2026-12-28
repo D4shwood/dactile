@@ -2,8 +2,9 @@
 
 use crate::cast::Cast;
 use crate::config::Config;
+use crate::dakt::disk;
 use crate::info;
-use crate::lang::Lang;
+use crate::lang::{self, Lang};
 use crate::lex;
 use crate::outline::Outline;
 use crate::source;
@@ -78,20 +79,32 @@ pub fn set_imported(plays: &[Play], play: &Path, on: bool) -> anyhow::Result<()>
     Ok(())
 }
 
+/// Whether a file's name is a play's, in the old format or the new.
+pub fn is_play_file(path: &Path) -> bool {
+    path.extension().is_some_and(|x| x == "tex") || disk::is(path)
+}
+
 /// Whether a file is a play for the class.
 pub fn is_play(text: &str) -> bool {
     text.contains("{tiyatro}")
 }
 
 pub fn read(path: &Path, wpm: u32) -> Option<Play> {
-    let text = std::fs::read_to_string(path).ok()?;
+    let new = disk::is(path).then(|| disk::load(path)).transpose().ok()?;
+    let text = match &new {
+        Some(pack) => pack.tex().text,
+        None => std::fs::read_to_string(path).ok()?,
+    };
     if !is_play(&text) {
         return None;
     }
     let cast = Cast::of_play(&text);
     let blocks = lex::blocks(&text, source::split(&text).body, &cast);
     let o = Outline::of(&text, &blocks, &cast);
-    let side = crate::sidecar::Sidecar::load(path).unwrap_or_default();
+    let side = new.map_or_else(
+        || crate::sidecar::Sidecar::load(path).unwrap_or_default(),
+        |pack| pack.data.play,
+    );
     let shape: Vec<(u32, String)> = o
         .scenes
         .iter()
@@ -158,7 +171,7 @@ pub fn list(cfg: &Config) -> Vec<Play> {
             paths.push(p);
         }
     }
-    paths.retain(|p| p.extension().is_some_and(|x| x == "tex"));
+    paths.retain(|p| is_play_file(p));
     let mut out: Vec<Play> = paths.iter().filter_map(|p| read(p, cfg.wpm)).collect();
     for r in &cfg.recent {
         let p = PathBuf::from(r);
@@ -327,6 +340,13 @@ pub fn tree(plays: Vec<Play>) -> Vec<(Play, Vec<bool>)> {
 /// The files that go with a play: its notes, its scene trash, the PDF and
 /// what XeLaTeX leaves beside it.
 pub fn companions(play: &Path) -> Vec<PathBuf> {
+    // A `.dakt` holds all that but its PDF; and what is beside it may be of
+    // the old play it was made from.
+    if disk::is(play) {
+        let pdf = play.with_extension("pdf");
+        let its = pdf.is_file() && !play.with_extension("tex").exists();
+        return its.then_some(pdf).into_iter().collect();
+    }
     let mut out = vec![
         crate::sidecar::path_for(play),
         crate::shelf::trash_path(play),
@@ -438,6 +458,85 @@ pub fn file_name(title: &str) -> String {
     format!("{}.tex", if s.is_empty() { "oyun".to_string() } else { s })
 }
 
+/// The name of a play with no title yet.
+const UNTITLED: [&str; 2] = ["adsizproje", "untitled"];
+
+/// The file name of a `.dakt` play by its title; one with none yet is
+/// `adsizproje.dakt`.
+pub fn named_after(title: &str) -> String {
+    let stem = if title.trim().is_empty() {
+        lang::l(UNTITLED[0], UNTITLED[1]).to_string()
+    } else {
+        let name = file_name(title);
+        stem_and_format(&name).0.to_string()
+    };
+    format!("{stem}.{}", crate::dakt::EXTENSION)
+}
+
+/// Whether the file at `path` has the name its title gives it, or that name
+/// with a number after it.
+fn goes_by(path: &Path, title: &str) -> bool {
+    let name = named_after(title);
+    let name = stem_and_format(&name).0;
+    // It may have been begun in the other language.
+    let names = if title.trim().is_empty() {
+        UNTITLED
+    } else {
+        [name; 2]
+    };
+    let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+    let after = names.iter().find_map(|n| stem.strip_prefix(*n));
+    after.is_some_and(|rest| {
+        rest.is_empty()
+            || rest
+                .strip_prefix('-')
+                .is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()))
+    })
+}
+
+/// A `.dakt` play whose title was `was` takes the name of its title now,
+/// and so does the folder it has to itself. One that was named by hand
+/// keeps its name. Where it is now, if it moved.
+pub fn follow_title(
+    path: &Path,
+    was: &str,
+    now: &str,
+    drafts: &[PathBuf],
+) -> anyhow::Result<Option<PathBuf>> {
+    if now.trim().is_empty() || !goes_by(path, was) || goes_by(path, now) {
+        return Ok(None);
+    }
+    let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
+    let name = named_after(now);
+    let to = free_path(&dir, &name);
+    rename(path, &to, drafts)?;
+    let its_own = goes_by(&dir.with_extension(""), was)
+        && std::fs::read_dir(&dir)?
+            .flatten()
+            .all(|e| !is_play_file(&e.path()) || e.path() == to);
+    let Some(home) = dir.parent().filter(|_| its_own) else {
+        return Ok(Some(to));
+    };
+    let old_history = crate::file::history_dir(&to);
+    let stem = stem_and_format(&name).0;
+    let mut new = home.join(stem);
+    let mut n = 2;
+    while new.exists() {
+        new = home.join(format!("{stem}-{n}"));
+        n += 1;
+    }
+    // The folder's name is a nicety: without it the play is where it was.
+    if std::fs::rename(&dir, &new).is_err() {
+        return Ok(Some(to));
+    }
+    let to = new.join(to.file_name().unwrap_or_default());
+    let new_history = crate::file::history_dir(&to);
+    if old_history.is_dir() && !new_history.exists() {
+        let _ = std::fs::rename(&old_history, &new_history);
+    }
+    Ok(Some(to))
+}
+
 /// Another play made from `text`: a copy under a new title, or a new draft
 /// of the same play. Only the cover changes; the values are as typed in a
 /// form and get escaped here.
@@ -479,13 +578,23 @@ pub fn next_draft(d: &str, today: &str) -> String {
     format!("{d} (2)")
 }
 
+/// A play's file name in two: its stem, and the format it is in.
+fn stem_and_format(name: &str) -> (&str, &str) {
+    for ext in ["tex", crate::dakt::EXTENSION] {
+        if let Some(stem) = name.strip_suffix(ext).and_then(|s| s.strip_suffix('.')) {
+            return (stem, ext);
+        }
+    }
+    (name, "tex")
+}
+
 /// A file name next to `path` that is not taken: `name.tex`, `name-2.tex`…
 pub fn free_path(dir: &Path, name: &str) -> PathBuf {
-    let stem = name.strip_suffix(".tex").unwrap_or(name);
-    let mut p = dir.join(format!("{stem}.tex"));
+    let (stem, ext) = stem_and_format(name);
+    let mut p = dir.join(format!("{stem}.{ext}"));
     let mut n = 2;
     while p.exists() {
-        p = dir.join(format!("{stem}-{n}.tex"));
+        p = dir.join(format!("{stem}-{n}.{ext}"));
         n += 1;
     }
     p
@@ -494,7 +603,7 @@ pub fn free_path(dir: &Path, name: &str) -> PathBuf {
 /// A folder of its own for a new play in `dir`, named after its file; a
 /// taken name gets a number.
 pub fn new_folder(dir: &Path, name: &str) -> std::io::Result<PathBuf> {
-    let stem = name.strip_suffix(".tex").unwrap_or(name);
+    let (stem, _) = stem_and_format(name);
     let mut d = dir.join(stem);
     let mut n = 2;
     while d.exists() {

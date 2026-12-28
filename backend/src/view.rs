@@ -116,10 +116,10 @@ pub struct Head {
 }
 
 /// Byte offsets to UTF-16 ones.
-struct Units(Vec<u32>);
+pub(crate) struct Units(Vec<u32>);
 
 impl Units {
-    fn of(text: &str) -> Units {
+    pub(crate) fn of(text: &str) -> Units {
         let mut v = Vec::with_capacity(text.len() + 1);
         let mut n = 0u32;
         for c in text.chars() {
@@ -132,7 +132,7 @@ impl Units {
         Units(v)
     }
 
-    fn at(&self, byte: usize) -> usize {
+    pub(crate) fn at(&self, byte: usize) -> usize {
         self.0[byte.min(self.0.len() - 1)] as usize
     }
 }
