@@ -389,10 +389,21 @@ pub fn write(
     };
     let name = library::file_name(&title);
     let path = match book {
-        Some(dir) => library::free_path(dir, &name),
-        None => library::new_home(&cfg.plays_dir(), &name)?,
+        // A book's parts are of its own format.
+        Some(dir) => {
+            let path = library::free_path(dir, &name);
+            file::write_atomic(&path, &d.tex())?;
+            path
+        }
+        None => {
+            let name = Path::new(&name).with_extension(dactile::dakt::EXTENSION);
+            let path = library::new_home(&cfg.plays_dir(), &name.to_string_lossy())?;
+            let (pack, _) =
+                dactile::dakt::Pack::from_tex(&d.tex(), &Default::default(), &Default::default());
+            file::write_atomic_bytes(&path, &pack.write()?)?;
+            path
+        }
     };
-    file::write_atomic(&path, &d.tex())?;
     dactile::sidecar::Sidecar::mark_imported(&path, true)?;
     Ok(path)
 }
@@ -476,6 +487,27 @@ mod tests {
     use super::*;
 
     const TEXT: &str = "Kar Masalı\n\nSELİN: Amca, yine mi taş durdu?\n\nOZAN: Durdu.\n\nSELIN: Peki.\n\nNOT: Bu bir not.\n\nOZAN: Gidelim.\n";
+
+    #[test]
+    fn a_play_brought_in_is_of_the_new_format_and_a_books_part_is_not() {
+        let dir = std::env::temp_dir().join(format!("dactile-imported-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let src = dir.join("oyun.txt");
+        std::fs::write(&src, TEXT).unwrap();
+        let cfg = Config {
+            plays_dir: dir.display().to_string(),
+            ..Config::default()
+        };
+        let d = read(&src, Lang::Tr, false, &|_, _| {}).unwrap();
+        let path = write(&src, &d, &cfg, None).unwrap();
+        assert!(path.extension().is_some_and(|x| x == "dakt"), "{path:?}");
+        let pack = dactile::dakt::disk::load(&path).unwrap();
+        assert!(pack.text.contains("OZAN: Durdu."), "{}", pack.text);
+        assert!(pack.data.play.imported && pack.notes.list.is_empty());
+        let part = write(&src, &d, &cfg, Some(&dir)).unwrap();
+        assert!(part.extension().is_some_and(|x| x == "tex"), "{part:?}");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn a_preview_takes_corrections_and_the_play_comes_out() {

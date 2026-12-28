@@ -4,6 +4,7 @@
 
 use crate::buffer::escape_pasted;
 use crate::build;
+use crate::dakt::disk;
 use crate::import::{plain, shape};
 use crate::lang::{self, Lang};
 use crate::library;
@@ -57,7 +58,7 @@ pub fn parts(book: &Path) -> Vec<PathBuf> {
         .flatten()
         .flatten()
         .map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|x| x == "tex"))
+        .filter(|p| library::is_play_file(p))
         .filter_map(|p| {
             let side = Sidecar::load(&p).ok()?;
             (side.parent.as_deref() == Some(&name)).then(|| (side.book_at.unwrap_or(usize::MAX), p))
@@ -74,6 +75,14 @@ fn has_text(tex: &str) -> bool {
     body.lines()
         .map(str::trim)
         .any(|l| !l.starts_with(['\\', '%', '#']) && l.chars().any(char::is_alphabetic))
+}
+
+/// A part's TeX, whichever format it is in.
+fn tex_of(play: &Path) -> Result<String> {
+    if disk::is(play) {
+        return Ok(disk::load(play)?.tex().text);
+    }
+    Ok(fs::read_to_string(play)?)
 }
 
 /// A play's TeX numbered from `page`: its first sheet is that page.
@@ -140,7 +149,7 @@ pub fn pdf(book: &Path, setting: &str) -> Result<PathBuf> {
         ));
     }
     for p in &plays {
-        sources.push((read(p)?.title, p.clone(), fs::read_to_string(p)?));
+        sources.push((read(p)?.title, p.clone(), tex_of(p)?));
     }
     let all: String = sources.iter().map(|s| s.2.as_str()).collect();
     let lang = lang::resolve(setting, Some(&all));
@@ -221,16 +230,22 @@ mod tests {
         let d = folder("parts");
         let book = make(&d, "Toplu Oyunlar", "Ada Yazar", "", Lang::Tr).unwrap();
         assert!(library::read(&book, 150).unwrap().book);
-        for (at, name) in [(1, "b.tex"), (0, "a.tex")] {
+        for (at, name) in [(1, "b.tex"), (0, "a.tex"), (2, "c.dakt")] {
             let p = d.join(name);
-            fs::write(&p, library::template(name, "Ada Yazar", Lang::Tr)).unwrap();
+            let text = library::template(name, "Ada Yazar", Lang::Tr);
+            if disk::is(&p) {
+                let new = crate::dakt::from_tex(&text).text;
+                crate::file::write_play(&p, &new).unwrap();
+            } else {
+                fs::write(&p, text).unwrap();
+            }
             join(&book, &p, at).unwrap();
         }
         let names: Vec<String> = parts(&book)
             .iter()
             .map(|p| p.file_name().unwrap().to_string_lossy().to_string())
             .collect();
-        assert_eq!(names, ["a.tex", "b.tex"]);
+        assert_eq!(names, ["a.tex", "b.tex", "c.dakt"]);
         let _ = fs::remove_dir_all(&d);
     }
 
@@ -274,8 +289,14 @@ mod tests {
         fs::create_dir_all(&dir).unwrap();
         let example = include_str!("../../examples/ornek-oyun.tex");
         let book = make(&dir, "Kış Oyunları", "Deniz Ak", "", Lang::Tr).unwrap();
-        for (i, name) in ["bir.tex", "iki.tex"].iter().enumerate() {
-            fs::write(dir.join(name), example).unwrap();
+        for (i, name) in ["bir.tex", "iki.dakt"].iter().enumerate() {
+            fs::write(dir.join("bir.tex"), example).unwrap();
+            if i == 1 {
+                let (made, _) = library::convert(&dir.join("bir2.tex")).unwrap();
+                fs::rename(made, dir.join(name)).unwrap();
+            } else {
+                fs::write(dir.join("bir2.tex"), example).unwrap();
+            }
             join(&book, &dir.join(name), i).unwrap();
         }
         println!("{}", pdf(&book, "").unwrap().display());
