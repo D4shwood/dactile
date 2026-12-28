@@ -2,7 +2,7 @@
 // asked for under the line it is asked for on, and the house lights.
 import { Annotation, EditorState, Prec, StateEffect, StateField, Transaction, type Extension } from "@codemirror/state";
 import { Decoration, EditorView, WidgetType, type DecorationSet } from "@codemirror/view";
-import { isStale, openRaw, speakerAt } from "./editor";
+import { isStale, speakerOf } from "./dakt";
 import { currentView } from "./pageView";
 import { touch } from "./pointer";
 import { LAST, OPENS, answered, asks, beat, playedIn, theirs, type Said } from "./rehearsal";
@@ -51,7 +51,7 @@ const asked = StateField.define<DecorationSet>({
   update(deco, tr) {
     deco = deco.map(tr.changes);
     for (const e of tr.effects)
-      if (e.is(setAsked)) deco = e.value ? Decoration.set(Decoration.widget({ widget: new Hint(e.value.asked), side: -1, block: true }).range(e.value.at)) : Decoration.none;
+      if (e.is(setAsked)) deco = e.value ? Decoration.set(Decoration.widget({ widget: new Hint(e.value.asked), side: tr.state.doc.lineAt(e.value.at).from < e.value.at ? 1 : -1, block: true }).range(e.value.at)) : Decoration.none;
     return deco;
   },
   provide: (f) => EditorView.decorations.from(f),
@@ -72,7 +72,7 @@ export const rehearsal: Extension = [
 ];
 
 /// The play's end, with the lines nobody has written on yet.
-const REST = /(?:\s|\\(?:ad|ba|ce)(?=\s*(?:\n|$))|\\action\{\})*$/;
+const REST = /(?:\s|(?<=^|\n)(?:(?:ADA|BARAN|CEM):|\(\))[ \t]*(?=\n|$))*$/;
 
 export class Rehearsing {
   /// The button of the writing bar that is asked for.
@@ -137,7 +137,7 @@ export class Rehearsing {
       const last = this.last();
       // An empty line of their own, when nobody's is open to write on.
       const free = OPENS[n] === "" && playedIn(last.text, this.d.tr) === n;
-      this.d.view().dispatch({ selection: { anchor: Math.min(last.to + (free ? 2 : 0), this.end() - 1) }, scrollIntoView: true });
+      this.d.view().dispatch({ selection: { anchor: Math.min(last.to + (free ? 2 : 0), this.end()) }, scrollIntoView: true });
       this.d.view().focus();
       return this.look();
     }
@@ -148,10 +148,10 @@ export class Rehearsing {
   };
 
   /// Where the play's text ends, and the last line with anything on it.
-  private end = () => this.d.view().state.doc.toString().lastIndexOf("\\end{document}");
+  private end = () => this.d.view().state.doc.length;
   private last() {
     const { doc } = this.d.view().state;
-    return doc.lineAt(doc.sliceString(0, this.end()).trimEnd().length);
+    return doc.lineAt(doc.toString().trimEnd().length);
   }
 
   private ask(n: number) {
@@ -161,7 +161,7 @@ export class Rehearsing {
     const line = doc.lineAt(selection.main.head);
     const end = this.end();
     const last = this.last();
-    const { text, button } = asks(n, this.d.tr, touch(), { speaker: speakerAt(view.state), line: line.text });
+    const { text, button } = asks(n, this.d.tr, touch(), { speaker: speakerOf(view.state), line: line.text });
     this.button = button;
     let what: Asked = { text };
     if (n === LAST)
@@ -207,7 +207,7 @@ export class Rehearsing {
         this.d.done();
       }
       const who = OPENS[n];
-      if (who !== null) this.put(who ? `\\${who} ` : "", who ? "\n" : "\n\n", 0);
+      if (who !== null) this.put(who ? `${who}: ` : "", who ? "\n" : "\n\n", 0);
       this.d.refresh();
       await this.fresh();
     } finally {
@@ -220,25 +220,24 @@ export class Rehearsing {
     }
   }
 
-  private source = (s: Said) => (s.who ? `\\${s.who} ${s.text}` : `\\action{${s.text}}`);
+  private source = (s: Said) => (s.who ? `${s.who}: ${s.text}` : `(${s.text})`);
 
   /// `block` at the play's end, in the place of what is empty there; the
   /// cursor `back` from its end. Where it begins.
   private put(block: string, gap: string, back: number): number {
     const view = this.d.view();
     const text = view.state.doc.toString();
-    const end = text.lastIndexOf("\\end{document}");
-    const from = REST.exec(text.slice(0, end))!.index;
+    const from = REST.exec(text)!.index;
     const insert = gap + block;
-    this.dispatch({ from, to: end, insert: insert + "\n\n\n" }, from + insert.length - back, true);
+    this.dispatch({ from, to: text.length, insert: insert + "\n" }, from + insert.length - back);
     return from + gap.length;
   }
 
-  private dispatch(changes: { from: number; to?: number; insert: string }, head: number, block = false) {
+  private dispatch(changes: { from: number; to?: number; insert: string }, head: number) {
     this.d.view().dispatch({
       changes,
       selection: { anchor: head },
-      effects: [...(block ? [openRaw.of(null)] : []), EditorView.scrollIntoView(head, { y: "nearest", yMargin: 180 })],
+      effects: EditorView.scrollIntoView(head, { y: "nearest", yMargin: 180 }),
       annotations: [own.of(true), Transaction.addToHistory.of(false)],
     });
   }
@@ -247,15 +246,15 @@ export class Rehearsing {
   private async write(said: Said) {
     const view = this.d.view();
     const text = view.state.doc.toString();
-    const before = text.slice(0, text.lastIndexOf("\\end{document}")).replace(REST, "");
-    const gap = said.who && /(?:^|\n)\\(?:ad|ba|ce) [^\n]*$/.test(before) ? "\n" : "\n\n";
-    // At once where it holds TeX of theirs, or where nothing moves.
-    if (this.still || said.text.includes("\\")) {
+    const before = text.replace(REST, "");
+    const gap = said.who && /(?:^|\n)(?:ADA|BARAN|CEM): [^\n]*$/.test(before) ? "\n" : "\n\n";
+    // At once where it holds marks of theirs, or where nothing moves.
+    if (this.still || /[\\*_^\n]/.test(said.text)) {
       this.put(this.source(said), gap, said.who ? 0 : 1);
       this.d.refresh();
       return this.fresh();
     }
-    this.put(said.who ? `\\${said.who} ` : "\\action{}", gap, said.who ? 0 : 1);
+    this.put(said.who ? `${said.who}: ` : "()", gap, said.who ? 0 : 1);
     this.d.refresh();
     await this.fresh();
     for (const c of said.text) {

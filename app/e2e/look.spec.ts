@@ -735,19 +735,19 @@ test("someone with no plays learns it inside the rehearsal", async ({ site }) =>
   await page.keyboard.type("(Baran kapıyı zorlar.");
   await page.keyboard.press("Enter");
 
-  await expect(asked).toContainText("#sahne yaz", { timeout: 20_000 });
-  await page.keyboard.type("#sahne deniz kıyısı");
+  await expect(asked).toContainText("## yaz", { timeout: 20_000 });
+  await page.keyboard.type("## deniz kıyısı");
   await page.keyboard.press("Enter");
   await expect(sheet(page).getByText("Deniz kıyısı. Şaka yapıyorsun.")).toBeVisible({ timeout: 20_000 });
 
   // Left midway, it is gone on with from there.
   await expect(asked).toContainText("nasıl söylüyor", { timeout: 20_000 });
-  await page.getByRole("button", { name: "prova", exact: true }).click();
+  await page.getByRole("button", { name: "Prova", exact: true }).click();
   await page.getByRole("button", { name: "Oyunlar", exact: true }).click();
   await page.getByRole("button", { name: "Üç dakikada öğren" }).or(page.getByRole("button", { name: /Prova.*Yazmaya devam/ })).first().click();
   await expect(asked).toContainText("nasıl söylüyor");
   // The cursor is on the line that waits.
-  await page.keyboard.type("((gülerek) Ayağım ıslandı.");
+  await page.keyboard.type("(gülerek) Ayağım ıslandı.");
   await page.keyboard.press("Enter");
   await expect(sheet(page).getByText("Gördün mü, gülerek dedi.")).toBeVisible({ timeout: 20_000 });
   await expect(asked).toContainText("Bitti", { timeout: 30_000 });
@@ -763,7 +763,7 @@ test("someone with no plays learns it inside the rehearsal", async ({ site }) =>
   await page.getByRole("button", { name: /Prova/ }).first().click();
   await expect(sheet(page)).toContainText("Buradayım, geç kaldım.");
   await expect(asked).toHaveCount(0);
-  await page.getByRole("button", { name: "prova", exact: true }).click();
+  await page.getByRole("button", { name: "Prova", exact: true }).click();
   await page.getByRole("button", { name: "Ayarlar" }).click();
   await page.getByRole("button", { name: "Tuşları göster" }).click();
   await expect(page.getByRole("heading", { name: "Tuşlar" })).toBeVisible();

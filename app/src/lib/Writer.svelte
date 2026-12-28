@@ -913,7 +913,7 @@
 
   /// The play that is written together with someone new, until its end.
   const rehearsing = untrack(() =>
-    isRehearsal(opened.text) && !settings.rehearsed && !opened.read_only && !opened.live
+    dakt && isRehearsal(opened.text) && !settings.rehearsed && !opened.read_only && !opened.live
       ? new Rehearsing({
           view: () => view,
           tr,

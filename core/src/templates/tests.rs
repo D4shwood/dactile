@@ -99,16 +99,14 @@ fn the_rehearsal_is_gone_on_with_until_its_end() {
     std::fs::create_dir_all(&dir).unwrap();
     for (lang, end) in [(Lang::Tr, REHEARSED[0]), (Lang::En, REHEARSED[1])] {
         let a = copy_rehearsal(&dir, lang, "B. Yazar").unwrap();
-        let text = std::fs::read_to_string(&a).unwrap();
-        assert!(text.starts_with("% dactile: rehearsal\n"));
-        let doc = Doc::new(&text);
+        let text = crate::file::read(&a).unwrap();
+        let doc = Doc::new(&dakt::disk::load(&a).unwrap().tex().text);
         assert_eq!(doc.outline.scenes.len(), 1);
         assert_eq!(doc.cast.characters.len(), 3);
-        assert_eq!(info::get(&text, "author").as_deref(), Some("B. Yazar"));
+        assert_eq!(dakt::get_field(&text, "author"), "B. Yazar");
         // Left in the middle, it is the same one again.
         assert_eq!(copy_rehearsal(&dir, lang, "").unwrap(), a);
-        let done = text.replace("\\end{document}", &format!("{end}\n\n\\end{{document}}"));
-        std::fs::write(&a, done).unwrap();
+        crate::file::write_play(&a, &format!("{text}{end}\n")).unwrap();
         assert_ne!(copy_rehearsal(&dir, lang, "").unwrap(), a);
     }
     let _ = std::fs::remove_dir_all(&dir);

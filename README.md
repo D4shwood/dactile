@@ -58,13 +58,13 @@ plays and settings stay.
   `tr_TR.dic`) in `~/.local/share/hunspell` or `/usr/share/hunspell`; on
   Arch, `paru -S hunspell-tr`. Without one, everything else works.
 - **PDFs** need nothing on the desktop: F5 sets the play with the
-  [Typst](https://typst.app) built into it, writes `oyun.pdf` beside the play
-  and shows it, with jumps between the text and the PDF. The play stays
-  `.tex`. If it has TeX that Typst has no word for, F5 builds with XeLaTeX
-  instead (`texlive-xetex` and `texlive-latexextra`, or a full TeX Live);
-  without one, that TeX is printed as written and named. File → "PDF with
-  XeLaTeX" always uses XeLaTeX, and so do copies with notes, actors' copies,
-  books and the web version.
+  [Typst](https://typst.app) built into it, writes `oyun.pdf` beside the
+  play and shows it, with jumps between the text and the PDF. If it has TeX
+  that Typst has no word for, F5 builds with XeLaTeX instead
+  (`texlive-xetex` and `texlive-latexextra`, or a full TeX Live); without
+  one, that TeX is printed as written and named. File → "PDF with XeLaTeX"
+  always uses XeLaTeX, and so do copies with notes, actors' copies, books
+  and the web version.
 
 ## Using it
 

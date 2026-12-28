@@ -5,17 +5,17 @@
 // Rehearsing.svelte.ts plays it on the page.
 import type { Block, View } from "./api";
 
-/// The first line of the rehearsal's file (core's `templates.rs`).
-export const isRehearsal = (text: string) => text.startsWith("% dactile: rehearsal");
+/// By its first scene (core's `templates.rs` starts it).
+export const isRehearsal = (text: string) => /^##? .*/m.exec(text)?.[0].match(/^## (Boş Bir Tiyatro, Gece|An Empty Theatre, Night)$/) != null;
 
 /// A line that writes itself; `who` null: a direction.
 export interface Said {
-  who: "ad" | "ba" | "ce" | null;
+  who: "ADA" | "BARAN" | "CEM" | null;
   text: string;
 }
 /// What they wrote that the play makes use of.
 export interface Theirs {
-  /// Baran's first words, as they stand in the source.
+  /// Baran's first words, as written.
   first: string;
   place: string;
   /// How Baran's line by the sea is said, "" for plainly.
@@ -37,7 +37,7 @@ const KEYS: [string, string][] = [
 
 /// Who opens the line they are to write on after each beat; "": nobody, the
 /// line is empty.
-export const OPENS = ["ba", "ba", "", "", "ba", null] as const;
+export const OPENS = ["BARAN", "BARAN", "", "", "BARAN", null] as const;
 
 /// What Ada makes of the first thing said.
 function answer(tr: boolean, first: string): string {
@@ -56,41 +56,41 @@ export function beat(n: number, tr: boolean, t: Theirs): Said[] {
     case 0:
       return [
         { who: null, text: l("Işık yok. Bir kapı gıcırdar.", "No light. A door creaks.") },
-        { who: "ad", text: key },
+        { who: "ADA", text: key },
       ];
     case 1:
       return [
-        { who: "ad", text: answer(tr, t.first) },
+        { who: "ADA", text: answer(tr, t.first) },
         { who: null, text: l("Karanlıkta bir merdiven devrilir.", "A ladder falls over in the dark.") },
-        { who: "ad", text: key },
+        { who: "ADA", text: key },
       ];
     case 2:
       return [
-        { who: "ad", text: l("Işıkçı konuştu. Yirmi yılda ilk kez.", "The light man speaks. First time in twenty years.") },
-        { who: "ce", text: l("Söz veren olmadı ki. Kapı da kilitli bu arada.", "Nobody gave me a line. The door's locked, by the way.") },
-        { who: "ad", text: key },
+        { who: "ADA", text: l("Işıkçı konuştu. Yirmi yılda ilk kez.", "The light man speaks. First time in twenty years.") },
+        { who: "CEM", text: l("Söz veren olmadı ki. Kapı da kilitli bu arada.", "Nobody gave me a line. The door's locked, by the way.") },
+        { who: "ADA", text: key },
       ];
     case 3:
       return [
-        { who: "ad", text: l("Yaptı! Yazınca yapıyor.", "He did it! You write it, he does it.") },
-        { who: "ce", text: key },
+        { who: "ADA", text: l("Yaptı! Yazınca yapıyor.", "He did it! You write it, he does it.") },
+        { who: "CEM", text: key },
       ];
     case 4:
       return [
         { who: null, text: l("Işık yavaş yavaş açılır. Üçü de gözlerini kısar.", "The light comes up slowly. All three squint.") },
-        { who: "ce", text: `${t.place}. ${l("Şaka yapıyorsun.", "You're joking.")}` },
-        { who: "ba", text: l("Bir satır yazdı, buradayız.", "One line, and here we are.") },
-        { who: "ad", text: key },
+        { who: "CEM", text: `${t.place}. ${l("Şaka yapıyorsun.", "You're joking.")}` },
+        { who: "BARAN", text: l("Bir satır yazdı, buradayız.", "One line, and here we are.") },
+        { who: "ADA", text: key },
       ];
     default:
       return [
         {
-          who: "ce",
+          who: "CEM",
           text: t.how ? l(`Gördün mü, ${t.how} dedi. Demek oyuncu oluyor.`, `Hear that? He said it “${t.how}”. We have an actor.`) : l("Düz söyledi. Olsun, ilk gecesi.", "He said it plainly. Never mind, it's his first night."),
         },
-        { who: "ad", text: l("Peki bunun bir sonu var mı?", "And does this have an ending?") },
-        { who: "ba", text: l("Var. İlk sözümle bitireceğim, ezberimde bir tek o var.", "It does. I'll end on my first line, it's the only one I know by heart.") },
-        { who: "ba", text: t.first },
+        { who: "ADA", text: l("Peki bunun bir sonu var mı?", "And does this have an ending?") },
+        { who: "BARAN", text: l("Var. İlk sözümle bitireceğim, ezberimde bir tek o var.", "It does. I'll end on my first line, it's the only one I know by heart.") },
+        { who: "BARAN", text: t.first },
         { who: null, text: key },
       ];
   }
@@ -103,24 +103,24 @@ export function playedIn(text: string, tr: boolean): number {
 }
 
 type Read = Pick<View, "blocks">;
-/// What a block says, its macro or # left out.
-const words = (text: string, b: Block) =>
-  text
-    .slice(b.from, b.to)
-    .replace(/^\s*(\\\p{L}+\s*\{?|#\p{L}+)/u, "")
-    .replace(/\}\s*$/, (end) => (/^\s*\\(action|stagedir|middir)/.test(text.slice(b.from, b.to)) ? "" : end))
-    .trim();
+/// What a block says, without its name, its marks or its parentheses.
+function words(text: string, b: Block): string {
+  const all = text.slice(b.from, b.to).trim();
+  if (b.cls === "line") return all.slice(all.indexOf(":") + 1).trim();
+  if (b.cls === "scene") return all.replace(/^#+/, "").trim();
+  return all.replace(/^[(>]|[)<]$/g, "").trim();
+}
 
 /// What they wrote after beat `n` that answers it.
 export function answered(n: number, view: Read, text: string, tr: boolean): Block | null {
   if (n < 0 || n >= LAST) return null;
   const at = text.lastIndexOf(KEYS[n][tr ? 0 : 1]);
   const after = view.blocks.filter((b) => b.from > at && words(text, b));
-  const line = (alias: string) => after.find((b) => b.cls === "line" && b.alias === alias) ?? null;
-  if (n === 1) return line("ce");
+  const line = (name: string) => after.find((b) => b.cls === "line" && b.alias === name) ?? null;
+  if (n === 1) return line("CEM");
   if (n === 2) return after.find((b) => /^(direction|stage|middir)$/.test(b.cls)) ?? null;
   if (n === 3) return after.find((b) => b.cls === "scene") ?? null;
-  return line("ba");
+  return line("BARAN");
 }
 
 export function theirs(view: Read, text: string, tr: boolean): Theirs {
@@ -132,7 +132,7 @@ export function theirs(view: Read, text: string, tr: boolean): Theirs {
   return {
     first: said(0),
     place: place && place[0].toLocaleUpperCase(tr ? "tr" : "en") + place.slice(1),
-    how: (/\\ic\{([^{}]+)\}/.exec(said(4))?.[1] ?? "").trim().replace(/[.\s]+$/, ""),
+    how: (/\(([^()]+)\)/.exec(said(4))?.[1] ?? "").trim().replace(/[.\s]+$/, ""),
   };
 }
 
@@ -145,23 +145,24 @@ export function asks(n: number, tr: boolean, phone: boolean, now: { speaker: str
     case 0:
       return ask(l("Baran konuşacak. Ne istersen yaz, sonra *Enter*'a bas.", "Baran is to speak. Write what you like, then press *Enter*."));
     case 1:
-      if (now.speaker === "ce") return ask(l("Işıkçı Cem bu. Ona bir söz yaz, sonra *Enter*.", "This is Cem, who does the lights. Give him a line, then *Enter*."));
+      if (now.speaker === "CEM") return ask(l("Işıkçı Cem bu. Ona bir söz yaz, sonra *Enter*.", "This is Cem, who does the lights. Give him a line, then *Enter*."));
       return phone
-        ? ask(l("Bu Baran değil. Aşağıdan *Cem*'e dokun, o konuşsun.", "That isn't Baran. Tap *Cem* below and let him speak."), "ce")
+        ? ask(l("Bu Baran değil. Aşağıdan *Cem*'e dokun, o konuşsun.", "That isn't Baran. Tap *Cem* below and let him speak."), "CEM")
         : ask(l("Bu Baran değil. Cem'in adı çıkana kadar *Tab*'a bas.", "That isn't Baran. Press *Tab* until Cem's name comes up."));
     case 2:
       return phone
         ? ask(l("Bu kez söz değil, hareket. Aşağıdan *Yönerge*'ye dokun, Baran'ın ne yaptığını yaz, sonra *Enter*.", "Not words this time, something done. Tap *Direction* below, write what Baran does, then *Enter*."), "direction")
         : ask(l("Bu kez söz değil, hareket. *(* aç, Baran'ın ne yaptığını yaz, sonra *Enter*: *(Baran kapıyı zorlar.)*", "Not words this time, something done. Open a *(* and write what Baran does, then *Enter*: *(Baran tries the door.)*"));
     case 3:
-      if (/^#\p{L}+\s*$/u.test(now.line)) return ask(l("Az kaldı: yanına bir de yer adı.", "Almost: a place beside it."), "scene");
+      if (/^##\s*$/.test(now.line)) return ask(l("Az kaldı: yanına bir de yer adı.", "Almost: a place beside it."), "scene");
+      if (/^#(?!#)/.test(now.line)) return ask(l("Tek # perde açar. Sahne için bir tane daha koy.", "One # is an act. Put another for a scene."), "scene");
       return phone
         ? ask(l("Aşağıdan *Sahne*'ye dokun, yanına bir yer yaz, sonra *Enter*. Nereye istersen.", "Tap *Scene* below, write a place beside it, then *Enter*. Anywhere you like."), "scene")
-        : ask(l("*#sahne* yaz, yanına da bir yer, sonra *Enter*. Nereye istersen.", "Write *#scene* and a place beside it, then *Enter*. Anywhere you like."));
+        : ask(l("*##* yaz, yanına da bir yer, sonra *Enter*. Nereye istersen.", "Write *##* and a place beside it, then *Enter*. Anywhere you like."));
     case 4:
       return phone
         ? ask(l("Baran bunu nasıl söylüyor? Yazarken *Yönerge*'ye dokun, parantezin içine *gülerek* gibi bir şey yaz.", "How does Baran say it? As you write, tap *Direction* and put something like *laughing* in the parentheses."), "direction")
-        : ask(l("Baran bunu nasıl söylüyor? Sözün içinde *((* yaz: *((gülerek) Ayağım ıslandı.*", "How does Baran say it? Within the line write *((*: *((laughing) My feet are wet.*"));
+        : ask(l("Baran bunu nasıl söylüyor? Sözün içinde parantez aç: *(gülerek) Ayağım ıslandı.*", "How does Baran say it? Open a parenthesis within the line: *(laughing) My feet are wet.*"));
     default:
       return ask(phone ? l("Bitti.", "The end.") : l("Bitti. *F5*'e bas ya da", "The end. Press *F5*, or"));
   }

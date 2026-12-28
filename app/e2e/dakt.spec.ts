@@ -267,3 +267,21 @@ test("the cover's form writes the page's own lines, and its look goes into the f
   await expect.poll(() => inFile(file())).toContain("Kar Masalı\nYazan: Ada Yıldız\nDüzenleyen: Baran Denizel\n");
   expect(execFileSync("unzip", ["-p", file(), "play.toml"]).toString()).toContain("contents = true");
 });
+
+test("a parenthesis opened by its button on a tablet is typed out of", async ({ site, browser }) => {
+  const signedIn = await (await site.enter("ada")).context().storageState();
+  const tablet = await browser.newContext({ locale: "tr-TR", viewport: { width: 1400, height: 860 }, hasTouch: true, isMobile: true, storageState: signedIn });
+  const page = await tablet.newPage();
+  await page.goto(site.url);
+  await page.getByRole("button", { name: "Yeni oyun", exact: true }).tap();
+  await expect(sheet(page)).toBeFocused();
+  await page.keyboard.type("Kar");
+  for (let i = 0; i < 2; i++) await page.keyboard.press("Enter");
+  await page.keyboard.type("ADA");
+  for (let i = 0; i < 4; i++) await page.keyboard.press("Enter");
+  const bar = page.getByRole("toolbar", { name: "Yazı çubuğu" });
+  await bar.getByRole("button", { name: "ADA" }).tap();
+  await bar.getByRole("button", { name: "Yönerge" }).tap();
+  await page.keyboard.type("güler) Kar.");
+  await expect(page.locator(".cm-d-line")).toHaveText("ADA: (güler) Kar.");
+});

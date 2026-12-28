@@ -49,6 +49,8 @@ const sheet = StateField.define<Sheet>({
   provide: (f) => playView.from(f, (p) => p.view),
 });
 
+export const isStale = (state: EditorState) => state.field(sheet).stale;
+
 /// The view, when it is of the text as it stands.
 function fresh(state: EditorState): View | null {
   const p = state.field(sheet);
@@ -453,7 +455,13 @@ const touched = EditorView.domEventHandlers({
 });
 
 const typing = EditorView.inputHandler.of((view, from, to, text) => {
-  if (text !== ":" || from !== to) return false;
+  if (from !== to) return false;
+  // Over the parenthesis a button closed, as over one closed while typing.
+  if (text === ")" && view.state.sliceDoc(to, to + 1) === ")") {
+    const before = view.state.sliceDoc(blockAt(fresh(view.state), from)?.from ?? view.state.doc.lineAt(from).from, from);
+    if (before.split("(").length > before.split(")").length) return edit(view, [], from + 1, "select");
+  }
+  if (text !== ":") return false;
   // `ada:` is ADA, as the cast has them.
   const { state } = view;
   const line = state.doc.lineAt(from);
