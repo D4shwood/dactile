@@ -40,7 +40,7 @@ mod pack;
 mod read;
 mod to_tex;
 
-pub use cover::set_field;
+pub use cover::{get_field, set_field};
 pub use from_tex::{Converted, from_tex};
 pub use inline::{Inline, Piece, inline, plain};
 pub use pack::{Data, EXTENSION, Pack, Tied};

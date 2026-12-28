@@ -1,6 +1,7 @@
 //! The play's details and the look of its cover and cast page, in one form.
 
 use crate::people::{Made, diff};
+use dactile::dakt::{self, Look};
 use dactile::info::{self, PartLook, Side};
 use dactile::{lang, tex};
 use serde::{Deserialize, Serialize};
@@ -92,9 +93,107 @@ pub fn write(text: &str, form: &CoverForm) -> Made {
     }
 }
 
+/// A `.dakt` play's form: what the cover says is in the text, how it looks is
+/// kept beside it.
+pub fn read_dakt(text: &str, look: &Look) -> CoverForm {
+    let parts = |command: &str, list: &[(&str, &str)], looks: &BTreeMap<String, PartLook>| {
+        list.iter()
+            .map(|(part, _)| Part {
+                command: command.to_string(),
+                part: part.to_string(),
+                look: looks.get(*part).cloned().unwrap_or_default(),
+            })
+            .collect::<Vec<_>>()
+    };
+    let mut all = parts("coverstyle", &info::COVER_PARTS, &look.cover);
+    all.extend(parts("caststyle", &info::CAST_PARTS, &look.cast));
+    CoverForm {
+        fields: info::FIELDS
+            .iter()
+            .map(|(name, _)| (name.to_string(), dakt::get_field(text, name)))
+            .collect(),
+        final_copy: look.clean,
+        side: Side::parse(&look.scene_align)
+            .unwrap_or(Side::Center)
+            .word()
+            .to_string(),
+        own_page: !look.cast_runs_on,
+        latin: look.latin_cast,
+        contents: look.contents,
+        parts: all,
+    }
+}
+
+/// The form into `look`, and what it changes in the text.
+pub fn write_dakt(text: &str, form: &CoverForm, look: &mut Look) -> Made {
+    let mut new = text.to_string();
+    // In the cover's own order, not the alphabet's.
+    for (name, _) in info::FIELDS {
+        if let Some(value) = form.fields.get(name)
+            && value.trim() != dakt::get_field(&new, name)
+        {
+            new = dakt::set_field(&new, name, value);
+        }
+    }
+    look.clean = form.final_copy;
+    look.scene_align = match Side::parse(&form.side) {
+        None | Some(Side::Center) => String::new(),
+        Some(side) => side.word().to_string(),
+    };
+    look.cast_runs_on = !form.own_page;
+    look.latin_cast = form.latin;
+    look.contents = form.contents;
+    for p in &form.parts {
+        let looks = match p.command.as_str() {
+            "coverstyle" => &mut look.cover,
+            "caststyle" => &mut look.cast,
+            _ => continue,
+        };
+        if p.look == PartLook::default() {
+            looks.remove(&p.part);
+        } else {
+            looks.insert(p.part.clone(), p.look.clone());
+        }
+    }
+    Made {
+        change: diff(text, &new),
+        cursor: None,
+        message: String::new(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_new_play_keeps_its_words_in_the_text_and_its_look_beside_it() {
+        let play = "Kar\nYazan: Ada *Yıldız*\n\nKişiler:\nADA\n\n# \n## Köy\nADA: Kar.\n";
+        let mut look = Look::default();
+        let mut f = read_dakt(play, &look);
+        assert_eq!(f.fields["author"], "Ada Yıldız");
+        let same = write_dakt(play, &f, &mut look);
+        assert_eq!(same.change.from, same.change.to);
+        assert_eq!((same.change.insert.as_str(), &look), ("", &Look::default()));
+        f.fields.insert("editedby".into(), "Baran".into());
+        f.side = "left".into();
+        f.own_page = false;
+        f.contents = true;
+        f.parts[0].look.align = "left".into();
+        write_dakt(play, &f, &mut look);
+        let mut g = read_dakt(play, &look);
+        g.fields = f.fields.clone();
+        assert_eq!(format!("{f:?}"), format!("{g:?}"));
+        let tex = dakt::to_tex(&dakt::set_field(play, "editedby", "Baran"), &look).text;
+        for line in [
+            "\\editedby{Baran}",
+            "\\coverstyle{title}{align=left}",
+            "\\scenetitleflush[left]",
+            "\\kisiler*",
+        ] {
+            assert!(tex.contains(line), "{line}: {tex}");
+        }
+    }
 
     const PLAY: &str = "\\documentclass{tiyatro}\n\\title{Kar}\n\\author{Örnek Yazar}\n\\editedby{}\n\\draft{0.1}\n\\address{}\n\\begin{document}\n\\maketitle\n\\kisiler\n\n#sahne Kıyı\n\\end{document}\n";
 

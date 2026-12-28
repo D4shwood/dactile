@@ -676,6 +676,20 @@ pub fn cover_write(_app: &Shared, text: String, form: cover::CoverForm) -> peopl
     cover::write(&text, &form)
 }
 
+/// The cover of the open `.dakt` play, the look from its file.
+pub fn play_cover(app: &Shared, text: String) -> Res<cover::CoverForm> {
+    let pack = dactile::dakt::disk::load(&open_path(app)?).map_err(err)?;
+    Ok(cover::read_dakt(&text, &pack.data.look))
+}
+
+/// The look goes into the file now, the words into the text on the page.
+pub fn play_cover_set(app: &Shared, text: String, form: cover::CoverForm) -> Res<people::Made> {
+    dactile::dakt::disk::change(&open_path(app)?, |p| {
+        Ok(cover::write_dakt(&text, &form, &mut p.data.look))
+    })
+    .map_err(err)
+}
+
 pub fn scene_align_next(_app: &Shared, text: String) -> Res<people::Made> {
     scenes::next_align(&text)
 }
@@ -1201,6 +1215,8 @@ commands! {
         summary_here(text: String, at: usize);
         summary_set(text: String, at: usize, summary: String);
         scene_parts(text: String);
+        play_cover(text: String);
+        play_cover_set(text: String, form: cover::CoverForm);
         scene_color(text: String, at: usize, color: String);
         corkboard(text: String);
         corkboard_edit(text: String, edit: corkboard::Edit);

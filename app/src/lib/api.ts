@@ -303,6 +303,9 @@ export const api = {
     invoke<string>("create", { template, title, details, folder }),
   coverRead: (text: string) => invoke<CoverForm>("cover_read", { text }),
   coverWrite: (text: string, form: CoverForm) => invoke<Made>("cover_write", { text, form }),
+  /// The same of the open `.dakt` play, whose look is in its file.
+  playCover: (text: string) => invoke<CoverForm>("play_cover", { text }),
+  playCoverSet: (text: string, form: CoverForm) => invoke<Made>("play_cover_set", { text, form }),
   example: () => invoke<string>("example"),
   rehearsal: () => invoke<string>("rehearsal"),
   open: (path: string) => invoke<Opened>("open", { path }),

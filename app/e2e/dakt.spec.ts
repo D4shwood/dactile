@@ -230,3 +230,40 @@ test("notes, the corkboard, the people and the copies work on it", async ({ site
   await page.keyboard.press("Control+s");
   await expect.poll(() => inFile(path)).toContain("## Köprü\nBARAN: Kar yağdı.\n\nIŞIL: Peki.");
 });
+
+test("the cover's form writes the page's own lines, and its look goes into the file", async ({ site }, info) => {
+  const page = await begin(site);
+  const more = async (name: string) => {
+    await page.keyboard.press("Alt");
+    await page.getByPlaceholder("Komut ara").fill(name);
+    await page.keyboard.press("Enter");
+  };
+  await page.keyboard.type("Kar Masalı");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Ada Yıldız");
+  await more("Kapak");
+  const panel = page.getByRole("complementary", { name: "Kapak" });
+  await expect(panel.getByLabel("Başlık", { exact: true })).toHaveValue("Kar Masalı");
+  await expect(panel.getByLabel("Yazar", { exact: true })).toHaveValue("Ada Yıldız");
+  await panel.getByRole("button", { name: "Düzenleyen" }).click();
+  await panel.getByLabel("Düzenleyen").fill("Baran Deniz");
+  await panel.getByLabel("Taslak no").fill("0.2");
+  await expect(sheet(page)).toContainText("Düzenleyen: Baran Deniz");
+  await expect(sheet(page)).toContainText("Taslak: 0.2");
+  await panel.getByLabel("Kapaktan sonra içindekiler").check();
+  await panel.getByLabel("Taslak no").fill("");
+  await expect(sheet(page)).not.toContainText("Taslak:");
+  await page.screenshot({ path: info.outputPath("cover.png") });
+  // Written on the page, the form follows.
+  await page.locator(".cm-line", { hasText: "Baran Deniz" }).click();
+  await page.keyboard.press("End");
+  await page.keyboard.type("el");
+  await expect(panel.getByLabel("Düzenleyen")).toHaveValue("Baran Denizel");
+  await page.keyboard.press("Control+s");
+  const file = () => {
+    const path = readdirSync(plays(site), { recursive: true }).map(String).find((n) => n.endsWith(".dakt"));
+    return path ? join(plays(site), path) : "";
+  };
+  await expect.poll(() => inFile(file())).toContain("Kar Masalı\nYazan: Ada Yıldız\nDüzenleyen: Baran Denizel\n");
+  expect(execFileSync("unzip", ["-p", file(), "play.toml"]).toString()).toContain("contents = true");
+});

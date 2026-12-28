@@ -234,7 +234,7 @@
   };
   const cast = new PlayCast(desk);
   const notes = new PlayNotes(desk, cast.call, untrack(() => opened.who) || first.author);
-  const cover = new PlayCover(desk, cast.call, first.cover_last ?? {});
+  const cover = new PlayCover(desk, cast.call, first.cover_last ?? {}, dakt);
   const look = new PlayLook(desk, first);
   const sums = new PlaySummaries(desk);
   /// The play's scenes down the right edge.
@@ -300,7 +300,7 @@
         heads = v.heads;
         title = named(v, text);
         if (view.state.doc === doc) view.dispatch({ effects: setView.of(v) });
-        if (view.state.doc === doc && !dakt) void cover.reread(doc, v.cover?.to ?? 0);
+        if (view.state.doc === doc) void cover.reread(doc, v.cover?.to ?? 0);
         if ((board || sceneList) && view.state.doc === doc) cards = await api.board(doc.toString());
         if (focused && view.state.doc === doc) await refocus();
         if (side === "notes" && view.state.doc === doc) await notes.refresh();
@@ -589,7 +589,7 @@
   }
 
   /// What the new format has no way for (yet): these are the old one's.
-  const LATER = new Set(["cover", "cover-look", "cover-source", "source", "xelatex-pdf", "scene-align", "smallcaps", "superscript", "save-template"]);
+  const LATER = new Set(["cover-source", "source", "xelatex-pdf", "smallcaps", "superscript", "save-template"]);
 
   /// The typewriter: the cursor's line on its band.
   function steady(smooth = look.settings.animations) {
@@ -652,7 +652,9 @@
         written(api.docxExport(opened.path, view.state.doc.toString()), l("Word belgesi yazıldı", "Word document written"));
         break;
       case "scene-align":
-        if (!locked) void cast.call(() => api.sceneAlignNext(view.state.doc.toString()));
+        if (locked) break;
+        if (dakt) void cover.nextSide();
+        else void cast.call(() => api.sceneAlignNext(view.state.doc.toString()));
         break;
       case "pdf-show":
         void showInPdf();
@@ -1349,6 +1351,7 @@
         bind:form={cover.info}
         bind:part={cover.part}
         last={cover.last}
+        {dakt}
         readOnly={locked}
         changed={cover.changed}
         pdf={() => void cover.settled().then(() => key("build"))}

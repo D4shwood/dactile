@@ -13,6 +13,7 @@
     part = $bindable(),
     last,
     readOnly,
+    dakt,
     changed,
     pdf,
     source,
@@ -24,6 +25,8 @@
     part: string | null;
     last: Record<string, string>;
     readOnly: boolean;
+    /// The new format: the page has the words, the look is the PDF's.
+    dakt: boolean;
     changed: () => void;
     pdf: () => void;
     source: () => void;
@@ -140,7 +143,7 @@
           <button type="button" aria-pressed={has(style, v)} onclick={() => dress(p, "style", turnFace(style, v))}>{l(t, e)}</button>
         {/each}
       </span>
-      {#if p.startsWith("caststyle/")}
+      {#if dakt || p.startsWith("caststyle/")}
         <p>{l("Bunlar kâğıtta, PDF'te görünür.", "These show on paper, in the PDF.")}</p>
       {:else}
         <p>{l("Sol, orta, sağ kâğıtta, PDF'te görünür.", "Left, center and right show on paper, in the PDF.")}</p>
@@ -154,7 +157,7 @@
 
 {#snippet foot()}
   <button type="button" onclick={pdf}>{l("PDF'te gör", "See it in the PDF")}</button>
-  <button type="button" onclick={source}>{l("Kaynakta aç", "Open in the source")}</button>
+  {#if !dakt}<button type="button" onclick={source}>{l("Kaynakta aç", "Open in the source")}</button>{/if}
 {/snippet}
 
 <SidePanel {tr} title={l("Kapak", "Cover")} {close} {foot}>

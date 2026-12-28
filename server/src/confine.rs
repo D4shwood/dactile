@@ -120,6 +120,7 @@ pub const WRITES: &[&str] = &[
     "character_edit",
     "summary_set",
     "scene_color",
+    "play_cover_set",
     "corkboard_edit",
     "scene_split",
     "scene_join",
@@ -149,6 +150,7 @@ pub const NOTE_WRITES: &[&str] = &["note_add", "note_reply", "note_set"];
 /// The commands that write nothing where they are pointed: they read, or
 /// write only in the person's own folder.
 pub const READS: &[&str] = &[
+    "play_cover",
     "home",
     "settings",
     "set_setting",
