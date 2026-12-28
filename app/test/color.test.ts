@@ -50,6 +50,16 @@ test("every theme reads in the new look, and high in contrast too", () => {
   }
 });
 
+test("the mark for where one is shows on every ready page", () => {
+  const parts = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  for (const seed of [PLAIN.day, PLAIN.night, ...PRESETS.map(([, , , s]) => s)]) {
+    const p = inked(seed);
+    const [page, marker] = [parts(p["--page"]), parts(p["--marker"])];
+    const off = Math.hypot(...page.map((v, i) => v - marker[i]));
+    assert.ok(off >= 40, `${seedText(seed)}: the mark is ${off.toFixed(0)} off the page`);
+  }
+});
+
 test("seeds made by chance read", () => {
   let last: Seed | null = null;
   for (let i = 0; i < 300; i++) {

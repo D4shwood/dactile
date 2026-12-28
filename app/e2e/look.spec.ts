@@ -437,7 +437,7 @@ test("a theme is tried by pointing, and day and night keep their own", async ({ 
   await page.getByRole("radio", { name: "mavi" }).first().click();
   const blue = await style(page, "--page");
   await page.getByRole("button", { name: "Bu temayı kullan" }).click();
-  await expect(theme("Gündüz", "Kendi teman")).toBeChecked();
+  await expect(theme("Gündüz", "Mavi, kırmızı işaretli")).toBeChecked();
   await page.reload();
   await expect.poll(() => style(page, "--page")).toBe(blue);
   await wear(page, { tone: "night" });

@@ -17,13 +17,45 @@
   const slot = (mode: Mode) => (mode === "light" ? ("day_theme" as const) : ("night_theme" as const));
   const toneOf = (mode: Mode) => (mode === "light" ? ("day" as const) : ("night" as const));
 
+  /// Hue, warmth and name of a ground; the first has no colour.
+  const GROUNDS: [number, number, string, string][] = [
+    [0, 0, "gri", "grey"],
+    [80, 0.03, "krem", "cream"],
+    [45, 0.035, "şeftali", "peach"],
+    [5, 0.03, "pembe", "pink"],
+    [300, 0.03, "mor", "purple"],
+    [245, 0.03, "mavi", "blue"],
+    [195, 0.03, "deniz", "teal"],
+    [140, 0.03, "yeşil", "green"],
+  ];
+  const MARKS: [number, string, string][] = [
+    [100, "sarı", "yellow"],
+    [65, "turuncu", "orange"],
+    [28, "kırmızı", "red"],
+    [350, "pembe", "pink"],
+    [305, "mor", "purple"],
+    [250, "mavi", "blue"],
+    [195, "deniz", "teal"],
+    [145, "yeşil", "green"],
+  ];
+
+  /// One's own theme by its colours: "Mavi, sarı işaretli".
+  function called(s: Seed): string {
+    const near = <T extends readonly [number, ...unknown[]]>(list: T[], h: number) =>
+      list.reduce((a, b) => (Math.abs(((b[0] - h + 540) % 360) - 180) < Math.abs(((a[0] - h + 540) % 360) - 180) ? b : a));
+    const g = s.warmth <= 0.004 ? GROUNDS[0] : near(GROUNDS.slice(1), s.base);
+    const m = near(MARKS, s.accent);
+    const name = l(`${g[2]}, ${m[1]} işaretli`, `${g[3]}, ${m[2]} mark`);
+    return name[0].toLocaleUpperCase(tr ? "tr" : "en") + name.slice(1);
+  }
+
   const own = $derived.by((): Theme[] => {
     const kept = [...new Set([...(look.saved_surprises ?? []), look.day_theme, look.night_theme])];
     const seeds = kept.flatMap((id) => {
       const seed = parseSeed(id);
       return seed ? [{ id, seed }] : [];
     });
-    return seeds.map(({ id, seed }, i) => ({ id, seed, own: true, name: l("Kendi teman", "Your own") + (seeds.length > 1 ? ` ${i + 1}` : "") }));
+    return seeds.map(({ id, seed }) => ({ id, seed, own: true, name: called(seed) }));
   });
   const sides = $derived(
     (["light", "dark"] as const).map((mode) => ({
@@ -31,11 +63,21 @@
       name: mode === "light" ? l("Gündüz", "Day") : l("Gece", "Night"),
       themes: [
         { id: "", name: l("Düz", "Plain"), seed: PLAIN[toneOf(mode)], own: false },
-        ...PRESETS.filter(([, , , s]) => s.mode === mode).map(([id, t, e, seed]) => ({ id, name: id.startsWith("contrast") ? l("Yüksek kontrast", "High contrast") : l(t, e), seed, own: false })),
+        // "Gece" is all but the plain night: only for whom wears it.
+        ...PRESETS.filter(([id, , , s]) => s.mode === mode && (id !== "night" || look.night_theme === id)).map(([id, t, e, seed]) => ({ id, name: id.startsWith("contrast") ? l("Yüksek kontrast", "High contrast") : l(t, e), seed, own: false })),
         ...own.filter((t) => t.seed.mode === mode),
       ],
     })),
   );
+  /// The side the device is on; the settings only say "auto".
+  let now = $state<Mode>("light");
+  $effect(() => {
+    const dark = matchMedia("(prefers-color-scheme: dark)");
+    const read = () => (now = dark.matches ? "dark" : "light");
+    read();
+    dark.addEventListener("change", read);
+    return () => dark.removeEventListener("change", read);
+  });
   const TONES: [Look["tone"], string, string][] = [
     ["auto", "Cihaza uy", "Follow the device"],
     ["day", "Hep gündüz", "Always day"],
@@ -107,27 +149,6 @@
     pick(seed.mode, id);
   }
 
-  /// Hue, warmth and name of a ground; the first has no colour.
-  const GROUNDS: [number, number, string, string][] = [
-    [0, 0, "gri", "grey"],
-    [80, 0.03, "krem", "cream"],
-    [45, 0.035, "şeftali", "peach"],
-    [5, 0.03, "pembe", "pink"],
-    [300, 0.03, "mor", "purple"],
-    [245, 0.03, "mavi", "blue"],
-    [195, 0.03, "deniz", "teal"],
-    [140, 0.03, "yeşil", "green"],
-  ];
-  const MARKS: [number, string, string][] = [
-    [100, "sarı", "yellow"],
-    [65, "turuncu", "orange"],
-    [28, "kırmızı", "red"],
-    [350, "pembe", "pink"],
-    [305, "mor", "purple"],
-    [250, "mavi", "blue"],
-    [195, "deniz", "teal"],
-    [145, "yeşil", "green"],
-  ];
   const ground = $derived(draft && GROUNDS.find(([h, w]) => (w ? h === draft!.base && draft!.warmth > 0.004 : draft!.warmth <= 0.004)));
   const mark = $derived(draft && MARKS.find(([h]) => h === draft!.accent));
   const FINE = $derived(
@@ -149,8 +170,8 @@
   <span class="page" aria-hidden="true" style:background={c["--page"]} style:color={c["--fg"]} style:border-color={c["--chrome-line"]}>
     <b>{l("1. Sahne", "Scene 1")}</b>
     <em style:color={c["--muted"]}>{l("Kar yağıyor.", "It is snowing.")}</em>
-    <span class="says"><b style:color={who(0)}>Ada</b><span>{l("Kapı açık mı?", "Is the door open?")}</span></span>
-    <span class="says"><b style:color={who(1)}>Baran</b><span><mark style:background={c["--marker"]}>{l("Bütün gece.", "All night.")}</mark></span></span>
+    <span class="says"><b style:color={who(0)}>Ada</b><span>{l("Kim geldi?", "Who is it?")}</span></span>
+    <span class="says"><b style:color={who(1)}>Baran</b><span><mark style:background={c["--marker"]}>{l("Kar geldi.", "The snow.")}</mark></span></span>
   </span>
 {/snippet}
 
@@ -223,7 +244,12 @@
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div onpointerleave={() => wear(null)} onfocusout={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && wear(null)}>
       {#each sides as { mode, name, themes } (mode)}
-        <h3>{name}</h3>
+        <h3>
+          {name}
+          {#if look.tone === "auto"}
+            <small>{now === mode ? l("şu an bu", "on now") : mode === "dark" ? l("cihaz koyuya geçince", "when the device goes dark") : l("cihaz açığa geçince", "when the device goes light")}</small>
+          {/if}
+        </h3>
         <div class="cards" role="radiogroup" aria-label={l(`${name} teması`, `${name} theme`)}>
           {#each themes as t (t.id)}
             {const on = $derived(look.tone !== "own" && look[slot(mode)] === t.id)}
@@ -266,6 +292,11 @@
   h3 {
     margin: 0 0 8px;
     font: 700 15px var(--sans);
+  }
+  h3 small {
+    margin-left: 6px;
+    color: var(--chrome-muted);
+    font: 13px var(--sans);
   }
   .cards {
     display: grid;

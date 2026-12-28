@@ -219,8 +219,13 @@ export function palette(seed: Seed): Record<string, string> {
   };
   const selection = under(fit(dark ? 0.33 : 0.88, Math.min(v, 0.06), a));
 
-  // A highlighter over the line being written, and its full colour as a mark.
-  const marker = under(fit(dark ? 0.38 : 0.94, Math.min(v, dark ? 0.07 : 0.12), a));
+  // A highlighter over the line being written, and its full colour as a
+  // mark. Yellow is strong while still light; a red or a blue is only a
+  // tint there, and goes deeper until it shows on the page.
+  let lit = fit(dark ? 0.38 : 0.94, Math.min(v, dark ? 0.07 : 0.12), a);
+  const shows = (k: Colour) => Math.hypot(k.c * Math.cos((k.h * Math.PI) / 180) - page.c * Math.cos((hue * Math.PI) / 180), k.c * Math.sin((k.h * Math.PI) / 180) - page.c * Math.sin((hue * Math.PI) / 180), k.l - page.l);
+  while (!dark && lit.l > 0.8 && shows(lit) < 0.1) lit = fit(lit.l - 0.01, Math.min(v, 0.12), a);
+  const marker = under(lit);
   const mark = fit(dark ? 0.85 : 0.8, v, a);
 
   // Characters: the second hue, less loud than the accent.
@@ -282,10 +287,12 @@ export function palette(seed: Seed): Record<string, string> {
 export const PRESETS: [string, string, string, Seed][] = [
   ["paper", "Kâğıt", "Paper", { mode: "light", base: 75, warmth: 0.014, accent: 20, vivid: 0.13, harmony: "analogous", contrast: "normal", depth: 0 }],
   ["sepia", "Sepya", "Sepia", { mode: "light", base: 78, warmth: 0.04, accent: 38, vivid: 0.11, harmony: "analogous", contrast: "normal", depth: 0.04 }],
+  ["peach", "Şeftali", "Peach", { mode: "light", base: 58, warmth: 0.03, accent: 85, vivid: 0.15, harmony: "analogous", contrast: "normal", depth: 0.01 }],
   ["winter", "Kış", "Winter", { mode: "light", base: 245, warmth: 0.012, accent: 255, vivid: 0.12, harmony: "split", contrast: "normal", depth: 0.01 }],
   ["olive", "Zeytin", "Olive", { mode: "light", base: 110, warmth: 0.022, accent: 140, vivid: 0.1, harmony: "complementary", contrast: "normal", depth: 0.02 }],
   ["night", "Gece", "Night", { mode: "dark", base: 70, warmth: 0.003, accent: 18, vivid: 0.09, harmony: "analogous", contrast: "normal", depth: 0 }],
   ["dark", "Koyu", "Dark", { mode: "dark", base: 90, warmth: 0.009, accent: 22, vivid: 0.11, harmony: "analogous", contrast: "normal", depth: 0.05 }],
+  ["coffee", "Kahve", "Coffee", { mode: "dark", base: 55, warmth: 0.025, accent: 75, vivid: 0.12, harmony: "analogous", contrast: "normal", depth: 0.04 }],
   ["lavender", "Lavanta", "Lavender", { mode: "dark", base: 295, warmth: 0.02, accent: 305, vivid: 0.11, harmony: "triadic", contrast: "normal", depth: 0.03 }],
   ["black", "Siyah", "Black", { mode: "dark", base: 0, warmth: 0, accent: 22, vivid: 0.12, harmony: "analogous", contrast: "normal", depth: -0.15 }],
   ["contrast", "Yüksek kontrast", "High contrast", { mode: "light", base: 0, warmth: 0, accent: 25, vivid: 0.18, harmony: "mono", contrast: "high", depth: 0 }],
