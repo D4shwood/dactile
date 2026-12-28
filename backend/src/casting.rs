@@ -29,7 +29,7 @@ pub struct Role {
 #[derive(Debug, Clone, Serialize, ts_rs::TS)]
 #[ts(rename = "SceneRow")]
 pub struct Scene {
-    /// "I-2".
+    /// "I-2"; "2" in a play of one act.
     pub name: String,
     pub place: String,
     /// Where its heading starts, in UTF-16 units.
@@ -68,6 +68,15 @@ fn data(text: &str, doc: &Doc, wpm: u32) -> (Vec<Vec<Presence>>, Vec<casting::Ro
     (table, roles)
 }
 
+/// "I-2", or "2" when the play has one act and saying which tells nothing.
+fn scene_name(doc: &Doc, s: usize) -> String {
+    let name = casting::scene_name(doc, s);
+    match name.split_once('-') {
+        Some((_, n)) if doc.outline.acts.len() == 1 => n.to_string(),
+        _ => name,
+    }
+}
+
 pub fn roles(text: &str, side: &Sidecar, wpm: u32) -> Roles {
     let doc = Doc::new(text);
     let (table, roles) = data(text, &doc, wpm);
@@ -83,7 +92,7 @@ pub fn roles(text: &str, side: &Sidecar, wpm: u32) -> Roles {
             let first = scene.act != act;
             act = scene.act;
             Scene {
-                name: casting::scene_name(&doc, s),
+                name: scene_name(&doc, s),
                 place: scene.place.trim().to_string(),
                 at: unit_at(text, doc.blocks[doc.body.start + scene.block].span.start),
                 time: timing::format(timing::scene_secs(scene, wpm)),
@@ -231,7 +240,7 @@ pub fn person(text: &str, side: &Sidecar, alias: &str) -> Option<Person> {
         text: memorize::plain(text, t.clone(), &doc.cast),
         scene: doc.scene_of(*b).map_or(String::new(), |s| {
             let place = doc.outline.scenes[s].place.trim();
-            let name = casting::scene_name(&doc, s);
+            let name = scene_name(&doc, s);
             if place.is_empty() {
                 name
             } else {
@@ -517,7 +526,7 @@ mod tests {
 
     #[test]
     fn a_characters_page_says_what_the_play_tells() {
-        let play = "\\karakter[Ada][Köy öğretmeni]{ADA}{ad}\n\\karakter{BARAN}{ba}\n\\karakter{CEM}{ce}\n\\begin{document}\n#sahne Oda\n\n\\ad Kim \\ic{sessizce} geldi?\n\n\\ba Kar.\n\n\\ad Yine mi?\n\n#sahne Bahçe\n\n\\ce Üşüdüm.\n\n\\ad Gel.\n\\end{document}\n";
+        let play = "\\karakter[Ada][Köy öğretmeni]{ADA}{ad}\n\\karakter{BARAN}{ba}\n\\karakter{CEM}{ce}\n\\begin{document}\n#perde Bir\n#önsahne Oda\n\n\\ad Kim \\ic{sessizce} geldi?\n\n\\ba Kar.\n\n\\ad Yine mi?\n\n#sahne Bahçe\n\n\\ce Üşüdüm.\n\n\\ad Gel.\n\\end{document}\n";
         let mut side = Sidecar::default();
         let card = Card {
             wants: "Gitmek".into(),
@@ -535,7 +544,10 @@ mod tests {
         assert_eq!(p.with, [("ba".to_string(), 2), ("ce".to_string(), 1)]);
         let (first, last) = (p.first.unwrap(), p.last.unwrap());
         assert_eq!(first.text, "Kim (sessizce) geldi?");
-        assert!(first.scene.ends_with("Oda") && last.scene.ends_with("Bahçe"));
+        assert_eq!(
+            (first.scene.as_str(), last.scene.as_str()),
+            ("Ön Sahne. Oda", "1. Bahçe")
+        );
         assert_eq!(last.text, "Gel.");
         assert!(person(play, &side, "ba").unwrap().last.is_none());
         assert!(person(play, &side, "yok").is_none());

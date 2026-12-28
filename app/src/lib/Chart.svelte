@@ -148,7 +148,8 @@
     }
     return out.length > 1 ? out : [];
   });
-  const cols = $derived(r.scenes.map((s) => `minmax(26px, ${Math.max(s.secs, 1)}fr)`).join(" "));
+  // A prologue has a name for a number: room for it, however short it is.
+  const cols = $derived(r.scenes.map((s) => `minmax(${/^\d/.test(number(s)) ? 26 : 84}px, ${Math.max(s.secs, 1)}fr)`).join(" "));
   const tells = (role: RoleRow, s: SceneRow, j: number, i: number) =>
     `${role.name}, ${said(s)}: ` + (s.here[j] === 2 ? l("konuşur", "speaks") : l("sahnede, konuşmaz", "on stage, silent")) + (first[j] === i ? l(", ilk kez", ", for the first time") : "");
 </script>

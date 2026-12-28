@@ -2,7 +2,7 @@
 
 export type SceneRow = { 
 /**
- * "I-2".
+ * "I-2"; "2" in a play of one act.
  */
 name: string, place: string, 
 /**

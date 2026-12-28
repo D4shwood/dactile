@@ -99,16 +99,20 @@ pub fn table_path_in(play: &std::path::Path, ext: &str, tr: bool) -> std::path::
     play.with_file_name(format!("{stem}-{word}.{ext}"))
 }
 
-/// "I-2", or "2" before any act.
+/// "I-2", or "2" before any act; a prologue by its name.
 pub fn scene_name(doc: &Doc, s: usize) -> String {
     let scene = &doc.outline.scenes[s];
+    let name = if scene.prologue {
+        crate::lang::l("Ön Sahne", "Prologue").to_string()
+    } else {
+        scene.label.clone()
+    };
     match scene.act {
         Some(a) => format!(
-            "{}-{}",
-            crate::outline::roman(doc.outline.acts[a].number),
-            scene.label
+            "{}-{name}",
+            crate::outline::roman(doc.outline.acts[a].number)
         ),
-        None => scene.label.clone(),
+        None => name,
     }
 }
 
@@ -562,6 +566,9 @@ mod tests {
         assert_eq!((r[0].lines, r[0].words, r[0].secs), (1, 2, 1));
         assert_eq!(r[1].scenes, vec![0, 1]);
         assert_eq!(scene_name(&doc, 1), "I-2");
+        let doc = Doc::new(&PLAY.replace("#sahne Ev", "#önsahne Ev"));
+        assert_eq!(scene_name(&doc, 0), "I-Ön Sahne");
+        assert_eq!(scene_name(&doc, 1), "I-1");
     }
 
     #[test]
