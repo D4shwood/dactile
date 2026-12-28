@@ -15,7 +15,6 @@
     link,
     dirty,
     zoom,
-    theme,
     takePen,
     dropPen,
     again,
@@ -32,8 +31,6 @@
     link: Link;
     dirty: boolean;
     zoom: number;
-    /// Empty in the new look, which has no ribbon either.
-    theme: string;
     takePen: () => void;
     dropPen: () => void;
     /// Opened again, to try for the pen once its holder has let go.
@@ -73,10 +70,6 @@
     <span class="muted">{dirty ? l("kaydedilmedi", "unsaved") : l("kaydedildi", "saved")}</span>
   {/if}
   <button class="zoom" title="Ctrl+0" onclick={resetZoom}>{zoom}%</button>
-  {#if theme}
-    <span class="muted">{theme}</span>
-    <span class="muted">Alt: {l("şerit harfleri", "ribbon letters")}</span>
-  {/if}
 </footer>
 
 <style>

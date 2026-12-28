@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The new look's first screen: the play left off, large, with its last
+  // The first screen: the play left off, large, with its last
   // lines; the others under it. Each is drawn as its scenes, a block a
   // scene, as wide as the scene is long and in its colour.
   import type { Snippet } from "svelte";

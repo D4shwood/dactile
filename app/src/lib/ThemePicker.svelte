@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The new look's themes: a few for the day and a few for the night, each
+  // The themes: a few for the day and a few for the night, each
   // shown as a piece of a real page. Pointing at one tries it on the whole
   // app; it is kept when it is pressed.
   import { onDestroy } from "svelte";
@@ -23,7 +23,7 @@
     ["night", "Hep gece", "Always night"],
   ];
   /// Worn on its side, by its name or as the same seed.
-  const worn = (side: Side, id: string, seed: Seed) => look.tone !== "own" && (look[side.slot] === id || look[side.slot] === seedText(seed));
+  const worn = (side: Side, id: string, seed: Seed) => look[side.slot] === id || look[side.slot] === seedText(seed);
 
   /// The side the device is on; the settings only say "auto".
   let now = $state<Mode>("light");

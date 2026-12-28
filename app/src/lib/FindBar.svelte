@@ -166,15 +166,12 @@
     color: var(--chrome-fg);
     background: var(--chrome);
     border: 1px solid var(--chrome-line);
-    border-radius: 6px;
-    box-shadow: 0 2px 10px rgb(0 0 0 / 0.18);
   }
   input:not([type="checkbox"]) {
     font: inherit;
     color: var(--chrome-fg);
     background: var(--chrome-2);
     border: 1px solid var(--chrome-line);
-    border-radius: 4px;
     padding: 3px 6px;
   }
   .bar input {
@@ -191,7 +188,6 @@
     color: inherit;
     background: none;
     border: 1px solid transparent;
-    border-radius: 4px;
     padding: 2px 7px;
     cursor: pointer;
   }
@@ -215,8 +211,6 @@
     color: var(--chrome-fg);
     background: var(--chrome);
     border: 1px solid var(--chrome-line);
-    border-radius: 8px;
-    box-shadow: 0 10px 30px rgb(0 0 0 / 0.3);
   }
   header {
     display: flex;

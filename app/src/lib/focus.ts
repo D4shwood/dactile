@@ -1,24 +1,19 @@
-// F4 and F8, as in the terminal app. Scene focus: the other scenes fold to
-// one line each (a click opens one), and the cursor's scene stays. Dim:
-// all but the block the cursor is in goes faint.
-//
-// In the new look the other scenes are gone altogether, not folded: what
+// F4 and F8. One scene: the others are gone altogether, not folded: what
 // can't be seen can't be reached by the cursor or deleted by accident, and
-// what goes to another scene (the search, the list, an undo) opens it.
+// what goes to another scene (the search, the list, an undo) opens it. Dim:
+// all but the block the cursor is in goes faint.
 
 import { EditorSelection, EditorState, Prec, StateEffect, StateField, Transaction, type ChangeSet, type Range } from "@codemirror/state";
-import { Decoration, EditorView, WidgetType, keymap, type DecorationSet } from "@codemirror/view";
+import { Decoration, EditorView, keymap, type DecorationSet } from "@codemirror/view";
 import type { Card } from "./api";
 import { blockAt, currentView } from "./pageView";
 
 interface Focus {
   on: boolean;
-  /// The others are hidden, not folded.
-  only: boolean;
   dim: boolean;
   tr: boolean;
   cards: Card[];
-  /// The scene folds, kept to rebuild only when the cursor changes scene.
+  /// What hides the rest, kept to rebuild only when the cursor changes scene.
   scene: number;
   deco: DecorationSet;
   here: DecorationSet;
@@ -27,41 +22,7 @@ interface Focus {
 export const setFocus = StateEffect.define<boolean>();
 export const setDim = StateEffect.define<boolean>();
 /// The board's cards, for where the scenes are.
-export const setCards = StateEffect.define<{ cards: Card[]; tr: boolean; only: boolean }>();
-
-class Folded extends WidgetType {
-  constructor(
-    readonly text: string,
-    readonly at: number,
-  ) {
-    super();
-  }
-  eq(o: Folded) {
-    return o.text === this.text && o.at === this.at;
-  }
-  toDOM(view: EditorView) {
-    const d = document.createElement("div");
-    d.className = "cm-folded";
-    d.textContent = this.text;
-    d.onmousedown = (e) => {
-      e.preventDefault();
-      view.dispatch({ selection: { anchor: this.at }, scrollIntoView: true });
-      view.focus();
-    };
-    return d;
-  }
-  ignoreEvent() {
-    return true;
-  }
-}
-
-/// Each scene's range, from its heading to its last line.
-function scenes(state: EditorState, cards: Card[]) {
-  const len = state.doc.length;
-  return cards
-    .filter((c) => !c.act && c.end <= len)
-    .map((c) => ({ from: c.at, to: c.end, card: c }));
-}
+export const setCards = StateEffect.define<{ cards: Card[]; tr: boolean }>();
 
 /// What shows at one time: a scene with the blank lines after it, and its
 /// act's heading when it is the act's first. What comes before the first
@@ -96,7 +57,7 @@ const unitAt = (list: Unit[], at: number) => list.findIndex((u) => at >= u.from 
 /// The unit on show, while one is.
 function shownUnit(state: EditorState): Unit | null {
   const f = state.field(focus, false);
-  if (!f?.on || !f.only) return null;
+  if (!f?.on) return null;
   const list = units(state, f.cards);
   return list[unitAt(list, state.selection.main.head)] ?? null;
 }
@@ -104,7 +65,7 @@ function shownUnit(state: EditorState): Unit | null {
 /// The scenes before and after the one on show.
 export function neighbours(state: EditorState): { prev: Unit | null; next: Unit | null } | null {
   const f = state.field(focus, false);
-  if (!f?.on || !f.only) return null;
+  if (!f?.on) return null;
   const list = units(state, f.cards);
   const i = unitAt(list, state.selection.main.head);
   return { prev: list[i - 1] ?? null, next: list[i + 1] ?? null };
@@ -155,19 +116,7 @@ export function selectShown(view: EditorView): boolean {
 
 function fold(state: EditorState, f: Focus): { deco: DecorationSet; scene: number } {
   if (!f.on) return { deco: Decoration.none, scene: -1 };
-  if (f.only) return hideRest(state, f.cards);
-  const list = scenes(state, f.cards);
-  const head = state.selection.main.head;
-  const scene = list.findIndex((s) => head >= s.from && head <= s.to);
-  const out: Range<Decoration>[] = [];
-  list.forEach((s, i) => {
-    if (i === scene || s.from >= s.to) return;
-    const from = state.doc.lineAt(s.from).from;
-    const to = state.doc.lineAt(s.to).to;
-    const text = `▸ ${s.card.label}${s.card.title ? " — " + s.card.title : ""} · ${s.card.lines} ${f.tr ? "replik" : "lines"}`;
-    out.push(Decoration.replace({ widget: new Folded(text, s.from), block: true }).range(from, to));
-  });
-  return { deco: Decoration.set(out, true), scene };
+  return hideRest(state, f.cards);
 }
 
 const hereLine = Decoration.line({ class: "cm-here" });
@@ -184,12 +133,12 @@ function here(state: EditorState, f: Focus): DecorationSet {
 }
 
 export const focus = StateField.define<Focus>({
-  create: () => ({ on: false, only: false, dim: false, tr: true, cards: [], scene: -1, deco: Decoration.none, here: Decoration.none }),
+  create: () => ({ on: false, dim: false, tr: true, cards: [], scene: -1, deco: Decoration.none, here: Decoration.none }),
   update(f, tr) {
     let next = f;
     // The cards follow the text until new ones come: the edges of the scene
     // on show are where they are now.
-    if (f.on && f.only && tr.docChanged) next = { ...f, cards: moved(f.cards, tr.changes) };
+    if (f.on && tr.docChanged) next = { ...f, cards: moved(f.cards, tr.changes) };
     let refold = false;
     for (const e of tr.effects) {
       if (e.is(setFocus)) (next = { ...next, on: e.value }), (refold = true);
@@ -197,8 +146,8 @@ export const focus = StateField.define<Focus>({
       if (e.is(setDim)) next = { ...next, dim: e.value };
     }
     if (!refold && tr.docChanged) next = { ...next, deco: next.deco.map(tr.changes) };
-    if (next.on && !refold && (tr.selection || (next.only && tr.docChanged))) {
-      // The cursor went to another scene: it opens, this one folds.
+    if (next.on && !refold && (tr.selection || tr.docChanged)) {
+      // The cursor went to another scene: it opens, this one goes.
       const s = fold(tr.state, next);
       if (s.scene !== next.scene) refold = true;
     }

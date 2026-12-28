@@ -1,6 +1,6 @@
 <script lang="ts">
-  // The new look's keys: the few worth knowing by heart. Every other one
-  // stands beside its command under "Daha". The old look has Keys.svelte.
+  // The keys: the few worth knowing by heart. Every other one
+  // stands beside its command under "Daha".
   let { tr, all }: { tr: boolean; /** Every command, where a play is open. */ all?: () => void } = $props();
 
   const l = (t: string, e: string) => (tr ? t : e);

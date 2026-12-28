@@ -244,7 +244,6 @@
   .badge {
     font-size: 12px;
     padding: 1px 8px;
-    border-radius: 9px;
     border: 1px solid currentColor;
     opacity: 0.75;
   }
@@ -261,7 +260,6 @@
     padding: 3px 12px;
     border: 1px solid var(--line, rgba(0, 0, 0, 0.25));
     background: none;
-    border-radius: 6px;
   }
   .mode button.on {
     background: var(--claret);

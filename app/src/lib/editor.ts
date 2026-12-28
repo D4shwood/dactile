@@ -212,7 +212,7 @@ function smallCaps(text: string): HTMLElement {
 }
 
 function coverPart(look: CoverLook | null, name: string, text: string, picked: string | null): HTMLElement {
-  const { align, size, style, before, after } = CLASS_LOOK[`coverstyle/${name}`];
+  const { size, style, before, after } = CLASS_LOOK[`coverstyle/${name}`];
   const own = look?.form.parts.find((p) => p.command === "coverstyle" && p.part === name)?.look;
   const el = document.createElement("div");
   el.className = "cm-cover-part";
@@ -220,8 +220,6 @@ function coverPart(look: CoverLook | null, name: string, text: string, picked: s
   if (picked === el.dataset.part) el.classList.add("picked");
   const st = own?.style || style;
   el.append(st.includes("smallcaps") ? smallCaps(text) : coverText(text));
-  // For the sheet (Page.svelte); the new look's page has one edge for all.
-  el.style.setProperty("--align", own?.align || align);
   el.style.fontSize = `${(PT[own?.size || size] ?? 12) / 12}em`;
   el.style.fontWeight = st.includes("bold") ? "700" : "400";
   el.style.fontStyle = st.includes("italic") ? "italic" : "normal";
@@ -324,12 +322,8 @@ class CoverCard extends WidgetType {
       }
       list.append(li);
     }
-    const hint = document.createElement("div");
-    hint.className = "cm-cover-hint";
-    hint.textContent = tr ? "kapak · düzenlemek için bir yerine tıkla" : "cover · click a part to edit it";
     d.append(box);
     if (this.c.cast.length) d.append(head, list);
-    d.append(hint);
     d.dataset.at = "0";
     return d;
   }

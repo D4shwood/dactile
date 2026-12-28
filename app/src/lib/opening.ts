@@ -50,7 +50,7 @@ interface Goes {
 /// once the play is there. Nothing when the start screen isn't there, or
 /// with the animations off.
 export function openFrom(path: string) {
-  const start = document.querySelector<HTMLElement>(".start.modern");
+  const start = document.querySelector<HTMLElement>(".start");
   if (!start || still()) return;
   const main = start.querySelector("main");
   const ghost = start.cloneNode(true) as HTMLElement;

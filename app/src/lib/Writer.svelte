@@ -17,12 +17,11 @@
   import { arrived } from "./opening";
   import { between, daktExtensions, directionNow, headingNow, insertNow, isDakt, openNames, plainNow, speakerIsNow, speakerOf } from "./dakt";
   import { blockAt, currentView, setView } from "./pageView";
-  import type { Act } from "./ribbon";
+  import type { Act } from "./commands";
   import { closeMenu, nextWord, recheck, showMenu, spelling } from "./spelling";
   import { completion, openMenu } from "./completion";
   import { kept } from "./session";
   import { caretAt, mouse } from "./mouse";
-  import CoverPanel from "./CoverPanel.svelte";
   import CoverSide from "./CoverSide.svelte";
   import { findLang } from "./find";
   import Cast from "./Cast.svelte";
@@ -31,10 +30,8 @@
   import SummaryForm from "./SummaryForm.svelte";
   import { summaries } from "./summaries";
   import CharacterFormView from "./CharacterForm.svelte";
-  import Ribbon from "./Ribbon.svelte";
   import TopLine from "./TopLine.svelte";
   import { drag as dragPointer } from "./pointer";
-  import Keys from "./Keys.svelte";
   import KeyList from "./KeyList.svelte";
   import Guide from "./Guide.svelte";
   import SceneList from "./SceneList.svelte";
@@ -43,15 +40,11 @@
   import { keepPlace, placeIn } from "./scenes";
   import Pdf from "./Pdf.svelte";
   import type { Spots } from "./pdf/places";
-  import Board from "./Board.svelte";
   import Corkboard from "./Corkboard.svelte";
-  import Notes from "./Notes.svelte";
   import NoteMargin from "./NoteMargin.svelte";
   import FileList from "./FileList.svelte";
-  import LookForm from "./LookForm.svelte";
   import LookLines from "./LookLines.svelte";
   import SidePanel from "./SidePanel.svelte";
-  import { installedFonts } from "./look";
   import Temporary from "./Temporary.svelte";
   import Page from "./Page.svelte";
   import type { Desk, Side } from "./desk";
@@ -95,7 +88,7 @@
 
   let host = $state<HTMLDivElement>();
   let view: EditorView;
-  let ribbon: Ribbon | TopLine | undefined = $state();
+  let line: TopLine | undefined = $state();
   let version = $state("");
   let dirty = $state(false);
   /// A project's play, written live with the others: its room (`live.ts`).
@@ -126,9 +119,6 @@
   const locked = $derived(opened.live ? !room?.writes : opened.read_only);
   // Taken once: from here on the writer keeps them, and saves them.
   const first = untrack(() => settings);
-  let folded = $state(first.ribbon_folded);
-  let ribbonHeight = $state(first.ribbon_height || 0);
-  let slim = $state(first.toolbar === "slim");
   let pdfWidth = $state(first.pdf_width || 0);
   /// While the PDF's edge is dragged.
   let pdfDrag = $state(0);
@@ -179,7 +169,6 @@
   /// What stands beside the page.
   let side = $state<Side>("");
   let pdf: Pdf | undefined = $state();
-  let notesPanel: ReturnType<typeof Notes> | undefined = $state();
   let notesMargin: ReturnType<typeof NoteMargin> | undefined = $state();
   let files = $state<Files | null>(null);
   /// The temporary folder's warning, put away for this play.
@@ -203,14 +192,14 @@
   let memo = $state<Memo | null>(null);
   let dimmed = $state(false);
   let cards = $state<Card[]>([]);
-  /// The scenes' lengths and colours, for the new look.
+  /// The scenes' lengths and colours.
   let parts = $state<ScenePart[]>([]);
   /// The list stands beside the page now (open, or folded to its strip).
   const listed = $derived(heads.length > 0 && !board && !casting && !memo);
   let backstage = $state(false);
   let page = $state("info");
   let message = $state<{ text: string; warn: boolean } | null>(null);
-  let help = $state<"" | "keys" | "about">("");
+  let about = $state(false);
   /// A new scene's or act's form, from the menu: where it goes.
   let where = $state("");
 
@@ -248,10 +237,8 @@
   const cover = new PlayCover(desk, cast.call, first.cover_last ?? {});
   const look = new PlayLook(desk, first);
   const sums = new PlaySummaries(desk);
-  /// The new look: one line of words at the top, no ribbon.
-  const modern = $derived(look.settings.screen === "new");
   /// The play's scenes down the right edge.
-  const mapped = $derived(listed && modern && parts.length > 1);
+  const mapped = $derived(listed && parts.length > 1);
   const sceneNotes = $derived(Object.fromEntries(sums.all.map((s) => [s.at, s.text])));
 
   /// Why the play is read only: a reader of its project, or someone else
@@ -304,7 +291,7 @@
         // Together, so a heading and its scene's length say the same text.
         // Not the first time: the page is source until it is read, and the
         // lengths may come from a server.
-        const lengths = modern ? api.sceneParts(text).catch(() => []) : Promise.resolve([]);
+        const lengths = api.sceneParts(text).catch(() => []);
         if (currentView(view.state)) await lengths;
         const v = await (dakt ? api.page(text) : api.view(text));
         void lengths.then((p) => view?.state.doc === doc && (parts = p));
@@ -312,7 +299,6 @@
         sceneAlign = v.scene_align;
         heads = v.heads;
         title = named(v, text);
-        look.fromPlay(v.play_font, v.play_font_size);
         if (view.state.doc === doc) view.dispatch({ effects: setView.of(v) });
         if (view.state.doc === doc && !dakt) void cover.reread(doc, v.cover?.to ?? 0);
         if ((board || sceneList) && view.state.doc === doc) cards = await api.board(doc.toString());
@@ -473,7 +459,7 @@
     memo = await api.memo(view.state.doc.toString(), alias, view.state.selection.main.head);
   }
 
-  /// The ribbon's button: the role of the line the cursor is on.
+  /// The role of the line the cursor is on.
   function memorizeHere() {
     const alias = blockAt(currentView(view.state), view.state.selection.main.head)?.alias;
     if (alias) return void openMemo(alias);
@@ -492,7 +478,7 @@
   async function refocus() {
     const doc = view.state.doc;
     const c = await api.board(doc.toString());
-    if (focused && view.state.doc === doc) view.dispatch({ effects: [setCards.of({ cards: c, tr, only: modern }), setFocus.of(true)] });
+    if (focused && view.state.doc === doc) view.dispatch({ effects: [setCards.of({ cards: c, tr }), setFocus.of(true)] });
   }
 
   // ------------------------------------------------------------ the board
@@ -543,11 +529,6 @@
 
   // ------------------------------------------------------------ settings
 
-  function setPlayFont(f: string) {
-    if (locked) return;
-    void cast.call(() => api.playFontWrite(view.state.doc.toString(), f));
-  }
-
   /// A scene's colour, for everyone who writes the play.
   async function paint(at: number, color: string) {
     await inFile();
@@ -580,11 +561,6 @@
     const at = u.card && !u.card.act ? u.card.at : (heads.find((h) => h.from >= u.from && h.from <= u.to)?.from ?? u.to);
     view.dispatch({ selection: { anchor: at }, effects: EditorView.scrollIntoView(u.from, { y: "start", yMargin: 60 }) });
     view.focus();
-  }
-
-  function setPlaySize(s: string) {
-    if (locked) return;
-    void cast.call(() => api.playFontSizeWrite(view.state.doc.toString(), s));
   }
 
   // ------------------------------------------------------------ actions
@@ -661,7 +637,7 @@
         else if (!locked) openMenu(view, typeBackslash);
         break;
       case "commands":
-        ribbon?.focusSearch();
+        line?.focusSearch();
         break;
       case "page":
         sheet = !sheet;
@@ -692,7 +668,7 @@
         break;
       case "notes-list":
         // The keys go on in the list, not on the page.
-        return (notesMargin ?? notesPanel)?.focusList();
+        return notesMargin?.focusList();
       case "files":
       case "look":
         side = side === id ? "" : id;
@@ -707,13 +683,12 @@
         break;
       case "focus":
         focused = !focused;
-        if (focused) void refocus().then(modern ? toCursor : undefined);
+        if (focused) void refocus().then(toCursor);
         else {
           view.dispatch({ effects: setFocus.of(false) });
-          if (modern) toCursor();
+          toCursor();
         }
-        if (modern) say(focused ? l("Tek sahne: ötekiler gizli.", "One scene: the others are hidden.") : l("Bütün sahneler görünüyor.", "Every scene shows."));
-        else say(focused ? l("Sahne odağı: yalnız bu sahne.", "Scene focus: this scene only.") : l("Sahne odağı kapalı.", "Scene focus off."));
+        say(focused ? l("Tek sahne: ötekiler gizli.", "One scene: the others are hidden.") : l("Bütün sahneler görünüyor.", "Every scene shows."));
         break;
       case "dim":
         dimmed = !dimmed;
@@ -765,8 +740,7 @@
         say(typewriter ? l("Daktilo: imleç ortada kalır.", "Typewriter: the cursor stays in the middle.") : l("Daktilo kapalı.", "Typewriter off."));
         break;
       case "theme":
-        if (modern) look.turnTone();
-        else look.nextTheme();
+        look.turnTone();
         break;
       case "names":
         look.set("names", look.settings.names === "top" ? "side" : "top");
@@ -775,15 +749,6 @@
         // Back to the page from whatever covers it.
         board = casting = false;
         memo = null;
-        break;
-      case "fold":
-        folded = !folded;
-        api.set("ribbon_folded", folded);
-        break;
-      case "toolbar":
-        slim = !slim;
-        api.set("toolbar", slim ? "slim" : "ribbon");
-        requestAnimationFrame(() => view.requestMeasure());
         break;
       case "board":
         memo = null;
@@ -844,15 +809,12 @@
         else unwrapSelection(view);
         break;
       case "keys":
-        if (!modern) help = "keys";
-        else {
-          side = side === "keys" ? "" : "keys";
-          notes.show();
-          keepCursor();
-        }
+        side = side === "keys" ? "" : "keys";
+        notes.show();
+        keepCursor();
         break;
       case "about":
-        help = "about";
+        about = true;
         break;
       case "info":
         openBackstage("info");
@@ -888,7 +850,7 @@
 
   /// Closes what is open over the play, the topmost; false if nothing was.
   function closeTop(): boolean {
-    if (help) return (help = ""), true;
+    if (about) return (about = false), true;
     if (backstage) return (backstage = false), true;
     if (board) return (board = false), toPage(), true;
     if (memo) return (memo = null), casting || toPage(), true;
@@ -909,7 +871,7 @@
   // Beside the page there is room for one: another opened takes its place.
   $effect(() => {
     void side;
-    untrack(() => modern && (backstage = false));
+    untrack(() => (backstage = false));
   });
 
   function openBackstage(p = "info") {
@@ -949,7 +911,7 @@
 
   /// The play that is written together with someone new, until its end.
   const rehearsing = untrack(() =>
-    look.settings.screen === "new" && isRehearsal(opened.text) && !settings.rehearsed && !opened.read_only && !opened.live
+    isRehearsal(opened.text) && !settings.rehearsed && !opened.read_only && !opened.live
       ? new Rehearsing({
           view: () => view,
           tr,
@@ -992,25 +954,19 @@
     key(id);
   }
 
-  /// A click on the page: a note's dot opens the notes at it; with the notes
-  /// open, a note's text picks its card.
+  /// A click on the page: a note's dot opens the notes at it.
   async function pageClick(e: MouseEvent) {
     const dot = (e.target as HTMLElement).closest("[data-note-dot]") as HTMLElement | null;
-    if (dot) {
-      if (side !== "notes") await notes.open(true);
-      notes.pick(Number(dot.dataset.noteDot));
-      return;
-    }
-    if (side !== "notes" || modern) return;
-    const n = (e.target as HTMLElement).closest("[data-note]") as HTMLElement | null;
-    if (n) notes.marked(Number(n.dataset.note));
+    if (!dot) return;
+    if (side !== "notes") await notes.open(true);
+    notes.pick(Number(dot.dataset.noteDot));
   }
 
-  /// The new look's: the marker draws the line anew under the press, and no
+  /// The marker draws the line anew under the press, and no
   /// click comes then. The button let go does, and the note is asked by place.
   function pageUp(e: MouseEvent) {
     steady();
-    if (!modern || side !== "notes" || e.button || !view.state.selection.main.empty) return;
+    if (side !== "notes" || e.button || !view.state.selection.main.empty) return;
     if ((e.target as HTMLElement).closest("[data-note-dot]")) return;
     const i = notes.at(view.posAtCoords({ x: e.clientX, y: e.clientY }));
     if (i !== null) notes.marked(i);
@@ -1019,7 +975,7 @@
 
   function onwheel(e: WheelEvent) {
     if (!e.ctrlKey) return;
-    // Ctrl+wheel: the page grows, the window and the ribbon don't.
+    // Ctrl+wheel: the page grows, the window doesn't.
     e.preventDefault();
     look.setZoom(look.zoom + (e.deltaY < 0 ? 10 : -10));
   }
@@ -1083,14 +1039,14 @@
     if (live?.unsent) e.preventDefault();
   }
 
-  /// Where one left off (the new look), or the first line of dialogue, past
+  /// Where one left off, or the first line of dialogue, past
   /// the cover. In a play written live
   /// only once the room's text is in: that replaces the whole play, and the
   /// page would go back to the cover.
   function toFirst() {
     if (!view) return;
     const text = view.state.doc;
-    const left = modern ? placeIn(opened.path) : null;
+    const left = placeIn(opened.path);
     if (left !== null && left <= text.length) {
       view.dispatch({ selection: { anchor: left } });
       view.focus();
@@ -1103,7 +1059,7 @@
       if (!view) return;
       const first = v.blocks.find((b) => b.cls === "line" || b.cls === "scene");
       if (first && view.state.doc.eq(text)) view.dispatch({ selection: { anchor: first.to }, scrollIntoView: true });
-      if (first && modern) void bring(first.from, "start");
+      if (first) void bring(first.from, "start");
       else arrived();
       view.focus();
     });
@@ -1228,10 +1184,9 @@
 
 <svelte:window onkeydown={onkey} />
 
-<div class={["writer", { modern }]}>
-  {#if modern}
+<div class="writer">
     <TopLine
-      bind:this={ribbon}
+      bind:this={line}
       {tr}
       name={title || opened.name.replace(/\.(tex|dakt)$/, "")}
       {dirty}
@@ -1244,30 +1199,6 @@
       {run}
       file={() => openBackstage("info")}
     />
-  {:else}
-  <Ribbon
-    font={look.font}
-    fonts={installedFonts(look.font)}
-    setFont={setPlayFont}
-    size={look.size}
-    setSize={setPlaySize}
-    bind:this={ribbon}
-    {tr}
-    {folded}
-    {slim}
-    {dirty}
-    counts={{ notes: notes.fresh }}
-    title={`${opened.name}${locked ? l(" (salt okunur)", " (read only)") : ""} — Dactile`}
-    {run}
-    file={() => openBackstage("info")}
-    height={ribbonHeight}
-    resized={(h) => {
-      ribbonHeight = h;
-      api.set("ribbon_height", h);
-      requestAnimationFrame(() => view.requestMeasure());
-    }}
-  />
-  {/if}
 
   {#if files?.temporary && !tempSeen}
     <Temporary
@@ -1279,14 +1210,14 @@
     />
   {/if}
 
-  <main class={["body", { split: side !== "" || (backstage && modern), noted: modern && (backstage || ["notes", "cover", "look", "keys"].includes(side)) }]} style={side === "pdf" && pdfShown && !(backstage && modern) ? `--pdf-col:${pdfShown}px` : ""}>
+  <main class={["body", { split: side !== "" || backstage, noted: backstage || ["notes", "cover", "look", "keys"].includes(side) }]} style={side === "pdf" && pdfShown && !backstage ? `--pdf-col:${pdfShown}px` : ""}>
     <div class={["left", { listed: listed && sceneList, railed: listed && !sceneList, mapped }]} style:--list-w="{sceneListWidth || 220}px">
       {#if listed}
         <SceneList
           {tr}
           {heads}
           {cards}
-          parts={modern ? parts : null}
+          {parts}
           notes={sceneNotes}
           {paint}
           sum={sums.of}
@@ -1326,7 +1257,7 @@
           {#if near}<SceneNav {tr} {near} go={goUnit} />{/if}
         {/snippet}
       </Page>
-      {#if board && modern}
+      {#if board}
         <Corkboard
           {tr}
           {cards}
@@ -1341,14 +1272,11 @@
           sum={sums.of}
           open={at}
         />
-      {:else if board}
-        <Board {tr} {cards} {move} open={at} close={() => (board = false)} summaries={sceneNotes} />
       {:else if memo}
-        <Memorize {tr} {modern} {memo} close={() => ((memo = null), casting || toPage())} />
+        <Memorize {tr} {memo} close={() => ((memo = null), casting || toPage())} />
       {:else if casting}
         <Casting
           {tr}
-          {modern}
           text={() => view.state.doc.toString()}
           readOnly={locked}
           go={at}
@@ -1358,12 +1286,11 @@
           add={() => cast.add()}
           redo={(alias) => void cast.redo(alias)}
           asking={!!cast.form}
-          close={() => ((casting = false), toPage())}
         />
       {/if}
     </div>
-    {#if backstage && modern}
-      <Backstage {tr} {modern} readOnly={locked} {opened} bind:page text={() => view.state.doc.toString()} {say} recheck={() => recheck(view)} {key} close={() => ((backstage = false), view.focus())} />
+    {#if backstage}
+      <Backstage {tr} readOnly={locked} {opened} bind:page text={() => view.state.doc.toString()} {say} recheck={() => recheck(view)} close={() => ((backstage = false), view.focus())} />
     {:else if side === "pdf"}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div
@@ -1377,7 +1304,7 @@
           requestAnimationFrame(() => view.requestMeasure());
         }}
       ></div>
-      <Pdf bind:this={pdf} {tr} {modern} rebuild={() => key("build")} result={built} {preview} {spots} {building} close={() => ((side = ""), view.focus())} {goto} {say} />
+      <Pdf bind:this={pdf} {tr} rebuild={() => key("build")} result={built} {preview} {spots} {building} close={() => ((side = ""), view.focus())} {goto} {say} />
     {:else if side === "files"}
       <aside class="files">
         <div class="head">
@@ -1395,19 +1322,10 @@
       <SidePanel {tr} title={l("Tuşlar", "Keys")} close={() => key("keys")}>
         <KeyList {tr} all={() => key("commands")} />
       </SidePanel>
-    {:else if side === "look" && modern}
+    {:else if side === "look"}
       <SidePanel {tr} title={l("Görünüm", "Look")} close={() => key("look")}>
         <LookLines {tr} look={look.settings} set={look.set} />
       </SidePanel>
-    {:else if side === "look"}
-      <aside class="files">
-        <div class="head">
-          <strong>{l("Görünüş ayarları", "Appearance")}</strong>
-          <span class="grow"></span>
-          <button title={l("Kapat", "Close")} onclick={() => key("look")}>✕</button>
-        </div>
-        <div class="list"><LookForm {tr} look={look.settings} set={look.set} /></div>
-      </aside>
     {:else if side === "cast"}
       <Cast
         {tr}
@@ -1424,7 +1342,7 @@
         find={cast.firstLine}
         close={() => cast.open(false)}
       />
-    {:else if side === "cover" && cover.info && modern}
+    {:else if side === "cover" && cover.info}
       <CoverSide
         {tr}
         bind:form={cover.info}
@@ -1436,19 +1354,7 @@
         source={() => ((side = ""), openCover(view))}
         close={() => ((side = ""), view.focus())}
       />
-    {:else if side === "cover" && cover.info}
-      <CoverPanel
-        {tr}
-        bind:form={cover.info}
-        bind:part={cover.part}
-        last={cover.last}
-        readOnly={locked}
-        changed={cover.changed}
-        pdf={() => void cover.settled().then(() => key("build"))}
-        source={() => ((side = ""), openCover(view))}
-        close={() => ((side = ""), view.focus())}
-      />
-    {:else if side === "notes" && modern}
+    {:else if side === "notes"}
       <NoteMargin
         {tr}
         play={() => view}
@@ -1469,29 +1375,6 @@
         fixMany={notes.fixMany}
         back={() => view.focus()}
         bind:this={notesMargin}
-        paste={notes.paste}
-        fromFile={notes.fromFile}
-        close={() => notes.open(false)}
-      />
-    {:else if side === "notes"}
-      <Notes
-        {tr}
-        cards={notes.cards}
-        picked={notes.picked}
-        authors={notes.authors}
-        bind:draft={notes.draft}
-        bind:pasting={notes.pasting}
-        bind:me={notes.me}
-        signedIn={!!opened.who}
-        reader={opened.reader}
-        pick={notes.pick}
-        set={notes.set}
-        add={notes.add}
-        reply={notes.reply}
-        fix={notes.fix}
-        fixMany={notes.fixMany}
-        back={() => view.focus()}
-        bind:this={notesPanel}
         paste={notes.paste}
         fromFile={notes.fromFile}
         close={() => notes.open(false)}
@@ -1523,14 +1406,13 @@
     {link}
     {dirty}
     zoom={look.zoom}
-    theme={modern ? "" : look.theme}
     takePen={() => live?.takePen()}
     dropPen={() => live?.dropPen()}
     again={() => close(opened.path)}
     resetZoom={() => look.setZoom(100)}
   />
 
-  {#if bar && modern && !locked && !board && !casting && !memo && !backstage}
+  {#if bar && !locked && !board && !casting && !memo && !backstage}
     <WriteBar
       {tr}
       cast={who}
@@ -1541,10 +1423,6 @@
       direction={() => (dakt ? directionNow : direction)(view)}
       scene={() => (dakt ? headingNow(view, "##") : run({ do: "insert", snippet: tr ? "#sahne ‸" : "#scene ‸", block: true }))}
     />
-  {/if}
-
-  {#if backstage && !modern}
-    <Backstage {tr} {modern} readOnly={locked} {opened} bind:page text={() => view.state.doc.toString()} {say} recheck={() => recheck(view)} {key} close={() => ((backstage = false), view.focus())} />
   {/if}
 
   {#if cast.form}
@@ -1570,19 +1448,13 @@
   {/if}
 
 
-
-  {#if help}
-    <div class="modal" role="dialog" tabindex="-1" onclick={() => (help = "")} onkeydown={() => {}}>
+  {#if about}
+    <div class="modal" role="dialog" tabindex="-1" onclick={() => (about = false)} onkeydown={() => {}}>
       <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
-      <div class={["sheet", { wide: help === "keys" }]} onclick={(e) => e.stopPropagation()}>
-        {#if help === "keys"}
-          <h2>{l("Tuşlar", "Keys")}</h2>
-          <Keys {tr} close={() => (help = "")} />
-        {:else}
-          <h2>Dactile</h2>
-          <p>{l("Tiyatro oyunu yazmak için bir uygulama.", "An app for writing stage plays.")}</p>
-          <p class="muted">{version} · GPL-3.0-or-later</p>
-        {/if}
+      <div class="sheet" onclick={(e) => e.stopPropagation()}>
+        <h2>Dactile</h2>
+        <p>{l("Tiyatro oyunu yazmak için bir uygulama.", "An app for writing stage plays.")}</p>
+        <p class="muted">{version} · GPL-3.0-or-later</p>
       </div>
     </div>
   {/if}
@@ -1600,7 +1472,6 @@
     background: var(--page);
     color: inherit;
     border: 1px solid var(--claret);
-    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3);
   }
   .lost textarea {
     flex: 1;
@@ -1616,7 +1487,7 @@
   }
   /* The words under the thumb (TopLine.svelte) keep their place. */
   @media (max-width: 900px) {
-    .modern {
+    .writer {
       padding-bottom: 44px;
     }
   }
@@ -1638,7 +1509,7 @@
   .body.split {
     grid-template-columns: minmax(0, 1fr) var(--pdf-col, minmax(320px, 40%));
   }
-  /* The new look's notes, cover and look are the page's margin; on a
+  /* The notes, the cover and the look are the page's margin; on a
      phone they lie over its lower half. */
   .body.noted {
     --pdf-col: 320px;
@@ -1649,10 +1520,10 @@
   }
   @media (max-width: 900px) {
     .body.noted,
-    .modern .body.split:has(> :global(.pdf)) {
+    .body.split:has(> :global(.pdf)) {
       grid-template-columns: minmax(0, 1fr);
     }
-    .modern .pdf-edge {
+    .pdf-edge {
       display: none;
     }
   }
@@ -1686,7 +1557,6 @@
   .files .head button {
     border: 1px solid var(--chrome-line);
     background: var(--chrome);
-    border-radius: 4px;
     width: 28px;
     height: 24px;
     cursor: pointer;
@@ -1739,7 +1609,6 @@
     background: var(--claret);
     color: var(--on-claret);
     border: 0;
-    border-radius: 4px;
     padding: 7px 16px;
     cursor: pointer;
   }
@@ -1760,13 +1629,9 @@
   }
   .sheet {
     background: var(--chrome);
-    border-radius: 8px;
     padding: 20px 28px;
     min-width: 420px;
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
-  }
-  .sheet.wide {
-    max-width: min(760px, 94vw);
+    border: 1px solid var(--chrome-fg);
   }
   .sheet h2 {
     margin-top: 0;

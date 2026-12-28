@@ -62,12 +62,6 @@ function freePort(): Promise<number> {
   });
 }
 
-/// The look everyone in a test has: the one they get by themselves, or the
-/// old one chosen in the settings.
-export interface Wears {
-  wears: "new" | "classic";
-}
-
 /// A setting changed as the interface does it.
 export async function set(page: Page, key: string, value: string | boolean) {
   const status = await page.evaluate(
@@ -82,7 +76,7 @@ export async function set(page: Page, key: string, value: string | boolean) {
   expect(status).toBe(200);
 }
 
-async function start(browser: Browser, wears: Wears["wears"]): Promise<{ site: Site; stop: () => Promise<void> }> {
+async function start(browser: Browser): Promise<{ site: Site; stop: () => Promise<void> }> {
   for (const f of [GATE, WEB]) if (!existsSync(f)) throw new Error(`${f} is not there: npm run e2e builds it`);
   const root = mkdtempSync(join(tmpdir(), "dactile-e2e-"));
   const home = join(root, "site");
@@ -149,12 +143,6 @@ async function start(browser: Browser, wears: Wears["wears"]): Promise<{ site: S
       await page.getByRole("button", { name: "Gir", exact: true }).click();
       const home = page.getByRole("button", { name: "Örnek oyun" });
       await expect(home).toBeVisible();
-      if (wears === "classic") {
-        await set(page, "screen", wears);
-        await page.reload();
-        await expect(home).toBeVisible();
-      }
-      await expect(page.locator("html")).toHaveAttribute("data-screen", wears);
       return page;
     },
     play(who, name, text = PLAY) {
@@ -168,10 +156,9 @@ async function start(browser: Browser, wears: Wears["wears"]): Promise<{ site: S
   return { site, stop };
 }
 
-export const test = base.extend<{ site: Site } & Wears>({
-  wears: ["new", { option: true }],
-  site: async ({ browser, wears }, use) => {
-    const { site, stop } = await start(browser, wears);
+export const test = base.extend<{ site: Site }>({
+  site: async ({ browser }, use) => {
+    const { site, stop } = await start(browser);
     await use(site);
     for (const c of browser.contexts()) await c.close();
     await stop();
@@ -181,19 +168,11 @@ export const test = base.extend<{ site: Site } & Wears>({
 /// The play's text on the page.
 export const sheet = (page: Page) => page.locator(".cm-content");
 
-/// A command by its name, wherever the look keeps it: under "Daha", or on the
-/// ribbon, in the tab `tab` when it isn't the open one.
-export async function command(page: Page, name: string, tab?: string) {
-  // Which look it is shows once the play is open.
+/// A command by its name, under "Daha".
+export async function command(page: Page, name: string) {
   await expect(sheet(page)).toBeVisible();
-  const more = page.locator("header .more > button");
-  if (await more.isVisible()) {
-    await more.click();
-    await page.getByRole("dialog", { name: "Bütün komutlar" }).getByRole("button", { name }).first().click();
-    return;
-  }
-  if (tab) await page.getByRole("navigation").getByRole("button", { name: tab, exact: true }).click();
-  await page.getByRole("button", { name }).or(page.getByTitle(name)).first().click();
+  await page.locator("header .more > button").click();
+  await page.getByRole("dialog", { name: "Bütün komutlar" }).getByRole("button", { name }).first().click();
 }
 
 /// The cursor put in the line that says `text`. A play just opened scrolls to

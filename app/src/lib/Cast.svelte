@@ -222,7 +222,6 @@
     background: var(--raised);
     border: 1px solid var(--chrome-line);
     border-left: 3px solid var(--accent-ink);
-    border-radius: var(--r-md);
     cursor: pointer;
   }
   .person:hover {
@@ -273,13 +272,11 @@
     height: 3px;
     margin-top: 6px;
     background: var(--chrome-line);
-    border-radius: 2px;
   }
   .bar span {
     display: block;
     height: 100%;
     background: var(--claret);
-    border-radius: 2px;
   }
   .actions,
   .moves {

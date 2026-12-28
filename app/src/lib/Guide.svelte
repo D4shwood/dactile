@@ -78,7 +78,6 @@
     color: inherit;
     background: var(--chrome-2);
     border: 1px solid var(--chrome-line);
-    border-radius: 4px;
   }
   .list {
     flex: 1;
@@ -100,7 +99,6 @@
     color: inherit;
     background: none;
     border: 0;
-    border-radius: 4px;
     cursor: pointer;
   }
   .name:hover,
@@ -120,6 +118,5 @@
     overflow-wrap: anywhere;
     font-size: 12px;
     background: var(--chrome-2);
-    border-radius: 3px;
   }
 </style>

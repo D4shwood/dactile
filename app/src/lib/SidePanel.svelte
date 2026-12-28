@@ -1,5 +1,5 @@
 <script lang="ts">
-  // What stands beside the page in the new look: its name, a way out, and
+  // What stands beside the page: its name, a way out, and
   // what it holds. On a phone it comes up from below, the page in sight.
   import type { Snippet } from "svelte";
 

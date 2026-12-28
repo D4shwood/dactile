@@ -1,4 +1,4 @@
-// The scenes as the new look shows them: how long each runs, the colour it
+// The scenes as the list and the strip show them: how long each runs, the colour it
 // wears, and where in a play its writer left off.
 
 /// The colours a scene can wear (core's `SCENE_COLORS`), and their names.

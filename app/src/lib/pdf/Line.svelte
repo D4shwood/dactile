@@ -1,7 +1,6 @@
 <script lang="ts">
-  // The new look's one line over the PDF, in plain words: the page, the
-  // zoom, the search, and the rest under More. The old look has TopBar and
-  // BottomBar.
+  // The one line over the PDF, in plain words: the page, the zoom, the
+  // search, and the rest under More.
   import type { Snippet } from "svelte";
   import Icon from "./Icon.svelte";
 
@@ -85,7 +84,7 @@
     <button class="percent" title={l("Metne sığdır (Ctrl+4)", "Fit the text (Ctrl+4)")} {disabled} onclick={fit}>{tr ? `%${Math.round(zoom)}` : `${Math.round(zoom)}%`}</button>
     <button title="Ctrl++" aria-label={l("Büyüt", "Zoom in")} {disabled} onclick={() => step(true)}>+</button>
   </span>
-  <button class="lens" title={l("Büyüteç: sayfada basılı tut", "Magnifier: hold it down on the page")} aria-label={l("Büyüteç", "Magnifier")} aria-pressed={lens} {disabled} onclick={magnify}><Icon name="lens" /></button>
+  <button class="lens" title={l("Büyüteç: sayfada basılı tut", "Magnifier: hold it down on the page")} aria-label={l("Büyüteç", "Magnifier")} aria-pressed={lens} {disabled} onclick={magnify}><Icon /></button>
   <button class="build" title="F5" disabled={building} onclick={rebuild}>{building ? l("Hazırlanıyor…", "Making it…") : l("Yenile", "Refresh")}</button>
   <button title="Ctrl+F" aria-pressed={finding} {disabled} onclick={find}>{l("Ara", "Search")}</button>
   <span class="rest" bind:this={rest}>

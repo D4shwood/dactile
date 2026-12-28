@@ -7,9 +7,9 @@ import type { Page } from "@playwright/test";
 import { clickIn, command, expect, test } from "./site";
 
 /// Presses `name` among the commands and takes the file it gives to `to`.
-async function exported(page: Page, name: string, to: string, tab?: string) {
+async function exported(page: Page, name: string, to: string) {
   const asked = page.waitForRequest((r) => r.method() === "HEAD" && r.url().includes("/api/file"), { timeout: 60_000 });
-  await command(page, name, tab);
+  await command(page, name);
   const r = await page.request.get((await asked).url());
   expect(r.ok()).toBe(true);
   writeFileSync(to, await r.body());
@@ -35,11 +35,11 @@ test("Word, and PDF and Word with notes, have the play and its note", async ({ s
   await page.getByRole("button", { name: "Ekle", exact: true }).last().click();
   await expect(page.locator("aside").getByText("fısıltıyla")).toBeVisible();
 
-  const noted = word(await exported(page, "Notlu Word", info.outputPath("notes.docx"), "Notlar"));
+  const noted = word(await exported(page, "Notlu Word", info.outputPath("notes.docx")));
   expect(noted).toContain("Kapıyı kim açık bıraktı?");
   expect(noted).toContain("fısıltıyla");
 
-  const printed = pdf(await exported(page, "Notlu PDF", info.outputPath("notes.pdf"), "Notlar"));
+  const printed = pdf(await exported(page, "Notlu PDF", info.outputPath("notes.pdf")));
   expect(printed).toContain("Kapıyı kim açık bıraktı?");
   expect(printed).toContain("fısıltıyla");
 });

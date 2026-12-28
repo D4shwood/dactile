@@ -122,23 +122,14 @@ export type Typeset =
 
 /// How the app and its page look.
 export interface Look {
-  theme: string;
-  /// The user's own theme, a seed as `color.ts` keeps it.
-  surprise: string;
-  /// Own themes kept to come back to.
-  saved_surprises: string[];
-  accent: string;
-  page_font: string;
   page_size: number;
   line_spacing: number;
   page_width: number;
   page_zoom: number;
   animations: boolean;
   character_colors: boolean;
-  /// The new look or the old, and what the new one has of its own.
-  screen: Settings["screen"];
   tone: Settings["tone"];
-  /// The new look's day and night: one of `color.ts` THEMES, or a seed.
+  /// The day's theme and the night's: one of `color.ts` THEMES, or a seed.
   day_theme: string;
   night_theme: string;
   app_font: Settings["app_font"];
@@ -392,8 +383,6 @@ export const api = {
   hasTypst: () => invoke<boolean>("has_typst"),
   notesPdf: (text: string) => invoke<string>("notes_pdf", { text }),
   notesDocx: (text: string) => invoke<string>("notes_docx", { text }),
-  playFontSizeWrite: (text: string, size: string) => invoke<Made>("play_font_size_write", { text, size }),
-  playFontWrite: (text: string, font: string) => invoke<Made>("play_font_write", { text, font }),
   sceneAlignNext: (text: string) => invoke<Made>("scene_align_next", { text }),
   sceneSplit: (text: string, at: number) => invoke<Made>("scene_split", { text, at }),
   sceneJoin: (text: string, at: number) => invoke<Made>("scene_join", { text, at }),

@@ -148,8 +148,6 @@ pub fn page(text: &str) -> View {
         blocks,
         tail: None,
         scene_align: "center",
-        play_font: String::new(),
-        play_font_size: String::new(),
         heads,
     }
 }

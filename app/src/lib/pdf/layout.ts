@@ -17,7 +17,7 @@ export function stepZoom(z: number, up: boolean): number {
   return next ?? clampZoom(z);
 }
 
-export type Mode = "magnify" | "scroll" | "select";
+export type Mode = "magnify" | "select";
 
 export interface Grid {
   columns: number;

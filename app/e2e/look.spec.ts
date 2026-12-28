@@ -1,4 +1,4 @@
-// The new look and the old: each wears its own, and goes back to it.
+// The look, and every screen in it.
 
 import { writeFileSync } from "node:fs";
 import { type Locator, type Page } from "@playwright/test";
@@ -18,10 +18,8 @@ const loaded = (page: Page) =>
     return [...document.fonts].filter((f) => f.status === "loaded").map((f) => f.family.replaceAll('"', ""));
   });
 
-test("the new look brings its font and follows the system's day and night", async ({ site }) => {
+test("the look brings its font and follows the system's day and night", async ({ site }) => {
   const page = await site.enter("ada");
-  // It is there without being chosen.
-  await expect(page.locator("html")).toHaveAttribute("data-screen", "new");
   expect(await loaded(page)).toContain("Dactile Sans");
   const day = await style(page, "--page");
   await page.emulateMedia({ colorScheme: "dark" });
@@ -31,15 +29,9 @@ test("the new look brings its font and follows the system's day and night", asyn
   await wear(page, { app_font: "literata", tone: "day" });
   expect(await loaded(page)).toContain("Dactile Literata");
   expect(await style(page, "--page")).toBe(day);
-
-  // The old look is one setting away, with its own colours, and so is the way back.
-  await wear(page, { screen: "classic" });
-  expect(await loaded(page)).toEqual([]);
-  await wear(page, { screen: "new" });
-  expect(await style(page, "--page")).toBe(day);
 });
 
-test("the new look writes, and every command is under More", async ({ site }) => {
+test("the play is written, and every command is under More", async ({ site }) => {
   const path = site.play("ada", "kar-masali");
   const page = await site.enter("ada");
   await wear(page, { tone: "night" });
@@ -87,7 +79,7 @@ test("the new look writes, and every command is under More", async ({ site }) =>
   await page.keyboard.press("F1");
   await expect(keys).toHaveCount(0);
 
-  // More opens over an open Find too, and says nothing of the old look.
+  // More opens over an open Find too.
   await page.getByRole("button", { name: "Bul", exact: true }).click();
   await page.getByRole("button", { name: "Daha" }).click();
   await page.getByRole("button", { name: "Soldur" }).click({ trial: true });
@@ -146,7 +138,8 @@ test("the start screen, the scene list and the map draw the play's scenes", asyn
 
   // The plays again: where one left off, and back to it.
   await page.getByRole("button", { name: "Kar Masalı", exact: true }).or(page.locator("header .play")).first().click();
-  const last = page.locator(".last");
+  // The picture of the way in may still be going.
+  const last = page.locator(".start:not([inert]) .last");
   await expect(last.getByRole("heading")).toHaveText("Kar Masalı");
   // In the middle, however wide the window.
   await page.setViewportSize({ width: 1920, height: 1000 });
@@ -534,7 +527,7 @@ test("a character's page opens from the chart and stays beside the play", async 
   await expect(page.getByLabel("Ne istiyor?")).toHaveValue("Kar durmadan gitmek.");
 });
 
-test("a play is started and set up in the new look", async ({ site }) => {
+test("a play is started and set up", async ({ site }) => {
   const page = await site.enter("ada");
   await wear(page, { tone: "day" });
   await page.getByRole("button", { name: "Yeni bir oyuna başla" }).click();
@@ -570,7 +563,7 @@ test("a role is learnt with the buttons as with the keys", async ({ site }) => {
   await expect(page.getByRole("table")).toBeVisible();
 });
 
-test("a text is brought in on the new look's import screen", async ({ site }) => {
+test("a text is brought in on the import screen", async ({ site }) => {
   const page = await site.enter("ada");
   await wear(page, { tone: "day" });
   const chooser = page.waitForEvent("filechooser");

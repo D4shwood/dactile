@@ -1,8 +1,8 @@
 <script lang="ts">
-  // The new look's notes, in the page's margin: each beside the line it is
+  // The notes, in the page's margin: each beside the line it is
   // about, going up and down with the page. The one picked stands at its
   // line and the others make room. Done and archived ones, and all of them
-  // on a phone, are a plain list. The old look has Notes.svelte.
+  // on a phone, are a plain list.
   import { untrack } from "svelte";
   import type { EditorView } from "@codemirror/view";
   import { takesFocus } from "./focusing";

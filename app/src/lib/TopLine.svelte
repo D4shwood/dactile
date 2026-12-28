@@ -1,9 +1,10 @@
 <script lang="ts">
-  // The new look's one line at the top: where one is (the play, its cards,
+  // The one line at the top: where one is (the play, its cards,
   // its characters) on the left, what is used while writing on the right,
-  // in words. Every other command is under "Daha", the ribbon's own list
-  // with a search; Alt alone opens it, as Ctrl+P does.
-  import { BACKSTAGE, TABS, type Act, type Btn } from "./ribbon";
+  // in words. Every other command is under "Daha", a list with a
+  // search; Alt alone opens it, as Ctrl+P does.
+  import { api } from "./api";
+  import { COMMANDS, type Act, type Command } from "./commands";
 
   let {
     tr,
@@ -40,13 +41,9 @@
   const said = (x: { tr: string; en: string }) => (tr ? x.tr : x.en);
   const key = (id: string) => run({ do: "key", id });
 
-  /// The ribbon's own switches do nothing here.
-  const RIBBON_ONLY = ["fold", "toolbar"];
-  const isHere = (b: Btn) => !(b.act.do === "key" && RIBBON_ONLY.includes(b.act.id));
-  const lists = [
-    { tr: "Dosya", en: "File", btns: BACKSTAGE.map((e) => ({ ...e, icon: "" }) as Btn) },
-    ...TABS.map((t) => ({ tr: t.tr, en: t.en, btns: t.groups.flatMap((g) => g.btns).filter(isHere) })),
-  ].filter((t) => t.btns.length);
+  /// Typst makes the PDF here, so XeLaTeX is another way to one.
+  let typst = $state(false);
+  void api.hasTypst().then((has) => (typst = has), () => {});
 
   let open = $state(false);
   let query = $state("");
@@ -55,9 +52,9 @@
 
   const plain = (s: string) => s.toLocaleLowerCase("tr");
   const shown = $derived(
-    lists
-      .map((t) => ({ ...t, btns: t.btns.filter((b) => plain(said(b)).includes(plain(query.trim()))) }))
-      .filter((t) => t.btns.length),
+    COMMANDS
+      .map((t) => ({ ...t, commands: t.commands.filter((b) => (typst || !b.typst) && plain(said(b)).includes(plain(query.trim()))) }))
+      .filter((t) => t.commands.length),
   );
 
   export function focusSearch() {
@@ -66,7 +63,7 @@
     // The box is there once the panel is drawn.
     requestAnimationFrame(() => box?.focus());
   }
-  function press(b: Btn) {
+  function press(b: Command) {
     open = false;
     run(b.act);
   }
@@ -129,15 +126,15 @@
             if (e.key !== "Enter" || !shown[0]) return;
             // The command puts the cursor back in the play: the key stays here.
             e.preventDefault();
-            press(shown[0].btns[0]);
+            press(shown[0].commands[0]);
           }}
         />
         <div class="lists">
           {#each shown as t (t.en)}
             <section>
               <h2>{said(t)}</h2>
-              {#each t.btns as b, i (i)}
-                <button disabled={b.act.do === "soon"} onclick={() => press(b)}><span>{said(b)}</span><kbd>{b.key}</kbd></button>
+              {#each t.commands as b, i (i)}
+                <button onclick={() => press(b)}><span>{said(b)}</span><kbd>{b.key}</kbd></button>
               {/each}
             </section>
           {:else}
@@ -269,6 +266,12 @@
     gap: 24px;
     padding: 12px 20px;
     border-top: 1px solid var(--chrome-line);
+  }
+  @media (pointer: coarse) {
+    section button {
+      align-items: center;
+      min-height: 40px;
+    }
   }
   /* On a phone the writing's words go under the thumb. */
   @media (max-width: 900px) {

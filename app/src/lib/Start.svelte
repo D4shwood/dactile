@@ -1,20 +1,14 @@
 <script lang="ts">
-  import { takesFocus } from "./focusing";
-  import Keys from "./Keys.svelte";
   import KeyList from "./KeyList.svelte";
-  // The start screen, as a word processor's "New" page: a column on the
-  // left, tiles for a new play along the top, the plays below with a
-  // preview of the one picked.
+  // The start screen: one line of words along the top, and under it the
+  // plays, a new one, the files, the projects or the settings.
   import { untrack } from "svelte";
   import { ask, notify, type Where } from "./asking.svelte";
   import { onScreen } from "./pointer";
   import { api, type Door, type Files, type Home, type Look, type PlayCard, type Preview, type Shown, type TemplateCard } from "./api";
   import FileList from "./FileList.svelte";
   import Import from "./Import.svelte";
-  import LookForm from "./LookForm.svelte";
   import SettingsPage from "./SettingsPage.svelte";
-  import People from "./People.svelte";
-  import AccountForm from "./AccountForm.svelte";
   import Projects from "./Projects.svelte";
   import SiteShelf from "./SiteShelf.svelte";
   import { localPlays, siteLink } from "./site/desk";
@@ -23,7 +17,6 @@
   import NewPlay from "./NewPlay.svelte";
   import FirstTime from "./FirstTime.svelte";
   import Temporary from "./Temporary.svelte";
-  import { getVersion } from "@tauri-apps/api/app";
 
   let {
     home,
@@ -47,8 +40,6 @@
   let linked = $state(false);
   void siteLink().then((v) => (linked = !!v), () => {});
   const SITE_ONLY: Section[] = ["site", "settings", "keys"];
-  let version = $state("");
-  void getVersion().then((v) => (version = v));
   // In the browser: who is signed in, and the way out.
   let door = $state<Door | null>(null);
   void api
@@ -72,10 +63,6 @@
   let error = $state("");
   let filter = $state("");
 
-  // The form starts from the settings as they were.
-  let author = $state(untrack(() => home.settings.author));
-  let playsDir = $state(untrack(() => home.settings.plays_dir));
-  let lang = $state("auto");
   let look = $state(untrack(() => pickLook(home.settings)));
   let lookError = $state("");
 
@@ -116,9 +103,6 @@
   };
   // ------------------------------------------------------------ the desk
 
-  const today = $derived(new Date().toLocaleDateString(tr ? "tr-TR" : "en-GB", { weekday: "long", day: "numeric", month: "long" }));
-  /// Whom the screen greets: the first name signed in, or the author's.
-  const greet = $derived(((door?.name || home.settings.author || "").trim().split(/\s+/)[0] ?? ""));
   /// The plays opened lately, then the ones changed lately: four at most.
   const recentPlays = $derived.by(() => {
     const byPath = new Map(everyPlay.map((p) => [p.path, p]));
@@ -127,21 +111,6 @@
     return [...got, ...more].slice(0, 4);
   });
   const projectOf = (p: PlayCard) => projects.find((x) => x.plays.includes(p)) ?? null;
-  const totals = $derived(
-    everyPlay.reduce(
-      (t, p) => ({ plays: t.plays + 1, words: t.words + p.words, minutes: t.minutes + p.minutes, characters: t.characters + p.characters }),
-      { plays: 0, words: 0, minutes: 0, characters: 0 },
-    ),
-  );
-  const hours = (m: number) => (m < 60 ? `${m} ${l("dk", "min")}` : `${Math.floor(m / 60)} ${l("sa", "h")} ${m % 60} ${l("dk", "min")}`);
-  let newMenu = $state(false);
-  let listEl: HTMLElement | undefined = $state();
-  /// A project's plays in the list below, brought into view.
-  function showShelf(id: string) {
-    shelf = id;
-    requestAnimationFrame(() => listEl?.scrollIntoView({ behavior: "smooth", block: "start" }));
-  }
-
   /// A play and its drafts to the other tab, and the list after it.
   async function moveShelf(p: PlayCard) {
     try {
@@ -178,18 +147,11 @@
     await api.launch(home.folder.path).catch((e) => (error = String(e)));
   }
 
-  function startNew(t: TemplateCard) {
-    making = t;
-    title = "";
-    details = {};
-    error = "";
-  }
-
-  /// A new play in the new look: its page at once, and the name it is given
+  /// A new play: its page at once, and the name it is given
   /// there. In a project the templates' form still makes it.
   async function begin() {
     error = "";
-    if (!modern || into) {
+    if (into) {
       section = "new";
       return;
     }
@@ -267,7 +229,7 @@
 
   async function startForm(kind: PlayForm["kind"]) {
     // The form is beside the list of files.
-    if (modern) section = "open";
+    section = "open";
     const p = chosen!;
     const s =
       kind === "fork"
@@ -417,19 +379,6 @@
     if (f) open(f);
   }
 
-  let toolbar = $state(untrack(() => home.settings.toolbar ?? "ribbon"));
-  function setToolbar(v: "ribbon" | "slim") {
-    toolbar = v;
-    api.set("toolbar", v).then(reload, (e) => (lookError = String(e)));
-  }
-
-  async function saveSettings() {
-    await api.set("author", author);
-    await api.set("plays_dir", playsDir);
-    await api.set("lang", lang);
-    reload();
-  }
-
   $effect(() => {
     const wanted = want && everyPlay.find((p) => p.path === want);
     if (wanted) {
@@ -444,7 +393,7 @@
     if (!chosen && plays.length) choose(plays[0]);
   });
 
-  /// The new look's words along the top, for the same places.
+  /// The words along the top.
   const TOP: [Section, string, string][] = [
     ["home", "Oyunlar", "Plays"],
     ["new", "Yeni oyun", "New play"],
@@ -453,93 +402,33 @@
     ["open", "Dosyalar", "Files"],
     ["settings", "Ayarlar", "Settings"],
   ];
-  const modern = $derived(look.screen === "new");
   const night = $derived(lookSeed(look).mode === "dark");
   // Projects are the site's: in the browser. The desktop reaches a site's
   // through "Online".
   const isHere = (id: Section) => (id !== "projects" || !!door) && (id !== "site" || !door) && (local || SITE_ONLY.includes(id));
 
-  const SIDE: [Section, string, string, string][] = [
-    ["home", "⌂", "Giriş", "Home"],
-    ["new", "✚", "Yeni", "New"],
-    ["open", "▤", "Aç", "Open"],
-    ["projects", "◫", "Projeler", "Projects"],
-    ["site", "☁", "Çevrimiçi", "Online"],
-    ["settings", "⚙", "Ayarlar", "Settings"],
-    ["keys", "⌨", "Tuşlar", "Keys"],
-  ];
 </script>
 
-<div class={["start", { modern }]}>
-  {#if modern}
-    <header class="top">
-      <strong>Dactile</strong>
-      <nav aria-label="Dactile">
-        {#each TOP.filter(([id]) => isHere(id) && (id !== "site" || linked || !local || section === "site")) as [id, t, e] (id)}
-          <button aria-current={section === id} onclick={() => (id === "new" ? void begin() : (section = id))}>{l(t, e)}</button>
-        {/each}
-      </nav>
-      <span class="grow"></span>
-      {#if door?.name}<span class="me">{door.name}</span>{/if}
-      <button onclick={() => setLook("tone", night ? "day" : "night")}>{night ? l("Gündüz", "Day") : l("Gece", "Night")}</button>
-      {#if door}<button onclick={() => api.signOut()}>{l("Çıkış", "Sign out")}</button>{/if}
-    </header>
-  {:else}
-  <nav class="side">
-    <!-- The terminal app's masthead: the name spaced out, a typewriter's
-         cursor blinking after it, and what it is typing itself out. -->
-    <div class="brand" aria-label="Dactile">
-      <div class="name">D A C T I L E<span class="caret"></span></div>
-      <div class="what">Dynamic Stagewright</div>
-    </div>
-    {#each SIDE.filter(([id]) => isHere(id)) as [id, icon, t, e]}
-      <button class={{ on: section === id }} onclick={() => (section = id)}>
-        <span class="icon">{icon}</span>{tr ? t : e}
-      </button>
-    {/each}
-    <div class="grow"></div>
-    {#if door}
-      {#if door.name}<div class="who">{door.name}</div>{/if}
-      <button onclick={() => api.signOut()}>
-        <span class="icon">⇥</span>{tr ? "Çıkış" : "Sign out"}
-      </button>
-    {/if}
-    <div class="ver">{version}</div>
-  </nav>
-  {/if}
+<div class="start">
+  <header class="top">
+    <strong>Dactile</strong>
+    <nav aria-label="Dactile">
+      {#each TOP.filter(([id]) => isHere(id) && (id !== "site" || linked || !local || section === "site")) as [id, t, e] (id)}
+        <button aria-current={section === id} onclick={() => (id === "new" ? void begin() : (section = id))}>{l(t, e)}</button>
+      {/each}
+    </nav>
+    <span class="grow"></span>
+    {#if door?.name}<span class="me">{door.name}</span>{/if}
+    <button onclick={() => setLook("tone", night ? "day" : "night")}>{night ? l("Gündüz", "Day") : l("Gece", "Night")}</button>
+    {#if door}<button onclick={() => api.signOut()}>{l("Çıkış", "Sign out")}</button>{/if}
+  </header>
 
   <main>
     <!-- In the browser the folder is the server's: nothing to change. -->
     {#if home.folder.temporary && !door && section !== "settings" && section !== "keys"}
       <Temporary {tr} shown={home.folder.shown} label={l("Oyunlar klasörünü değiştir", "Change the plays folder")} act={() => (section = "settings")} />
     {/if}
-    {#snippet makeForm()}
-      {#if making}
-        <form
-          class="make"
-          onsubmit={(e) => {
-            e.preventDefault();
-            create();
-          }}
-        >
-          <span>{making.name}{#if into}<em class="into"> → {into.name}</em>{/if}:</span>
-          <input class="ui-field" bind:value={title} placeholder={l("Oyunun adı", "The play's title")} {@attach takesFocus} />
-          <button class="ui-btn primary" disabled={!title.trim()}>{l("Oluştur", "Create")}</button>
-          <button type="button" class="ui-btn small" onclick={() => (making = null)}>{l("Vazgeç", "Cancel")}</button>
-          {#if error}<span class="error">{error}</span>{/if}
-          <div class="details">
-            {#each DETAILS as [k, t, e]}
-              <label>{l(t, e)}<input class="ui-field" value={details[k] ?? ""} oninput={(ev) => (details[k] = ev.currentTarget.value)} /></label>
-            {/each}
-            {#if Object.values(home.settings.cover_last ?? {}).some((v) => v.trim())}
-              <button type="button" class="ui-btn small" onclick={() => (details = { ...home.settings.cover_last, ...Object.fromEntries(Object.entries(details).filter(([, v]) => v.trim())) })}>{l("Son girilenleri kullan", "Use the last ones")}</button>
-            {/if}
-          </div>
-        </form>
-      {/if}
-    {/snippet}
-
-    {#if section === "home" && modern}
+    {#if section === "home"}
       {#if error}<p class="error">{error}</p>{/if}
       {#if !everyPlay.length && !projects.length}
         <FirstTime
@@ -589,88 +478,7 @@
       </div>
     {/if}
 
-    {#if section === "home" && !modern}
-      <header class="hello">
-        <div>
-          <p class="ui-eyebrow">{today}</p>
-          <h1>{l("İyi yazmalar", "Good writing")}{greet ? `, ${greet}` : ""}</h1>
-        </div>
-        <div class="quickacts">
-          <div class="newwrap">
-            <button class="ui-btn primary" aria-haspopup="menu" aria-expanded={newMenu} onclick={() => (newMenu = !newMenu)}>
-              ＋ {l("Yeni oyun", "New play")} <span class="caretdown">▾</span>
-            </button>
-            {#if newMenu}
-              <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-              <div class="scrim" onclick={() => (newMenu = false)}></div>
-              <div class="newmenu" role="menu">
-                {#each home.templates as t}
-                  <button role="menuitem" onclick={() => ((newMenu = false), startNew(t))}>
-                    <strong>{t.name}</strong><small>{t.about}</small>
-                  </button>
-                {/each}
-                <button role="menuitem" class="all" onclick={() => ((newMenu = false), (section = "new"))}>{l("Şablonları büyük gör…", "See the templates large…")}</button>
-              </div>
-            {/if}
-          </div>
-          <button class="ui-btn" onclick={importFile} title=".docx .odt .pdf .md .txt">⇱ {l("İçe aktar", "Import")}</button>
-          <button class="ui-btn" onclick={browse} title={l("bir .dakt ya da .tex dosyası", "a .dakt or .tex file")}>⇲ {l("Dosya aç", "Open a file")}</button>
-          <button class="ui-btn ghost" onclick={example} title={l("bir kopyası, oynamak için", "a copy to play with")}>{l("Örnek oyun", "Example play")}</button>
-        </div>
-      </header>
-      {@render makeForm()}
-
-      {#if recentPlays.length}
-        <section class="block">
-          <h2 class="ui-eyebrow">{l("Kaldığın yerden", "Where you left off")}</h2>
-          <div class="recent">
-            {#each recentPlays as p, i (p.path)}
-              {const pr = $derived(projectOf(p))}
-              <button class={["ui-card rcard", { first: i === 0 }]} onclick={() => open(p.path)} oncontextmenu={(e) => rightClick(p, e)}>
-                <span class="rtitle">{p.title}</span>
-                <span class="rchips">
-                  {#if p.draft}<span class="ui-chip" title={p.draft}>{p.draft}</span>{/if}
-                  {#if pr}<span class="ui-chip accent">{pr.name}</span>{/if}
-                  {#if p.book}<span class="ui-chip">{l("kitap", "book")}</span>{/if}
-                </span>
-                <span class="rmeta">{p.acts ? `${p.acts} ${l("perde", "acts")}` : l("Tek perde", "One act")} · {p.scenes} {l("sahne", "scenes")} · ~{p.minutes} {l("dk", "min")}</span>
-                <span class="rfoot">
-                  <span class="rwhen">{ago(p.modified)}</span>
-                  <span class="rgo">{pr?.role === "reader" ? l("Oku", "Read") : l("Yazmaya devam", "Keep writing")} →</span>
-                </span>
-              </button>
-            {/each}
-          </div>
-        </section>
-      {/if}
-
-      <section class="stats" aria-label={l("Rakamlar", "Numbers")}>
-        <div><strong>{totals.plays}</strong><span>{l("oyun", "plays")}</span></div>
-        <div><strong>{totals.words.toLocaleString(tr ? "tr-TR" : "en-GB")}</strong><span>{l("söz", "words")}</span></div>
-        <div><strong>{hours(totals.minutes)}</strong><span>{l("sahne süresi", "on stage")}</span></div>
-        <div><strong>{totals.characters}</strong><span>{l("karakter", "characters")}</span></div>
-      </section>
-
-      {#if projects.length}
-        <section class="block">
-          <h2 class="ui-eyebrow">{l("Projeler", "Projects")}</h2>
-          <div class="projcards">
-            {#each projects as pr (pr.id)}
-              <button class="ui-card pcard" onclick={() => showShelf("p:" + pr.id)}>
-                <strong>{pr.name}</strong>
-                <span class="rchips">
-                  <span class="ui-chip accent">{l(...ROLE[pr.role])}</span>
-                  <span class="ui-chip">{pr.mode === "turns" ? l("sırayla", "in turns") : l("birlikte", "together")}</span>
-                </span>
-                <small>{pr.plays.length} {l("oyun", "plays")}</small>
-              </button>
-            {/each}
-          </div>
-        </section>
-      {/if}
-    {/if}
-
-    {#if section === "new" && modern}
+    {#if section === "new"}
       <NewPlay
         {tr}
         templates={home.templates}
@@ -680,29 +488,10 @@
         {error}
         create={(t, name, d) => ((making = t), (title = name), (details = d), void create())}
       />
-    {:else if section === "new"}
-      <h1>{l("Yeni oyun", "New play")}</h1>
-      <div class="tiles">
-        {#each home.templates as t}
-          <button class={["tile", { picked: making === t }]} onclick={() => startNew(t)}>
-            <div class={["sheet", { blank: t.kind === "blank" }]}>
-              {#if t.kind === "blank"}
-                <span class="plus">+</span>
-              {:else}
-                <span class="lines"><i></i><i></i><i class="short"></i><i></i><i class="short"></i></span>
-              {/if}
-            </div>
-            <strong>{t.name}</strong>
-            <small>{t.about}</small>
-          </button>
-        {/each}
-      </div>
-
-      {@render makeForm()}
     {/if}
 
     <!-- In the browser the folder is the server's, nothing to show. -->
-    {#if section === (modern ? "open" : "home") && !door}
+    {#if section === "open" && !door}
       <p class="folder">
         <span>{l("Oyunlar klasörü", "Plays folder")}:</span>
         {#if home.folder.exists}
@@ -714,16 +503,14 @@
       </p>
     {/if}
 
-    {#if (section === "home" && !modern) || section === "open"}
-      <div class="plays" bind:this={listEl}>
+    {#if section === "open"}
+      <div class="plays">
         <div class="list">
           <div class="listhead">
-            <h2>{section === "open" ? l("Bütün oyunlar", "All plays") : l("Oyunlar", "Plays")}</h2>
+            <h2>{l("Bütün oyunlar", "All plays")}</h2>
             <input class="ui-field" bind:value={filter} placeholder={l("Ara…", "Search…")} />
-            {#if section === "open"}
-              <button class="ui-btn small" onclick={browse}>{l("Başka bir dosya…", "Another file…")}</button>
-              <button class="ui-btn small" onclick={importFile}>{l("İçe aktar…", "Import…")}</button>
-            {/if}
+            <button class="ui-btn small" onclick={browse}>{l("Başka bir dosya…", "Another file…")}</button>
+            <button class="ui-btn small" onclick={importFile}>{l("İçe aktar…", "Import…")}</button>
           </div>
           {#if reading}
             <p class="muted">
@@ -865,7 +652,7 @@
       <SiteShelf {tr} {open} {local} changed={(v) => (linked = v)} />
     {/if}
 
-    {#if section === "settings" && modern}
+    {#if section === "settings"}
       <SettingsPage
         {tr}
         settings={home.settings}
@@ -882,60 +669,12 @@
         toSite={() => (section = "site")}
         rehearse={local ? () => void rehearse() : null}
       />
-    {:else if section === "settings"}
-      <h1>{l("Ayarlar", "Settings")}</h1>
-      <form
-        class="settings"
-        onsubmit={(e) => {
-          e.preventDefault();
-          saveSettings();
-        }}
-      >
-        <label>{l("Yazar", "Author")} <input class="ui-field" bind:value={author} /></label>
-        <!-- In the browser the plays' folder is the server's to say. -->
-        {#if !door && local}
-          <label>{l("Oyunlar klasörü", "Plays folder")} <input class="ui-field" bind:value={playsDir} /></label>
-        {/if}
-        <label
-          >{l("Dil", "Language")}
-          <select class="ui-field" bind:value={lang}>
-            <option value="auto">{l("kendiliğinden", "automatic")}</option>
-            <option value="tr">Türkçe</option>
-            <option value="en">English</option>
-          </select>
-        </label>
-        <button class="ui-btn primary">{l("Kaydet", "Save")}</button>
-      </form>
-      <h2 class="lookhead">{l("Görünüş", "Appearance")}</h2>
-      <div class="toolbar-pick" role="radiogroup" aria-label={l("Yazıcının komutları", "The writer's commands")}>
-        <span>{l("Yazıcının komutları", "The writer's commands")}</span>
-        {#each [["ribbon", "Şerit: düğmeler sekmelerin altında", "Ribbon: the buttons under the tabs"], ["slim", "İnce çubuk: sekmeler menü olur, yazıya yer kalır", "Slim bar: the tabs are menus, more room to write"]] as [v, t, e]}
-          <label class={["ui-card", { on: toolbar === v }]}>
-            <input type="radio" name="toolbar" value={v} checked={toolbar === v} onchange={() => setToolbar(v as "ribbon" | "slim")} />
-            {l(t, e)}
-          </label>
-        {/each}
-        <label class={["ui-card", { on: look.screen === "new" }]}>
-          <input type="checkbox" checked={look.screen === "new"} onchange={(e) => setLook("screen", e.currentTarget.checked ? "new" : "classic")} />
-          {l("Yeni görünüme geç", "Switch to the new look")}
-        </label>
-      </div>
-      <LookForm {tr} {look} set={setLook} />
-      {#if lookError}<p class="error">{lookError}</p>{/if}
-      {#if door}
-        <h2 class="lookhead">{l("Hesabım", "My account")}</h2>
-        <AccountForm {tr} renamed={(name) => door && (door = { ...door, name })} />
-      {/if}
-      {#if door?.owner}
-        <h2 class="lookhead">{l("Kişiler", "People")}</h2>
-        <People {tr} />
-      {/if}
     {/if}
 
     {#if section === "keys"}
-      {#if modern}<button class="back" onclick={() => (section = "settings")}>{l("Ayarlar", "Settings")}</button>{/if}
+      <button class="back" onclick={() => (section = "settings")}>{l("Ayarlar", "Settings")}</button>
       <h1>{l("Tuşlar", "Keys")}</h1>
-      {#if modern}<KeyList {tr} />{:else}<Keys {tr} />{/if}
+      <KeyList {tr} />
     {/if}
   </main>
 </div>
@@ -988,13 +727,10 @@
     flex-direction: column;
     background: var(--chrome);
     border: 1px solid var(--chrome-line);
-    border-radius: 6px;
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
   }
   .context button {
     all: unset;
     padding: 6px 10px;
-    border-radius: 4px;
     cursor: pointer;
     font-size: 13px;
   }
@@ -1010,7 +746,6 @@
     padding: 6px 10px;
     margin-bottom: 6px;
     border: 1px solid var(--chrome-line);
-    border-radius: 6px;
   }
   .row.picked {
     outline: 1px solid var(--claret);
@@ -1049,33 +784,6 @@
   .folder .muted {
     flex: none;
   }
-  .toolbar-pick {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 8px;
-    max-width: 640px;
-    margin-bottom: 18px;
-  }
-  .toolbar-pick > span {
-    grid-column: 1 / -1;
-    color: var(--chrome-muted);
-    font-size: 13px;
-  }
-  .toolbar-pick label {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    padding: 10px 12px;
-    font-size: 13px;
-    cursor: pointer;
-  }
-  .toolbar-pick label.on {
-    border-color: var(--accent-ink);
-    box-shadow: 0 0 0 3px var(--on);
-  }
-  .lookhead {
-    margin: 28px 0 10px;
-  }
   .fileshead {
     margin: 16px 0 4px;
     font-size: 13px;
@@ -1101,104 +809,13 @@
   }
   .start {
     display: grid;
-    grid-template-columns: 210px 1fr;
+    grid-template-rows: 48px minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     height: 100%;
-  }
-  .side {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    padding: 18px 0;
-    color: var(--chrome-fg);
-    background: var(--chrome-2);
-    border-right: 1px solid var(--chrome-line);
-  }
-  .brand {
-    margin: -18px 0 14px;
-    padding: 18px 20px 14px;
-    background: #151515;
-    font-family: var(--mono, ui-monospace, "DejaVu Sans Mono", monospace);
-  }
-  .brand .name {
-    color: #d8cfc0;
-    font-weight: 700;
-    font-size: 19px;
-    white-space: nowrap;
-  }
-  .caret {
-    display: inline-block;
-    width: 0.6em;
-    height: 1.05em;
-    margin-left: 0.35em;
-    vertical-align: -0.15em;
-    background: #c4505a;
-    animation: blink 1.2s steps(1) infinite;
-  }
-  .brand .what {
-    margin-top: 4px;
-    color: #8f877b;
-    font-size: 12px;
-    white-space: nowrap;
-    overflow: hidden;
-    width: 19ch;
-    animation: type 0.55s steps(19) 0.15s both;
-  }
-  @keyframes blink {
-    50% {
-      opacity: 0;
-    }
-  }
-  @keyframes type {
-    from {
-      width: 0;
-    }
-  }
-  /* The cursor blinks all the same. */
-  @media (prefers-reduced-motion: reduce) {
-    .brand .what {
-      animation: none;
-    }
-  }
-  .side button {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin: 0 10px;
-    padding: 8px 12px;
-    color: inherit;
-    font-size: 14px;
-    text-align: left;
-    background: none;
-    border: 0;
-    border-radius: var(--r-md);
-    cursor: pointer;
-  }
-  .side button:hover {
-    background: var(--hover);
-  }
-  .side button.on {
-    color: var(--accent-ink);
-    font-weight: 600;
-    background: var(--on);
-  }
-  .side .icon {
-    color: var(--accent-ink);
-  }
-  .side .icon {
-    width: 18px;
-    text-align: center;
-  }
-  .side .who {
-    color: var(--chrome-muted);
+    background: var(--page);
   }
   .grow {
     flex: 1;
-  }
-  /* ------------------------------------------------ the new look */
-  .start.modern {
-    grid-template-rows: 48px minmax(0, 1fr);
-    grid-template-columns: minmax(0, 1fr);
-    background: var(--page);
   }
   .top,
   .top nav {
@@ -1238,19 +855,6 @@
     color: var(--chrome-fg);
     font-weight: 700;
     box-shadow: inset 0 -4px var(--mark);
-  }
-  .modern main {
-    /* A column in the middle: on a wide window the sides grow, not it. */
-    padding: 48px max(clamp(20px, 5vw, 72px), calc((100% - 1080px) / 2)) 80px;
-  }
-  .modern main > :global(*) {
-    max-width: 1080px;
-  }
-  .modern main > :global(.temporary) {
-    margin-bottom: 24px;
-  }
-  .modern main > h1 {
-    font-weight: 700;
   }
   .more {
     display: flex;
@@ -1293,294 +897,24 @@
     width: 200px;
     margin-left: auto;
   }
-  @media (max-width: 720px) {
-    .top {
-      gap: 16px;
-      padding: 0 14px;
-      overflow-x: auto;
-    }
-    .top nav {
-      gap: 16px;
-    }
-    .modern main {
-      padding-top: 28px;
-    }
-    .modern .plays {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
-  .who {
-    padding: 0 22px 6px;
-    font-size: 13px;
-    font-weight: 600;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .ver {
-    padding: 0 22px;
-    font-size: 11px;
-    opacity: 0.7;
-  }
   main {
     overflow: auto;
-    padding: 30px 40px 48px;
+    /* A column in the middle: on a wide window the sides grow, not it. */
+    padding: 48px max(clamp(20px, 5vw, 72px), calc((100% - 1080px) / 2)) 80px;
   }
-  /* ------------------------------------------------ the desk (home) */
-  .hello {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 16px 24px;
-    align-items: flex-end;
-    justify-content: space-between;
-    margin-bottom: 22px;
+  main > :global(*) {
+    max-width: 1080px;
   }
-  .hello h1 {
-    margin: 2px 0 0;
-  }
-  .quickacts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .newwrap {
-    position: relative;
-  }
-  .caretdown {
-    font-size: 10px;
-    opacity: 0.8;
-  }
-  .newmenu {
-    position: absolute;
-    top: calc(100% + 6px);
-    left: 0;
-    z-index: 41;
-    display: flex;
-    flex-direction: column;
-    width: 300px;
-    padding: 6px;
-    background: var(--chrome);
-    border: 1px solid var(--chrome-line);
-    border-radius: var(--r-lg);
-    box-shadow: var(--sh-2);
-  }
-  .newmenu button {
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-    padding: 7px 10px;
-    text-align: left;
-    background: none;
-    border: 0;
-    border-radius: var(--r-md);
-    cursor: pointer;
-  }
-  .newmenu button:hover,
-  .newmenu button:focus-visible {
-    background: var(--hover);
-  }
-  .newmenu small {
-    color: var(--chrome-muted);
-    font-size: 12px;
-  }
-  .newmenu .all {
-    margin-top: 4px;
-    padding-top: 9px;
-    color: var(--accent-ink);
-    border-top: 1px solid var(--chrome-line);
-    border-radius: 0 0 var(--r-md) var(--r-md);
-  }
-  .block {
-    margin-top: 26px;
-  }
-  .block > .ui-eyebrow {
-    margin-bottom: 10px;
-  }
-  .recent,
-  .projcards {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-    gap: 12px;
-  }
-  .rcard,
-  .pcard {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    min-width: 0;
-    padding: 14px 16px;
-    color: var(--chrome-fg);
-    text-align: left;
-    cursor: pointer;
-    transition:
-      transform 0.12s,
-      border-color 0.12s,
-      box-shadow 0.12s;
-  }
-  .rcard:hover,
-  .pcard:hover {
-    border-color: color-mix(in srgb, var(--accent-ink) 55%, var(--chrome-line));
-    box-shadow: var(--sh-2);
-    transform: translateY(-1px);
-  }
-  .rcard.first {
-    border-top: 3px solid var(--claret);
-  }
-  .rtitle {
-    overflow: hidden;
-    font: 600 18px/1.2 var(--serif);
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-  .rchips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    min-width: 0;
-    min-height: 18px;
-  }
-  .rmeta,
-  .rwhen,
-  .pcard small {
-    color: var(--chrome-muted);
-    font-size: 12px;
-  }
-  .rfoot {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    margin-top: auto;
-    padding-top: 6px;
-  }
-  .rgo {
-    color: var(--accent-ink);
-    font-size: 12.5px;
-    font-weight: 600;
-    opacity: 0;
-    transition: opacity 0.12s;
-  }
-  .rcard.first .rgo,
-  .rcard:hover .rgo,
-  .rcard:focus-visible .rgo {
-    opacity: 1;
-  }
-  .pcard strong {
-    font-size: 15px;
-  }
-  .stats {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-    gap: 1px;
-    margin-top: 18px;
-    overflow: hidden;
-    background: var(--chrome-line);
-    border: 1px solid var(--chrome-line);
-    border-radius: var(--r-lg);
-  }
-  .stats div {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    padding: 10px 16px;
-    background: var(--chrome);
-  }
-  .stats strong {
-    font: 600 20px var(--serif);
-  }
-  .stats span {
-    color: var(--chrome-muted);
-    font-size: 12px;
+  main > :global(.temporary) {
+    margin-bottom: 24px;
   }
   h1 {
-    font: 500 28px var(--serif);
+    font: 700 28px var(--serif);
     margin: 0 0 18px;
   }
   h2 {
     font-size: 15px;
     margin: 0;
-  }
-  .tiles {
-    display: flex;
-    gap: 18px;
-    flex-wrap: wrap;
-  }
-  .tile {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    width: 140px;
-    background: none;
-    border: 0;
-    padding: 0;
-    text-align: left;
-    cursor: pointer;
-  }
-  .tile small {
-    color: var(--chrome-muted);
-    font-size: 11.5px;
-  }
-  .sheet {
-    height: 180px;
-    border-radius: 3px;
-    background: #fbf8f1;
-    border: 1px solid var(--chrome-line);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-    display: grid;
-    place-items: center;
-    margin-bottom: 6px;
-    transition: transform 0.12s;
-  }
-  .tile:hover .sheet,
-  .tile.picked .sheet {
-    border-color: var(--claret);
-    transform: translateY(-2px);
-  }
-  .tile.picked .sheet {
-    outline: 2px solid var(--accent-ink);
-  }
-  .plus {
-    font-size: 44px;
-    color: var(--accent-ink);
-    font-weight: 300;
-  }
-  .lines {
-    display: flex;
-    flex-direction: column;
-    gap: 9px;
-    width: 70%;
-  }
-  .lines i {
-    display: block;
-    height: 4px;
-    background: #d8cfc0;
-    border-radius: 2px;
-  }
-  .lines i:first-child {
-    width: 50%;
-    margin: 0 auto 8px;
-    background: var(--claret);
-  }
-  .lines i.short {
-    width: 60%;
-  }
-  .ex {
-    font: 600 20px/1.1 var(--serif);
-    color: var(--accent-ink);
-    text-align: center;
-  }
-  .make {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin: 18px 0 0;
-    padding: 14px 16px;
-    background: var(--chrome-2);
-    border: 1px solid var(--chrome-line);
-    border-radius: var(--r-lg);
-  }
-  .make input {
-    width: 320px;
   }
   .error {
     color: var(--accent-ink);
@@ -1634,12 +968,7 @@
     font-size: 11px;
     font-weight: 400;
     border: 1px solid currentColor;
-    border-radius: 8px;
     opacity: 0.7;
-  }
-  .into {
-    font-style: normal;
-    color: var(--accent-ink);
   }
   .lead {
     position: absolute;
@@ -1685,7 +1014,6 @@
     text-align: left;
     padding: 9px 10px;
     cursor: pointer;
-    border-radius: 4px;
   }
   .row:hover {
     background: var(--chrome-2);
@@ -1763,36 +1091,20 @@
   .muted {
     color: var(--chrome-muted);
   }
-  .settings {
-    display: grid;
-    gap: 14px;
-    max-width: 480px;
-  }
-  .settings label {
-    display: grid;
-    gap: 4px;
-    font-size: 13px;
-    color: var(--chrome-muted);
-  }
-  .settings .primary {
-    justify-self: start;
-  }
-  .make .details {
-    flex-basis: 100%;
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-    gap: 8px 10px;
-    margin-top: 8px;
-  }
-  .make .details label {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    font-size: 12px;
-    color: var(--chrome-muted);
-  }
-  .make .details input {
-    min-width: 0;
-    width: 100%;
+  @media (max-width: 720px) {
+    .top {
+      gap: 16px;
+      padding: 0 14px;
+      overflow-x: auto;
+    }
+    .top nav {
+      gap: 16px;
+    }
+    main {
+      padding-top: 28px;
+    }
+    .plays {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 </style>

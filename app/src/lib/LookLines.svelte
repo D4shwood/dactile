@@ -1,7 +1,7 @@
 <script lang="ts">
-  // The new look's own settings, few and in words: on the start screen, and
+  // The look's settings, few and in words: on the start screen, and
   // beside the page, where each shows as it is pressed. The page's zoom is in
-  // the status line; the old look has LookForm.svelte.
+  // the status line.
   import type { Look } from "./api";
   import ThemePicker from "./ThemePicker.svelte";
 

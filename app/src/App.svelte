@@ -93,8 +93,8 @@
         if (!next) await useSite(false);
         await reload();
         if (next) await open(next);
-        // The new look's new play is its page, not a form.
-        else if (to === "new" && home?.settings.screen === "new") {
+        // A new play is its page, not a form.
+        else if (to === "new") {
           at = "home";
           await api.begin(null).then(open, (e) => (error = String(e)));
         }
@@ -125,7 +125,6 @@
     max-width: 80vw;
     overflow-wrap: anywhere;
     padding: 8px 14px;
-    border-radius: 6px;
     z-index: 50;
   }
   .error button {

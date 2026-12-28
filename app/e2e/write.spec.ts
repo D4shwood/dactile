@@ -1,4 +1,4 @@
-// Writing as a person does it: keys, the menu, the ribbon, the clipboard.
+// Writing as a person does it: keys, the menu, the commands, the clipboard.
 
 import { writeFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
@@ -131,7 +131,7 @@ test("formats go one in another, are seen, and come off one by one", async ({ si
   await saved(page, path, "getirdi. Soğuk\n");
 });
 
-test("pasted text reads as it did, by the key and by the ribbon", async ({ site }) => {
+test("pasted text reads as it did, by the key and by the command", async ({ site }) => {
   const { path, page } = await open(site);
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.evaluate(() => navigator.clipboard.writeText(" %20 & #1"));

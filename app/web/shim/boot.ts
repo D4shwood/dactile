@@ -41,7 +41,7 @@ const door = fetch("/api/door")
 
 /// The trial site says so on every page, the door's and the app's. Kept
 /// outside <body>, which the door and the password page write over; low on
-/// the page, clear of the title and the ribbon, above the status bar.
+/// the page, clear of the top line, above the status bar.
 void door.then((d) => {
   if (d?.stage !== "pbe") return;
   const mark = document.createElement("div");

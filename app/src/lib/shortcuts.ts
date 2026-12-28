@@ -57,7 +57,6 @@ export function taken(key: string | undefined): boolean {
 
 export function shortcut(e: Press): string | undefined {
   const mod = e.ctrlKey || e.metaKey;
-  if (mod && e.key === "F1") return "fold";
   if (mod && !e.altKey) {
     if (e.key === "N" && e.shiftKey) return "notes-list";
     if (CTRL[e.key]) return CTRL[e.key];

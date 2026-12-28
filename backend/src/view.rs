@@ -98,10 +98,6 @@ pub struct View {
     pub tail: Option<Range<usize>>,
     /// Where the scene headings stand: left, center or right.
     pub scene_align: &'static str,
-    /// `\playfont`, empty for the class's.
-    pub play_font: String,
-    /// `\playfontsize`, empty for the class's.
-    pub play_font_size: String,
     /// The list beside the page.
     pub heads: Vec<Head>,
 }
@@ -474,8 +470,6 @@ pub fn view(text: &str) -> View {
         blocks,
         tail,
         scene_align: doc.scene_align.word(),
-        play_font: dactile::info::play_font(text),
-        play_font_size: dactile::info::play_font_size(text),
         heads: dactile::shelf::headings(text, &doc)
             .into_iter()
             .map(|h| Head {

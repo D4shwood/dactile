@@ -79,24 +79,13 @@ pub struct Settings {
     pub author: String,
     #[ts(type = "\"tr\" | \"en\"")]
     pub lang: &'static str,
-    pub theme: String,
-    pub surprise: String,
-    pub saved_surprises: Vec<String>,
-    pub accent: String,
-    pub page_font: String,
     pub page_size: u16,
     pub line_spacing: u16,
     pub page_width: u16,
     pub animations: bool,
     pub character_colors: bool,
     pub page_zoom: u16,
-    pub ribbon_folded: bool,
-    pub ribbon_height: u16,
-    #[ts(type = "\"ribbon\" | \"slim\"")]
-    pub toolbar: String,
-    #[ts(type = "\"new\" | \"classic\"")]
-    pub screen: String,
-    #[ts(type = "\"auto\" | \"day\" | \"night\" | \"own\"")]
+    #[ts(type = "\"auto\" | \"day\" | \"night\"")]
     pub tone: String,
     pub day_theme: String,
     pub night_theme: String,
@@ -145,21 +134,12 @@ pub fn settings(cfg: &Config) -> Settings {
         plays_dir: cfg.plays_dir.clone(),
         author: cfg.author.clone(),
         lang: if lang::is_tr() { "tr" } else { "en" },
-        theme: cfg.theme().to_string(),
-        surprise: cfg.surprise.clone(),
-        saved_surprises: cfg.saved_surprises.clone(),
-        accent: cfg.accent.clone(),
-        page_font: cfg.page_font.clone(),
         page_size: cfg.page_size,
         line_spacing: cfg.line_spacing,
         page_width: cfg.page_width,
         animations: cfg.animations,
         character_colors: cfg.character_colors,
         page_zoom: cfg.page_zoom,
-        ribbon_folded: cfg.ribbon_folded,
-        ribbon_height: cfg.ribbon_height,
-        toolbar: cfg.toolbar.clone(),
-        screen: cfg.screen.clone(),
         tone: cfg.tone.clone(),
         day_theme: cfg.day_theme.clone(),
         night_theme: cfg.night_theme.clone(),
@@ -681,34 +661,17 @@ fn change(cfg: &mut Config, key: &str, value: &serde_json::Value) -> anyhow::Res
         })
     };
     match key {
-        "theme" => cfg.theme = value.as_str().unwrap_or("paper").to_string(),
-        "surprise" => cfg.surprise = value.as_str().unwrap_or("").to_string(),
-        "saved_surprises" => {
-            cfg.saved_surprises = value
-                .as_array()
-                .map(|l| {
-                    l.iter()
-                        .filter_map(|v| v.as_str().map(str::to_string))
-                        .take(24)
-                        .collect()
-                })
-                .unwrap_or_default();
-        }
         "page_zoom" => cfg.page_zoom = value.as_u64().unwrap_or(100).clamp(50, 300) as u16,
-        "ribbon_folded" => cfg.ribbon_folded = value.as_bool().unwrap_or(false),
         "scene_list" => cfg.scene_list = value.as_bool().unwrap_or(true),
         "scene_list_width" => cfg.scene_list_width = value.as_u64().unwrap_or(0).min(1000) as u16,
         "line_numbers" => cfg.line_numbers = value.as_bool().unwrap_or(true),
-        "toolbar" => cfg.toolbar = one_of(value, &["ribbon", "slim"]),
-        "screen" => cfg.screen = one_of(value, &["new", "classic"]),
-        "tone" => cfg.tone = one_of(value, &["auto", "day", "night", "own"]),
+        "tone" => cfg.tone = one_of(value, &["auto", "day", "night"]),
         "day_theme" => cfg.day_theme = value.as_str().unwrap_or("").to_string(),
         "night_theme" => cfg.night_theme = value.as_str().unwrap_or("").to_string(),
         "app_font" => cfg.app_font = one_of(value, &["sans", "literata"]),
         "names" => cfg.names = one_of(value, &["side", "top"]),
         "board" => cfg.board = one_of(value, &["plain", "cork"]),
         "band" => cfg.band = one_of(value, &["ruler", "grey", "lines"]),
-        "ribbon_height" => cfg.ribbon_height = value.as_u64().unwrap_or(0).min(400) as u16,
         "pdf_width" => cfg.pdf_width = value.as_u64().unwrap_or(0).min(4000) as u16,
         "cover_last" => {
             cfg.cover_last = serde_json::from_value(value.clone()).unwrap_or_default();
@@ -725,11 +688,6 @@ fn change(cfg: &mut Config, key: &str, value: &serde_json::Value) -> anyhow::Res
             }
             cfg.viewer = serde_json::from_value(now)?;
         }
-        "accent" => {
-            let a = value.as_str().filter(|a| config::ACCENTS.contains(a));
-            cfg.accent = a.unwrap_or(config::ACCENTS[0]).to_string();
-        }
-        "page_font" => cfg.page_font = font(value)?,
         "page_face" => cfg.page_face = font(value)?,
         "page_size" => cfg.page_size = number(17, 12, 28),
         "line_spacing" => cfg.line_spacing = number(155, 120, 220),
@@ -767,13 +725,10 @@ mod tests {
     }
 
     #[test]
-    fn the_new_look_keeps_its_choices_apart_from_the_old() {
+    fn the_look_keeps_its_choices() {
         let mut c = Config::default();
         let mut set = |k: &str, v: &str| change(&mut c, k, &serde_json::json!(v));
         for (k, v) in [
-            ("theme", "sepia"),
-            ("page_font", "Georgia"),
-            ("screen", "new"),
             ("tone", "night"),
             ("night_theme", "lavender"),
             ("app_font", "literata"),
@@ -782,11 +737,7 @@ mod tests {
             set(k, v).unwrap();
         }
         assert!(set("page_face", "a\"; x").is_err());
-        assert_eq!(
-            (c.theme.as_str(), c.page_font.as_str()),
-            ("sepia", "Georgia")
-        );
-        assert_eq!((c.screen.as_str(), c.tone.as_str()), ("new", "night"));
+        assert_eq!(c.tone, "night");
         assert_eq!(
             (c.day_theme.as_str(), c.night_theme.as_str()),
             ("", "lavender")
@@ -819,26 +770,21 @@ mod tests {
     fn the_look_stays_in_range() {
         use serde_json::json;
         let mut c = Config::default();
-        change(&mut c, "accent", &json!("blue")).unwrap();
-        assert_eq!(c.accent, "blue");
-        change(&mut c, "accent", &json!("pembe")).unwrap();
-        assert_eq!(c.accent, "claret");
         change(&mut c, "page_size", &json!(99)).unwrap();
         change(&mut c, "line_spacing", &json!(10)).unwrap();
         change(&mut c, "page_width", &json!(52)).unwrap();
         assert_eq!((c.page_size, c.line_spacing, c.page_width), (28, 120, 52));
-        change(&mut c, "page_font", &json!("Noto Serif")).unwrap();
-        assert!(change(&mut c, "page_font", &json!("x\"; color: red")).is_err());
-        assert_eq!(c.page_font, "Noto Serif");
+        change(&mut c, "page_face", &json!("Noto Serif")).unwrap();
+        assert!(change(&mut c, "page_face", &json!("x\"; color: red")).is_err());
+        assert_eq!(c.page_face, "Noto Serif");
         change(&mut c, "animations", &json!(false)).unwrap();
         assert!(!settings(&c).animations);
         change(&mut c, "character_colors", &json!(false)).unwrap();
         assert!(!settings(&c).character_colors);
         let mut v = serde_json::to_value(config::Viewer::default()).unwrap();
         v["columns"] = json!(0);
-        v["lens_size"] = json!(5000);
         change(&mut c, "viewer", &v).unwrap();
-        assert_eq!((c.viewer.columns, c.viewer.lens_size), (1, 400));
+        assert_eq!(c.viewer.columns, 1);
     }
 
     #[test]

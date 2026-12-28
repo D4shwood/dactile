@@ -676,14 +676,6 @@ pub fn cover_write(_app: &Shared, text: String, form: cover::CoverForm) -> peopl
     cover::write(&text, &form)
 }
 
-pub fn play_font_size_write(_app: &Shared, text: String, size: String) -> people::Made {
-    cover::font_size(&text, &size)
-}
-
-pub fn play_font_write(_app: &Shared, text: String, font: String) -> people::Made {
-    cover::font(&text, &font)
-}
-
 pub fn scene_align_next(_app: &Shared, text: String) -> Res<people::Made> {
     scenes::next_align(&text)
 }
@@ -1172,8 +1164,6 @@ commands! {
         character_shift(text: String, alias: String, up: bool);
         cover_read(text: String);
         cover_write(text: String, form: cover::CoverForm);
-        play_font_size_write(text: String, size: String);
-        play_font_write(text: String, font: String);
         scene_align_next(text: String);
         title_file(title: String);
         guide_view();

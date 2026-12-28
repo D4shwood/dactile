@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The new look's characters: who is on in which scene, every scene as
+  // The characters: who is on in which scene, every scene as
   // wide as it is long. A full bar speaks, a thin one is on without a word;
   // where each comes on first is marked. A name pressed opens their page: the
   // others go, their line glides to the top, and the page unfolds under it.

@@ -30,19 +30,12 @@ pub struct Config {
     /// The play on a paper page; dark otherwise. Kept for older settings:
     /// `theme` says more.
     pub paper: bool,
-    /// A ready theme's name (`color.ts` PRESETS), or `surprise` for the
-    /// user's own; empty in older settings.
+    /// The terminal app's theme, by name; empty in older settings.
     pub theme: String,
-    /// The user's own theme: a seed as `color.ts` keeps it (older ones: a
-    /// hue and `dark` or `light`).
-    pub surprise: String,
-    /// Own themes kept to come back to, in the same form.
-    pub saved_surprises: Vec<String>,
-    /// One of `ACCENTS`.
+    /// One of `ACCENTS`, the terminal app's too.
     pub accent: String,
-    /// The desktop app's page: a font's name, empty for its own; its size in
-    /// pixels, its line spacing in percent, its width in ems.
-    pub page_font: String,
+    /// The desktop app's page: its size in pixels, its line spacing in
+    /// percent, its width in ems.
     pub page_size: u16,
     pub line_spacing: u16,
     pub page_width: u16,
@@ -56,30 +49,21 @@ pub struct Config {
     pub character_colors: bool,
     /// Page view: A4-shaped sheets.
     pub pages: bool,
-    /// The writer's ribbon folded to its tabs.
+    /// The terminal app's ribbon folded to its tabs.
     pub ribbon_folded: bool,
-    /// The ribbon's height in pixels, dragged by hand; 0 is its own.
-    pub ribbon_height: u16,
-    /// The writer's commands: "ribbon", the tabs and their buttons, or
-    /// "slim", one row with the tabs as menus.
-    pub toolbar: String,
-    /// The app's look: "new", or "classic" with the ribbon and its themes,
-    /// which nothing in the app offers: written here by hand.
-    pub screen: String,
-    /// The new look's colours: "auto" (the system's), "day", "night", or
-    /// "own" for `theme`.
+    /// The app's colours: "auto" (the system's), "day" or "night".
     pub tone: String,
-    /// The new look's themes for the day and for the night: a name of
+    /// The themes for the day and for the night: a name of
     /// `color.ts` THEMES, or a seed; empty is white by day, grey by night.
     pub day_theme: String,
     pub night_theme: String,
-    /// The new look's one font: "sans" (Noto Sans) or "literata".
+    /// The app's one font: "sans" (Noto Sans) or "literata".
     pub app_font: String,
-    /// The new look's page in another font; empty: the app's.
+    /// The page in another font; empty: the app's.
     pub page_face: String,
-    /// The new look's names: "side" of the speech, or on "top" of it.
+    /// The names: "side" of the speech, or on "top" of it.
     pub names: String,
-    /// The new look's board: a "plain" wall, or a "cork" one.
+    /// The board: a "plain" wall, or a "cork" one.
     pub board: String,
     /// The typewriter's band (F3): a typewriter's "ruler", plain "grey", or
     /// two thin "lines".
@@ -124,56 +108,25 @@ pub struct Unread {
 #[ts(export)]
 #[serde(default)]
 pub struct Viewer {
-    /// "width", "text", "window", or "" for `zoom`.
-    #[ts(type = "\"\" | \"width\" | \"text\" | \"window\"")]
-    pub fit: String,
-    /// In percent, when `fit` is empty.
-    pub zoom: f32,
-    pub continuous: bool,
+    /// Side by side: one, or two.
     pub columns: u8,
-    pub rows: u8,
-    /// Next and previous go one page at a time, whatever the grid.
-    pub single_step: bool,
-    /// Empty places before the first page.
-    pub offset: u8,
-    /// The open tab of the left panel, and of the right one; empty: closed.
+    /// What is open: "thumbs", the small pages on the left, and "search";
+    /// empty: closed.
     pub left: String,
     pub right: String,
-    pub toolbar: bool,
     pub invert: bool,
-    pub gray: bool,
-    pub lens_round: bool,
-    /// Across, in pixels.
-    pub lens_size: u16,
-    pub lens_shadow: bool,
-    pub lens_border: bool,
     /// The PDF goes where the writer's cursor goes.
     pub follow_cursor: bool,
-    /// The writer's cursor goes where the PDF scrolls.
-    pub follow_scroll: bool,
 }
 
 impl Default for Viewer {
     fn default() -> Viewer {
         Viewer {
-            fit: "width".into(),
-            zoom: 100.0,
-            continuous: true,
             columns: 1,
-            rows: 1,
-            single_step: false,
-            offset: 0,
             left: String::new(),
             right: String::new(),
-            toolbar: true,
             invert: false,
-            gray: false,
-            lens_round: true,
-            lens_size: 170,
-            lens_shadow: true,
-            lens_border: false,
             follow_cursor: false,
-            follow_scroll: false,
         }
     }
 }
@@ -191,10 +144,7 @@ impl Default for Config {
             dim: false,
             paper: true,
             theme: String::new(),
-            surprise: String::new(),
-            saved_surprises: Vec::new(),
             accent: "claret".into(),
-            page_font: String::new(),
             page_size: 17,
             line_spacing: 155,
             page_width: 44,
@@ -204,9 +154,6 @@ impl Default for Config {
             character_colors: true,
             pages: false,
             ribbon_folded: false,
-            ribbon_height: 0,
-            toolbar: "ribbon".into(),
-            screen: "new".into(),
             tone: "auto".into(),
             day_theme: String::new(),
             night_theme: String::new(),
@@ -293,17 +240,12 @@ impl Config {
         self.line_spacing = self.line_spacing.clamp(120, 220);
         self.page_width = self.page_width.clamp(32, 64);
         self.page_zoom = self.page_zoom.clamp(50, 300);
+        // An earlier choice of one theme for both.
+        if !["auto", "day", "night"].contains(&self.tone.as_str()) {
+            self.tone = "auto".into();
+        }
         let v = &mut self.viewer;
-        v.columns = v.columns.clamp(1, 9);
-        v.rows = v.rows.clamp(1, 9);
-        v.offset = v.offset.min(v.columns - 1);
-        v.lens_size = v.lens_size.clamp(80, 400);
-        // As `clampZoom` in the viewer.
-        v.zoom = if v.zoom.is_finite() {
-            v.zoom.clamp(12.5, 400.0)
-        } else {
-            100.0
-        };
+        v.columns = v.columns.clamp(1, 2);
     }
 
     /// `load` for a window, which can say what went wrong and go on: a bad
@@ -498,7 +440,7 @@ mod tests {
     #[test]
     fn a_bad_value_falls_back_alone() {
         let (d, p) = tmp("field");
-        let file = "plays_dir = \"~/Yazılar\"\nauthor = \"Ayşe Yılmaz\"\npage_size = \"iri\"\n[viewer]\ncolumns = \"iki\"\nlens_size = 200\n";
+        let file = "plays_dir = \"~/Yazılar\"\nauthor = \"Ayşe Yılmaz\"\npage_size = \"iri\"\n[viewer]\ncolumns = \"iki\"\ninvert = true\n";
         fs::write(&p, file).unwrap();
         let c = Config::read_at(&p);
         assert_eq!(
@@ -506,7 +448,7 @@ mod tests {
             ("~/Yazılar", "Ayşe Yılmaz")
         );
         assert_eq!(c.page_size, 17);
-        assert_eq!((c.viewer.columns, c.viewer.lens_size), (1, 200));
+        assert_eq!((c.viewer.columns, c.viewer.invert), (1, true));
         let mut u = c.unread.clone().unwrap();
         u.fields.sort();
         assert_eq!(u.fields, ["page_size", "viewer.columns"]);
@@ -532,21 +474,23 @@ mod tests {
     #[test]
     fn numbers_come_back_to_what_the_page_can_show() {
         let (d, p) = tmp("numbers");
-        let file = "page_size = 0\nline_spacing = 65535\npage_width = 0\npage_zoom = 65535\n[viewer]\ncolumns = 0\nrows = 200\noffset = 7\nlens_size = 1\nzoom = nan\n";
+        let file = "page_size = 0\nline_spacing = 65535\npage_width = 0\npage_zoom = 65535\n[viewer]\ncolumns = 0\n";
+        // From the look before: gone without a word.
+        let file = &format!(
+            "screen = \"classic\"\ntoolbar = \"slim\"\ntone = \"own\"\n{file}zoom = nan\n"
+        );
         fs::write(&p, file).unwrap();
         let c = Config::read_at(&p);
         assert_eq!(
             (c.page_size, c.line_spacing, c.page_width, c.page_zoom),
             (12, 220, 32, 300)
         );
-        let v = &c.viewer;
-        assert_eq!((v.columns, v.rows, v.offset, v.lens_size), (1, 9, 0, 80));
-        assert_eq!(v.zoom, 100.0);
+        assert_eq!((c.viewer.columns, c.tone.as_str()), (1, "auto"));
         // Numbers out of range read fine: nothing to warn about.
         assert_eq!(c.unread, None);
-        fs::write(&p, "page_size = 65535\n[viewer]\nzoom = 9000.0\n").unwrap();
+        fs::write(&p, "page_size = 65535\n[viewer]\ncolumns = 9\n").unwrap();
         let c = Config::read_at(&p);
-        assert_eq!((c.page_size, c.viewer.zoom), (28, 400.0));
+        assert_eq!((c.page_size, c.viewer.columns), (28, 2));
         let mut c = Config::default();
         c.normal();
         assert_eq!(c, Config::default());
@@ -607,7 +551,7 @@ mod tests {
             (c.accent.as_str(), c.page_size, c.line_spacing, c.page_width),
             ("claret", 17, 155, 44)
         );
-        assert!(c.page_font.is_empty() && c.page_bg.is_empty() && c.page_fg.is_empty());
+        assert!(c.page_bg.is_empty() && c.page_fg.is_empty());
         let mut c = Config::default();
         for i in 0..15 {
             c.opened(Path::new(&format!("/tmp/o{i}.tex")));
@@ -624,10 +568,9 @@ mod tests {
         assert_eq!(c.viewer, Viewer::default());
         let c: Config = toml::from_str("[viewer]\ncolumns = 2").unwrap();
         assert_eq!(c.viewer.columns, 2);
-        assert_eq!(c.viewer.fit, "width");
         let mut c = Config::default();
         c.recent.push("/tmp/o.tex".into());
-        c.viewer.zoom = 12.5;
+        c.viewer.invert = true;
         let back: Config = toml::from_str(&toml::to_string(&c).unwrap()).unwrap();
         assert_eq!(back, c);
     }

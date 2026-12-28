@@ -1,7 +1,7 @@
 <script lang="ts">
-  // The cover in the new look, beside the page that draws it: what it says,
+  // The cover, beside the page that draws it: what it says,
   // and under the line being written, how that line looks. The rarer lines
-  // are added when they are wanted. The old look has CoverPanel.svelte.
+  // are added when they are wanted.
   import { untrack } from "svelte";
   import type { CoverForm, PartLook } from "./api";
   import SidePanel from "./SidePanel.svelte";

@@ -29,7 +29,7 @@
     heads: Head[];
     /// The board's cards, for where a heading may go.
     cards: Card[];
-    /// The new look: how long each scene is, and its colour.
+    /// How long each scene is, and its colour.
     parts?: ScenePart[] | null;
     /// Summaries by where their scene starts.
     notes?: Record<number, string>;
@@ -216,7 +216,7 @@
 {/if}
 
 <style>
-  /* A scene in the new look: as tall as it is long, its colour beside it. */
+  /* A scene: as tall as it is long, its colour beside it. */
   .row.scene {
     align-items: stretch;
     height: max(46px, calc(var(--m) * 15px));
@@ -267,19 +267,20 @@
     z-index: 2;
     display: flex;
     flex-direction: column;
-    background: var(--desk);
-    border-right: 1px solid var(--chrome-line);
+    background: var(--chrome);
+    border-right: 0;
     font: 12.5px var(--sans, system-ui);
+    font-size: 14px;
   }
   .bar {
     display: flex;
     align-items: center;
     padding: 6px 4px 2px 14px;
     color: var(--chrome-muted);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
+    font-size: 13px;
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
   }
   .bar span {
     flex: 1;
@@ -297,7 +298,6 @@
     width: 24px;
     height: 22px;
     font-size: 16px;
-    border-radius: 4px;
   }
   .hide:hover,
   .rail:hover {
@@ -314,7 +314,7 @@
     display: flex;
     align-items: center;
     border-top: 2px solid transparent;
-    border-radius: 4px;
+    border-radius: 0;
   }
   .row.over,
   .end.over {
@@ -336,7 +336,7 @@
     min-width: 0;
     padding: 3px 8px 3px 20px;
     overflow: hidden;
-    color: var(--faint, var(--chrome-muted));
+    color: var(--chrome-fg);
     font: inherit;
     text-align: left;
     text-overflow: ellipsis;
@@ -344,6 +344,7 @@
     background: none;
     border: 0;
     cursor: pointer;
+    padding-block: 5px;
   }
   .row.top {
     margin-top: 6px;
@@ -351,14 +352,14 @@
   .row.top .go {
     padding-left: 2px;
     color: var(--chrome-muted);
-    font-weight: 600;
+    font-weight: 400;
   }
   .row.hidden .go {
     font-style: italic;
   }
   .row.on .go {
     color: var(--accent-ink);
-    font-weight: 600;
+    font-weight: 700;
   }
   .row[draggable="true"] {
     cursor: grab;
@@ -379,33 +380,8 @@
   .edge:hover {
     background: var(--chrome-line);
   }
-  :global(:root[data-screen="new"]) .scene-list {
-    font-size: 14px;
-    background: var(--chrome);
-    border-right: 0;
-  }
-  :global(:root[data-screen="new"]) .bar {
-    font-size: 13px;
-    font-weight: 400;
-    letter-spacing: 0;
-    text-transform: none;
-  }
-  :global(:root[data-screen="new"]) .go {
-    padding-block: 5px;
-    color: var(--chrome-fg);
-  }
-  :global(:root[data-screen="new"]) .row.top .go {
-    color: var(--chrome-muted);
-    font-weight: 400;
-  }
-  :global(:root[data-screen="new"]) .row {
-    border-radius: 0;
-  }
-  :global(:root[data-screen="new"]) .row.on {
+  .row.on {
     background: var(--chrome-2);
-  }
-  :global(:root[data-screen="new"]) .row.on .go {
-    font-weight: 700;
   }
   .rail {
     position: absolute;

@@ -10,10 +10,9 @@ test("typing asks for nothing", () => {
   for (const k of ["n", "i", "0", "'", "Escape", "Enter"]) assert.equal(press(k), undefined);
 });
 
-test("function keys, and Ctrl+F1 for the ribbon", () => {
+test("function keys", () => {
   assert.equal(press("F5"), "build");
   assert.equal(press("F1"), "keys");
-  assert.equal(press("F1", { ctrlKey: true }), "fold");
 });
 
 test("Ctrl and Cmd are the same", () => {

@@ -629,7 +629,6 @@
     margin: 14px 0;
     padding: 10px 12px;
     border: 1px solid var(--chrome-line);
-    border-radius: 8px;
     background: var(--chrome-2);
   }
   .bookopts label,
@@ -660,7 +659,6 @@
   .syntax pre {
     margin: 6px 0 0;
     padding: 8px 10px;
-    border-radius: 6px;
     background: var(--chrome-2);
     font: 12px/1.5 var(--mono);
     white-space: pre-wrap;
@@ -726,7 +724,6 @@
     margin-left: 6px;
     padding: 0 6px;
     border: 1px solid var(--accent-ink);
-    border-radius: 999px;
     color: var(--accent-ink);
     font-size: 11px;
   }
@@ -802,7 +799,6 @@
   }
   .stats li {
     padding: 2px 10px;
-    border-radius: 999px;
     background: var(--chrome-2);
     color: var(--chrome-muted);
     font-size: 12px;
@@ -832,7 +828,6 @@
     max-height: 38vh;
     overflow: auto;
     border: 1px solid var(--chrome-line);
-    border-radius: 8px;
   }
   .part {
     display: grid;
@@ -880,7 +875,6 @@
     display: flex;
     gap: 2px;
     padding: 2px;
-    border-radius: 8px;
     background: var(--chrome-2);
   }
   .seg button {
@@ -925,11 +919,7 @@
     gap: 4px;
     min-width: 0;
   }
-  .tools .toolrow button {
-    font-size: 12px;
-  }
   .tag {
-    border-radius: 999px;
     padding: 2px 9px;
   }
   .tag.play {
@@ -1002,7 +992,6 @@
   select,
   button {
     border: 1px solid var(--chrome-line);
-    border-radius: 6px;
     padding: 4px 9px;
     background: var(--chrome);
     color: var(--chrome-fg);
@@ -1141,9 +1130,9 @@
     color: var(--muted);
   }
 
-  /* The new look: flat and in plain words; the play's own paragraphs in
+  /* Flat and in plain words; the play's own paragraphs in
      full ink, the rest faint, what is chosen marked. */
-  :global(:root[data-screen="new"]) .import {
+  .import {
     --edge: var(--chrome-line);
     font: 15px/1.45 var(--sans);
     background: var(--page);

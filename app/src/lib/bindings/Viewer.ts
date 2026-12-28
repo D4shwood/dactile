@@ -5,34 +5,15 @@
  */
 export type Viewer = { 
 /**
- * "width", "text", "window", or "" for `zoom`.
+ * Side by side: one, or two.
  */
-fit: "" | "width" | "text" | "window", 
+columns: number, 
 /**
- * In percent, when `fit` is empty.
+ * What is open: "thumbs", the small pages on the left, and "search";
+ * empty: closed.
  */
-zoom: number, continuous: boolean, columns: number, rows: number, 
-/**
- * Next and previous go one page at a time, whatever the grid.
- */
-single_step: boolean, 
-/**
- * Empty places before the first page.
- */
-offset: number, 
-/**
- * The open tab of the left panel, and of the right one; empty: closed.
- */
-left: string, right: string, toolbar: boolean, invert: boolean, gray: boolean, lens_round: boolean, 
-/**
- * Across, in pixels.
- */
-lens_size: number, lens_shadow: boolean, lens_border: boolean, 
+left: string, right: string, invert: boolean, 
 /**
  * The PDF goes where the writer's cursor goes.
  */
-follow_cursor: boolean, 
-/**
- * The writer's cursor goes where the PDF scrolls.
- */
-follow_scroll: boolean, };
+follow_cursor: boolean, };

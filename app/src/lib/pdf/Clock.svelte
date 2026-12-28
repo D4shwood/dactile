@@ -45,7 +45,6 @@
     color: inherit;
     background: none;
     border: 1px solid var(--chrome-line);
-    border-radius: 4px;
     cursor: pointer;
   }
   button:focus-visible {

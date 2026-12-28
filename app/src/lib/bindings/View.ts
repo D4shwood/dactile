@@ -18,14 +18,6 @@ tail: { start: number, end: number, } | null,
  */
 scene_align: string, 
 /**
- * `\playfont`, empty for the class's.
- */
-play_font: string, 
-/**
- * `\playfontsize`, empty for the class's.
- */
-play_font_size: string, 
-/**
  * The list beside the page.
  */
 heads: Array<Head>, };

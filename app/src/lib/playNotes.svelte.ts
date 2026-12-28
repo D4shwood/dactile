@@ -94,7 +94,7 @@ export class PlayNotes {
     if (c?.from != null) {
       view.dispatch({
         selection: { anchor: c.from, head: c.to ?? c.from },
-        // On a phone the new look's notes cover the lower half.
+        // On a phone the notes cover the lower half.
         effects: EditorView.scrollIntoView(c.from, innerWidth > 900 ? { y: "center" } : { y: "start", yMargin: 80 }),
       });
     }

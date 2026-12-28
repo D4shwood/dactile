@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The new look's first screen for someone with no plays: three ways to
+  // The first screen for someone with no plays: three ways to
   // begin, instead of an empty list.
   let {
     tr,

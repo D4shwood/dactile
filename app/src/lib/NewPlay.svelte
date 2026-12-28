@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A new play in the new look: its name, what it starts with, and the
+  // A new play: its name, what it starts with, and the
   // cover's lines for whoever wants them now.
   import { untrack } from "svelte";
   import { takesFocus } from "./focusing";

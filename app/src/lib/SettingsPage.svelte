@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The new look's settings on the start screen. Nothing to save: each is
+  // The settings on the start screen. Nothing to save: each is
   // kept as it is changed, and a piece of a page beside them shows it.
   import { api, type Look, type Settings } from "./api";
   import AccountForm from "./AccountForm.svelte";

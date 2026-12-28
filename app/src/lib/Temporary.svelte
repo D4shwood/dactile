@@ -45,7 +45,6 @@
     flex: none;
     padding: 3px 8px;
     border: 1px solid var(--accent-ink);
-    border-radius: 4px;
     background: none;
     color: var(--accent-ink);
     cursor: pointer;

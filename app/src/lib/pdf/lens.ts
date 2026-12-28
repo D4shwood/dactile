@@ -4,6 +4,8 @@
 import type { Sheets } from "./sheets";
 
 export const LENS_ZOOM = 2;
+/// Across, in pixels.
+export const LENS_SIZE = 170;
 
 export class Lens {
   private fine = new Map<number, HTMLCanvasElement | null>();

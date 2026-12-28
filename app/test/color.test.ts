@@ -2,7 +2,28 @@
 // themes and in seeds made by chance. Run: `npm test` in app/.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PRESETS, THEMES, WHO, inked, palette, parseSeed, randomSeed, ratio, seedText, type Seed } from "../src/lib/color.ts";
+import { PRESETS, THEMES, WHO, inked, palette, parseSeed, ratio, seedText, type Harmony, type Seed } from "../src/lib/color.ts";
+
+const HARMONIES: Harmony[] = ["mono", "analogous", "complementary", "split", "triadic"];
+
+/// A seed by chance, never close to the last one: somebody may wear one of
+/// their own.
+function randomSeed(last: Seed | null): Seed {
+  let base = Math.floor(Math.random() * 360);
+  if (last && Math.abs(base - last.base) < 40) base = (base + 120) % 360;
+  const harmony = HARMONIES[Math.floor(Math.random() * HARMONIES.length)];
+  const accent = harmony === "mono" ? base : (base + [0, 30, 150, 180, 210][Math.floor(Math.random() * 5)]) % 360;
+  return {
+    mode: Math.random() < 0.5 ? "dark" : "light",
+    base,
+    warmth: 0.01 + Math.random() * 0.04,
+    accent,
+    vivid: 0.08 + Math.random() * 0.1,
+    harmony,
+    contrast: "normal",
+    depth: Math.random() * 0.06,
+  };
+}
 
 /// Text, what it stands on, the ratio it needs (in high contrast: 7).
 const PAIRS: [string, string, number][] = [
@@ -42,7 +63,7 @@ test("the ready themes read", () => {
   for (const [, , , seed] of PRESETS) reads(seed);
 });
 
-test("every theme reads in the new look, and high in contrast too", () => {
+test("every theme reads as worn, and high in contrast too", () => {
   const chance = Array.from({ length: 200 }, () => randomSeed(null));
   for (const seed of [...[...THEMES, ...PRESETS].map(([, , , s]) => s), ...chance]) {
     readsAs(inked(seed), seed.contrast === "high", seedText(seed));

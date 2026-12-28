@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The new look's corkboard: the scenes' cards hung wherever they help one
+  // The corkboard: the scenes' cards hung wherever they help one
   // think, notes beside them, and threads from pin to pin that hang, swing
   // and can be taken hold of (ropes.ts). A cork wall, or a plain one. What
   // is hung here is kept beside the play and moves no scene in it: that is

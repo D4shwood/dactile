@@ -112,17 +112,19 @@
     z-index: 91;
     max-width: min(340px, calc(100vw - 16px));
     color: var(--chrome-fg);
-    font: 13px var(--sans);
+    font: 14px/1.45 var(--sans);
     overflow-wrap: anywhere;
-    background: var(--raised);
-    border: 1px solid var(--chrome-line);
-    border-radius: var(--r-md);
-    box-shadow: var(--sh-2);
+    background: var(--page);
+    border: 1px solid var(--chrome-fg);
   }
   .ask {
     display: grid;
-    gap: 6px;
-    padding: 12px 14px 10px;
+    gap: 10px;
+    max-width: min(380px, calc(100vw - 16px));
+    padding: 16px 18px 14px;
+  }
+  .ask strong {
+    font-size: 16px;
   }
   .ask p {
     margin: 0;
@@ -147,7 +149,8 @@
     animation: rise 0.15s ease-out;
   }
   .notice.warn {
-    border-left: 3px solid var(--warn);
+    color: var(--warn);
+    border-color: var(--warn);
   }
   .notice span {
     flex: 1;

@@ -87,7 +87,7 @@ test("a macro typed by hand stays a macro, slowly or quickly", async ({ site }) 
   expect(onDisk(path)).toContain("Neye? \\textbf{Kurda} mı\n");
 });
 
-test("a direction from the ribbon goes in whole, on a line of its own or in a speech", async ({ site }) => {
+test("a direction from the commands goes in whole, on a line of its own or in a speech", async ({ site }) => {
   const path = site.play("ada", "kar-masali");
   const page = await site.enter("ada");
   await page.getByRole("button", resume).click();

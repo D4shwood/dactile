@@ -36,13 +36,7 @@ export interface Seed {
   depth: number;
 }
 
-export const HARMONIES: [Harmony, string, string][] = [
-  ["mono", "Tek renk", "One hue"],
-  ["analogous", "Komşu", "Analogous"],
-  ["complementary", "Tamamlayıcı", "Complementary"],
-  ["split", "Bölünmüş tamamlayıcı", "Split complementary"],
-  ["triadic", "Üçlü", "Triadic"],
-];
+const HARMONY_NAMES: Harmony[] = ["mono", "analogous", "complementary", "split", "triadic"];
 
 /// The hues a scene can wear, by core's names for them.
 const SCENES: [string, number][] = [
@@ -285,7 +279,8 @@ export function palette(seed: Seed): Record<string, string> {
 
 // ---------------------------------------------------------------- seeds
 
-/// Name, Turkish, English, seed: the themes offered ready.
+/// Name, Turkish, English, seed: the themes once offered, still worn by who
+/// has one.
 export const PRESETS: [string, string, string, Seed][] = [
   ["paper", "Kâğıt", "Paper", { mode: "light", base: 75, warmth: 0.014, accent: 20, vivid: 0.13, harmony: "analogous", contrast: "normal", depth: 0 }],
   ["sepia", "Sepya", "Sepia", { mode: "light", base: 78, warmth: 0.04, accent: 38, vivid: 0.11, harmony: "analogous", contrast: "normal", depth: 0.04 }],
@@ -298,14 +293,14 @@ export const PRESETS: [string, string, string, Seed][] = [
   ["contrast", "Yüksek kontrast", "High contrast", { mode: "light", base: 0, warmth: 0, accent: 25, vivid: 0.18, harmony: "mono", contrast: "high", depth: 0 }],
 ];
 
-/// The new look's day and night: white, and a warm grey easier on the eye
+/// The day and the night: white, and a warm grey easier on the eye
 /// than black, with a highlighter's yellow for where one is.
 export const PLAIN: Record<"day" | "night", Seed> = {
   day: { mode: "light", base: 0, warmth: 0, accent: 100, vivid: 0.16, harmony: "mono", contrast: "normal", depth: 0 },
   night: { mode: "dark", base: 95, warmth: 0.004, accent: 100, vivid: 0.15, harmony: "mono", contrast: "normal", depth: 0.06 },
 };
 
-/// The new look's themes, few on purpose: the settings' name, Turkish,
+/// The themes offered, few on purpose: the settings' name, Turkish,
 /// English, seed. "" is its side's own, light or dark.
 export const THEMES: [string, string, string, Seed][] = [
   ["", "Beyaz", "White", PLAIN.day],
@@ -315,22 +310,19 @@ export const THEMES: [string, string, string, Seed][] = [
   ["contrast-dark", "Yüksek kontrast", "High contrast", { ...PLAIN.night, base: 0, warmth: 0, vivid: 0.16, contrast: "high", depth: -0.15 }],
 ];
 
-/// The seed of the new look's day or night. A theme that is no longer
+/// The seed of the day or the night. A theme that is no longer
 /// offered, or a seed of one's own, is still worn by whom has it.
 export function themeSeed(theme: string, tone: "day" | "night"): Seed {
   return THEMES.find(([id]) => id && id === theme)?.[3] ?? preset(theme) ?? parseSeed(theme) ?? PLAIN[tone];
 }
 
-/// A seed's palette in the new look: what acts and what titles is ink, so
+/// A seed's palette as the app wears it: what acts and what titles is ink, so
 /// the accent only ever says "you are here".
 export function inked(seed: Seed): Record<string, string> {
   const p = palette(seed);
   const [ink, soft] = [p["--fg"], p["--chrome-fg"]];
   return { ...p, "--claret": ink, "--claret-deep": soft, "--on-claret": p["--page"], "--accent-ink": soft, "--heading": ink, "--link": soft };
 }
-
-/// The accents of older settings, as hues.
-const ACCENT_HUES: Record<string, number> = { claret: 20, blue: 255, green: 155, plum: 315, ochre: 70, clay: 40 };
 
 export function preset(name: string): Seed | undefined {
   return PRESETS.find(([n]) => n === name)?.[3];
@@ -340,8 +332,6 @@ export function preset(name: string): Seed | undefined {
 export function seedText(s: Seed): string {
   return [s.mode, Math.round(s.base), s.warmth.toFixed(3), Math.round(s.accent), s.vivid.toFixed(3), s.harmony, s.contrast, s.depth.toFixed(2)].join(" ");
 }
-
-const HARMONY_NAMES = HARMONIES.map(([h]) => h);
 
 /// A seed from the settings; an older surprise (`123 dark`) too.
 export function parseSeed(text: string): Seed | null {
@@ -365,32 +355,5 @@ export function parseSeed(text: string): Seed | null {
     harmony: harm as Harmony,
     contrast: contrast === "high" ? "high" : "normal",
     depth: depthIn(m, num[4]),
-  };
-}
-
-/// The seed the settings wear: a preset (with an older accent on it), or
-/// the user's own.
-export function seedOf(theme: string, custom: string, accent: string): Seed {
-  if (theme === "surprise") return parseSeed(custom) ?? PRESETS[0][3];
-  const p = preset(theme) ?? PRESETS[0][3];
-  const hue = ACCENT_HUES[accent];
-  return hue === undefined || accent === "claret" ? p : { ...p, accent: hue };
-}
-
-/// A new seed by chance, in a harmony, never close to the last one.
-export function randomSeed(last: Seed | null): Seed {
-  let base = Math.floor(Math.random() * 360);
-  if (last && Math.abs(base - last.base) < 40) base = turn(base, 120);
-  const harmony = HARMONY_NAMES[Math.floor(Math.random() * HARMONY_NAMES.length)];
-  const accent = harmony === "mono" ? base : turn(base, [0, 30, 150, 180, 210][Math.floor(Math.random() * 5)]);
-  return {
-    mode: Math.random() < 0.5 ? "dark" : "light",
-    base,
-    warmth: 0.01 + Math.random() * 0.04,
-    accent,
-    vivid: 0.08 + Math.random() * 0.1,
-    harmony,
-    contrast: "normal",
-    depth: Math.random() * 0.06,
   };
 }

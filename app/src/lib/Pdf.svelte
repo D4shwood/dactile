@@ -1,27 +1,23 @@
 <script lang="ts">
-  // The built PDF beside the page, drawn by pdf.js: the bars, the keys and
-  // the mouse. The pages themselves are in pdf/sheets.ts.
+  // The built PDF beside the page, drawn by pdf.js: the line over it,
+  // the keys and the mouse. The pages themselves are in pdf/sheets.ts.
   import { drag } from "./pointer";
   import { onDestroy, onMount, tick, untrack } from "svelte";
   import * as pdfjs from "./pdf/pdfjs";
   import { api, type BuildResult, type SyncPlace, type Viewer } from "./api";
-  import BottomBar from "./pdf/BottomBar.svelte";
   import Clock from "./pdf/Clock.svelte";
-  import Icon from "./pdf/Icon.svelte";
   import Line from "./pdf/Line.svelte";
   import { centimetres, clampZoom, MAX_COPIES, printProblem, stepOf, stepZoom, Trail, type Mode } from "./pdf/layout";
-  import { Lens } from "./pdf/lens";
+  import { Lens, LENS_SIZE } from "./pdf/lens";
   import { lineAt, placesOf, type Spots } from "./pdf/places";
   import Search from "./pdf/Search.svelte";
   import { Sheets, type Fit, type Place } from "./pdf/sheets";
   import Side from "./pdf/Side.svelte";
-  import TopBar from "./pdf/TopBar.svelte";
 
   pdfjs.GlobalWorkerOptions.workerSrc = pdfjs.workerUrl;
 
   let {
     tr,
-    modern = false,
     rebuild,
     result,
     preview = null,
@@ -32,8 +28,6 @@
     say,
   }: {
     tr: boolean;
-    /// The new look: one line of words over the pages, and few choices.
-    modern?: boolean;
     rebuild: () => void;
     result: BuildResult | null;
     /// What is shown for it, in the screen's font; the result is what is
@@ -54,12 +48,11 @@
   let box: HTMLInputElement | undefined = $state();
   let sheets: Sheets | undefined = $state();
   let o = $state<Viewer | null>(null);
-  let mode = $state<Mode>("magnify");
+  let mode = $state<Mode>("select");
   let page = $state(1);
   let pages = $state(0);
   let zoom = $state(100);
   let wide = $state(false);
-  let turn = $state(0);
   let menu = $state(false);
   let failure = $state("");
   // A rectangle being dragged out, in the window's coordinates.
@@ -72,7 +65,6 @@
   // An empty box is null.
   let printing = $state<{ first: number | null; last: number | null; copies: number | null } | null>(null);
   let printNote = $state("");
-  let size = $state(0);
   let labels = $state.raw<string[] | null>(null);
   let search: Search | undefined = $state();
   // The lens while the button is held: where it is, and what draws in it.
@@ -81,12 +73,6 @@
   let lens: Lens | null = null;
 
   const trail = new Trail<Place>();
-  let canBack = $state(false);
-  let canForward = $state(false);
-  function trailed() {
-    canBack = trail.past.length > 0;
-    canForward = trail.ahead.length > 0;
-  }
 
   // ------------------------------------------------------- the document
 
@@ -111,7 +97,6 @@
       // A newer build came meanwhile: this one is about to close.
       if (n !== drawn) return sheets.forget(opened);
       pages = opened.numPages;
-      size = length;
       labels = await opened.getPageLabels();
       doc = opened;
       if (waiting) void reveal(...waiting);
@@ -142,7 +127,6 @@
     const v = (await api.settings()).viewer;
     if (!host) return;
     o = v;
-    if (modern) mode = "select";
     kept = { ...v };
     sheets = new Sheets(host, {
       page: (n) => (page = n),
@@ -151,10 +135,8 @@
       link: follow,
     });
     apply();
-    // The new look opens on the words, the paper's margins out of sight.
-    if (modern) sheets.fit("text");
-    else sheets.fit(v.fit);
-    if (!v.fit && !modern) sheets.setZoom(clampZoom(v.zoom));
+    // On the words, the paper's margins out of sight.
+    sheets.fit("text");
     pinching(host);
   });
 
@@ -180,8 +162,6 @@
   let waiting: [number, number] | null = null;
   let lastLine = 0;
   let following = 0;
-  // When the view last moved by itself: that isn't the reader scrolling.
-  let moved = 0;
 
   /// From the writer: the place of a line, lit up for a moment.
   export async function reveal(line: number, column: number, quiet = false) {
@@ -195,7 +175,6 @@
       if (!first) return;
       const top = await sheets.pageTop(first.page);
       const rect = (p: SyncPlace) => [p.x, top - p.y - p.height, p.x + p.width, top - p.y];
-      moved = Date.now();
       await sheets.reveal(first.page, rect(first), places.filter((p) => p.page === first.page).map(rect));
     } catch (e) {
       if (!quiet) say(String(e), true);
@@ -220,17 +199,6 @@
     } catch (e) {
       if (!quiet) say(String(e), true);
     }
-  }
-
-  /// The reader scrolled: the writer's cursor follows, if the choice is on.
-  function onscroll() {
-    if (!o?.follow_scroll || Date.now() - moved < 800 || !root?.contains(document.activeElement)) return;
-    clearTimeout(following);
-    following = window.setTimeout(() => {
-      const r = host?.getBoundingClientRect();
-      const s = r && sheets?.at(r.left + r.width / 2, r.top + r.height / 2);
-      if (s) void toSource(s.page, s.x, s.top, true);
-    }, 400);
   }
 
   // ------------------------------------------------------- the choices
@@ -258,7 +226,7 @@
 
   function apply() {
     if (!o || !sheets) return;
-    sheets.set({ columns: o.columns, rows: o.rows, offset: o.offset, single: o.single_step }, o.continuous, turn);
+    sheets.set({ columns: o.columns, rows: 1, offset: 0, single: false }, true, 0);
   }
 
   /// A choice changed: on the pages, and in the settings.
@@ -267,13 +235,6 @@
     Object.assign(o, patch);
     apply();
     keep();
-  }
-
-  /// The bottom bar's toggles: a panel opens at its last tab.
-  function toggle(side: "left" | "right") {
-    if (!o) return;
-    if (side === "right") choose({ right: o.right ? "" : "search" });
-    else choose({ left: o.left ? "" : "thumbs" });
   }
 
   // ------------------------------------------------------- the whole screen
@@ -290,7 +251,7 @@
     menu = false;
     present = true;
     api.fullScreen(true).catch((e) => say(String(e), true));
-    sheets.set({ columns: 1, rows: 1, offset: 0, single: true }, false, turn);
+    sheets.set({ columns: 1, rows: 1, offset: 0, single: true }, false, 0);
     sheets.fit("window");
     host?.focus();
   }
@@ -302,9 +263,7 @@
     if (!full) api.fullScreen(false).catch((e) => say(String(e), true));
     apply();
     if (!o) return;
-    if (modern) sheets?.fit("text");
-    else if (o.fit) sheets?.fit(o.fit);
-    else sheets?.setZoom(clampZoom(o.zoom));
+    sheets?.fit("text");
     host?.focus();
   }
 
@@ -381,12 +340,6 @@
     sending = false;
   }
 
-  /// A quarter turn, for the session: the file stays as it is.
-  function rotate(by: number) {
-    turn = (turn + by + 360) % 360;
-    apply();
-  }
-
   /// Ctrl+F: the search panel, ready to type in.
   async function openSearch() {
     if (!o) return;
@@ -403,18 +356,11 @@
   }
 
   function fit(f: Fit) {
-    if (!o) return;
-    o.fit = f;
     sheets?.fit(f);
-    keep();
   }
 
   function setZoom(z: number, x?: number, y?: number) {
-    if (!o) return;
-    o.fit = "";
-    o.zoom = clampZoom(z);
-    sheets?.setZoom(o.zoom, x, y);
-    keep();
+    sheets?.setZoom(clampZoom(z), x, y);
   }
 
   // ------------------------------------------------------- moving about
@@ -424,23 +370,16 @@
     if (!sheets) return;
     trail.jump(sheets.place());
     act();
-    trailed();
-  }
-
-  function go(to: Place) {
-    jump(() => sheets?.restore(to));
   }
 
   function back() {
     const to = sheets && trail.back(sheets.place());
     if (to) sheets?.restore(to);
-    trailed();
   }
 
   function forward() {
     const to = sheets && trail.forward(sheets.place());
     if (to) sheets?.restore(to);
-    trailed();
   }
 
   /// A link or an outline entry. Web addresses go to the browser.
@@ -464,7 +403,7 @@
     return i >= 0 ? i + 1 : parseInt(t, 10);
   }
 
-  const step = () => (o ? stepOf({ columns: o.columns, rows: o.rows, offset: o.offset, single: o.single_step }) : 1);
+  const step = () => (o ? stepOf({ columns: o.columns, rows: 1, offset: 0, single: false }) : 1);
 
   function goPage(text: string) {
     const n = pageOf(text);
@@ -498,24 +437,6 @@
         break;
       case "last":
         jump(() => sheets?.go(pages));
-        break;
-      case "actual":
-        setZoom(100);
-        break;
-      case "fit-width":
-        fit("width");
-        break;
-      case "fit-text":
-        fit("text");
-        break;
-      case "fit-window":
-        fit("window");
-        break;
-      case "hide":
-        if (o) choose({ toolbar: !o.toolbar });
-        break;
-      case "wide":
-        wide = !wide;
         break;
       case "close":
         close();
@@ -563,13 +484,10 @@
     if (e.key === "End") return take(() => act("last"));
     if (e.key === "ArrowLeft") return take(() => act("previous"));
     if (e.key === "ArrowRight") return take(() => act("next"));
-    if (!o?.continuous && e.key === "PageDown") return take(() => act("next"));
-    if (!o?.continuous && e.key === "PageUp") return take(() => act("previous"));
   }
 
   function gotoBox() {
-    if (o && !o.toolbar && !modern) choose({ toolbar: true });
-    requestAnimationFrame(() => box?.focus());
+    box?.focus();
   }
 
   /// Esc closes one thing at a time, the last opened first.
@@ -607,7 +525,7 @@
     drag(e, point, endLens);
     await tick();
     if (!glassCanvas || !glass) return;
-    lens = new Lens(sheets, glassCanvas, o.lens_size);
+    lens = new Lens(sheets, glassCanvas, LENS_SIZE);
     lens.move(glass.x, glass.y);
   }
 
@@ -701,19 +619,6 @@
       if (s) void toSource(s.page, s.x, s.top);
       return;
     }
-    if (mode === "scroll") {
-      e.preventDefault();
-      const [x, y, left, top] = [e.clientX, e.clientY, host.scrollLeft, host.scrollTop];
-      drag(
-        e,
-        (m) => {
-          host!.scrollLeft = left - (m.clientX - x);
-          host!.scrollTop = top - (m.clientY - y);
-        },
-        () => {},
-      );
-      return;
-    }
     if (mode !== "magnify") return;
     e.preventDefault();
     if (e.altKey) return setZoom(stepZoom(zoom, false), ...inside(e));
@@ -730,10 +635,7 @@
         band = null;
         if (!b) return;
         if (b.w > 8 && b.h > 8) {
-          if (o) o.fit = "";
           sheets?.zoomTo(b.x, b.y, b.x + b.w, b.y + b.h);
-          if (o && sheets) o.zoom = sheets.zoom;
-          keep();
         } else setZoom(stepZoom(zoom, true), ...inside(m));
       },
     );
@@ -764,72 +666,12 @@
   }
 
   const none = $derived(result?.kind !== "built" && pages === 0);
-  /// The new look's More: what is done, then what stays chosen.
+  /// Under More: what is done, then what stays chosen.
   const pick = (act: () => void) => () => ((menu = false), act());
   const desktop = "__TAURI_INTERNALS__" in window;
-  const spread = $derived(!!o && o.columns === 2 && o.rows === 1);
+  const spread = $derived(o?.columns === 2);
 
-  const grids: [number, number][] = [
-    [1, 1],
-    [2, 1],
-    [1, 2],
-    [2, 2],
-    [3, 1],
-    [3, 2],
-    [3, 3],
-  ];
 </script>
-
-{#snippet more()}
-  <span class="menu">
-    <button title={l("Görünüm seçenekleri", "View options")} aria-label={l("Görünüm seçenekleri", "View options")} aria-expanded={menu} class={{ on: menu }} onclick={() => (menu = !menu)}><Icon name="more" /></button>
-    {#if menu && o}
-      <div class="drop">
-        <div class="row">
-          <button class="word" title={l("Tam ekran (Ctrl+Shift+F)", "Full screen (Ctrl+Shift+F)")} onclick={() => setFull(!full)}>{l("Tam ekran", "Full screen")}</button>
-          <button class="word" title={l("Sunum (F5, odak görüntüleyicideyken)", "Presentation (F5, with the focus in the viewer)")} disabled={none} onclick={startShow}>{l("Sunum", "Presentation")}</button>
-          <button class="word" title={l("Yazdır", "Print")} disabled={none} onclick={openPrint}>{l("Yazdır", "Print")}</button>
-        </div>
-        <label><input type="checkbox" checked={o.continuous} onchange={(e) => choose({ continuous: e.currentTarget.checked })} /> {l("Sürekli", "Continuous")}</label>
-        <label><input type="checkbox" checked={o.single_step} onchange={(e) => choose({ single_step: e.currentTarget.checked })} /> {l("Tek sayfa adımı", "Single page step")}</label>
-        <div class="row">
-          <span>{l("Izgara", "Grid")}</span>
-          {#each grids as [c, r] (`${c}x${r}`)}
-            <button class={["word", { on: o.columns === c && o.rows === r }]} title={`${c}×${r}`} onclick={() => choose({ columns: c, rows: r })}>{c}×{r}</button>
-          {/each}
-        </div>
-        <div class="row">
-          <span>{l("Özel", "Custom")}</span>
-          <input type="number" min="1" max="9" value={o.columns} title={l("Sütun", "Columns")} aria-label={l("Sütun", "Columns")} onchange={(e) => choose({ columns: Math.min(9, Math.max(1, +e.currentTarget.value || 1)) })} />
-          ×
-          <input type="number" min="1" max="9" value={o.rows} title={l("Satır", "Rows")} aria-label={l("Satır", "Rows")} onchange={(e) => choose({ rows: Math.min(9, Math.max(1, +e.currentTarget.value || 1)) })} />
-        </div>
-        <div class="row">
-          <span>{l("Başlangıç sütunu", "Start column")}</span>
-          <input type="number" min="1" max={o.columns} value={o.offset + 1} title={l("İlk sayfanın sütunu", "The first page's column")} aria-label={l("Başlangıç sütunu", "Start column")} onchange={(e) => choose({ offset: Math.min(o!.columns, Math.max(1, +e.currentTarget.value || 1)) - 1 })} />
-        </div>
-        <div class="row">
-          <span>{l("Döndür", "Rotate")}</span>
-          <button class="word" title={l("Sola döndür", "Rotate left")} onclick={() => rotate(-90)}>↺</button>
-          <button class="word" title={l("Sağa döndür", "Rotate right")} onclick={() => rotate(90)}>↻</button>
-        </div>
-        <label title={l("Renkleri ters çevir", "Invert the colours")}><input type="checkbox" checked={o.invert} onchange={(e) => choose({ invert: e.currentTarget.checked })} /> {l("Renkleri çevir", "Invert colours")}</label>
-        <label title={l("Gri tonlarda göster", "Show in grayscale")}><input type="checkbox" checked={o.gray} onchange={(e) => choose({ gray: e.currentTarget.checked })} /> {l("Gri tonlama", "Grayscale")}</label>
-        <hr />
-        <label title={l("PDF yazarın imlecini izler", "The PDF follows the writer's cursor")}><input type="checkbox" checked={o.follow_cursor} onchange={(e) => choose({ follow_cursor: e.currentTarget.checked })} /> {l("Kaydırma imleci izlesin", "Scrolling follows cursor")}</label>
-        <label title={l("Yazarın imleci PDF'i izler", "The writer's cursor follows the PDF")}><input type="checkbox" checked={o.follow_scroll} onchange={(e) => choose({ follow_scroll: e.currentTarget.checked })} /> {l("İmleç kaydırmayı izlesin", "Cursor follows scrolling")}</label>
-        <hr />
-        <label title={l("Yuvarlak mercek; kapalıysa dikdörtgen", "A round lens; off: a rectangle")}><input type="checkbox" checked={o.lens_round} onchange={(e) => choose({ lens_round: e.currentTarget.checked })} /> {l("Yuvarlak mercek", "Round lens")}</label>
-        <label title={l("Merceğin gölgesi", "The lens's shadow")}><input type="checkbox" checked={o.lens_shadow} onchange={(e) => choose({ lens_shadow: e.currentTarget.checked })} /> {l("Gölge", "Shadow")}</label>
-        <label title={l("Merceğin kenarlığı", "The lens's border")}><input type="checkbox" checked={o.lens_border} onchange={(e) => choose({ lens_border: e.currentTarget.checked })} /> {l("Kenarlık", "Border")}</label>
-        <div class="row">
-          <span>{l("Mercek boyu", "Lens size")}</span>
-          <input type="number" min="80" max="400" step="10" value={o.lens_size} title={l("Merceğin çapı, piksel", "The lens's size, in pixels")} aria-label={l("Mercek boyu", "Lens size")} onchange={(e) => choose({ lens_size: Math.min(400, Math.max(80, +e.currentTarget.value || 170)) })} />
-        </div>
-      </div>
-    {/if}
-  </span>
-{/snippet}
 
 {#snippet choice(name: string, on: boolean, act: () => void, roomy = false)}
   <button class={{ roomy }} role="menuitemcheckbox" aria-checked={on} onclick={pick(act)}><span>{name}</span>{#if on}<span class="is">{l("açık", "on")}</span>{/if}</button>
@@ -846,34 +688,30 @@
       <hr />
       <button role="menuitem" disabled={none} onclick={pick(() => fit("window"))}>{l("Bütün sayfayı göster", "Show the whole page")}</button>
       {@render choice(l("Küçük sayfalar", "Small pages"), !!v.left, () => choose({ left: v.left ? "" : "thumbs" }), true)}
-      {@render choice(l("İki sayfa yan yana", "Two pages side by side"), spread, () => choose(spread ? { columns: 1, rows: 1, offset: 0 } : { columns: 2, rows: 1, offset: 0 }), true)}
+      {@render choice(l("İki sayfa yan yana", "Two pages side by side"), spread, () => choose({ columns: spread ? 1 : 2 }), true)}
       {@render choice(l("Pencereyi kapla", "Fill the window"), wide, () => (wide = !wide), true)}
-      {@render choice(l("Gece renkleri", "Night colours"), v.invert, () => choose({ invert: !v.invert, gray: false }))}
+      {@render choice(l("Gece renkleri", "Night colours"), v.invert, () => choose({ invert: !v.invert }))}
       {@render choice(l("Yazdığım yeri izle", "Follow where I write"), v.follow_cursor, () => choose({ follow_cursor: !v.follow_cursor }))}
     </div>
   {/if}
 {/snippet}
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-<aside class={["pdf", { modern, wide: wide || full || present, present }]} bind:this={root} tabindex="-1" onkeydown={onkey} onmouseup={onmouseup}>
+<aside class={["pdf", { wide: wide || full || present, present }]} bind:this={root} tabindex="-1" onkeydown={onkey} onmouseup={onmouseup}>
   {#if present}
     <!-- No bars in a presentation. -->
-  {:else if modern && o}
+  {:else if o}
     <Line {tr} bind:menu bind:box {page} {pages} label={labels?.[page - 1] ?? ""} {zoom} disabled={!pages} {building} finding={o.right === "search"} lens={mode === "magnify"} magnify={() => (mode = mode === "magnify" ? "select" : "magnify")} go={goPage} step={(up) => setZoom(stepZoom(zoom, up))} fit={() => fit("text")} find={() => (o?.right === "search" ? choose({ right: "" }) : openSearch())} {rebuild} {close} more={rest} />
     {#if o.right === "search" && sheets}
-      <Search bind:this={search} line {tr} {doc} {page} {sheets} {say} close={() => (choose({ right: "" }), host?.focus())} />
+      <Search bind:this={search} {tr} {doc} {page} {sheets} {say} close={() => (choose({ right: "" }), host?.focus())} />
     {/if}
-  {:else if o?.toolbar}
-    <TopBar {tr} bind:mode bind:box fit={o.fit} {page} {pages} label={labels?.[page - 1] ?? ""} {canBack} {canForward} {wide} disabled={none} {act} go={goPage} {more} />
-  {:else if o}
-    <button class="unhide" title={l("Araç çubuğunu göster", "Show toolbar")} aria-label={l("Araç çubuğunu göster", "Show toolbar")} onclick={() => act("hide")}><Icon name="show" /></button>
   {/if}
   {#if result?.kind === "failed"}
     <div class="error">
       <strong>{tr ? "PDF çıkmadı" : "No PDF"}</strong>
       <p>{result.message}</p>
       {#if result.line}
-        <button class={{ "ui-btn": modern }} onclick={() => goto(result.line!)}>
+        <button class="ui-btn" onclick={() => goto(result.line!)}>
           {tr ? `${result.line}. satıra git` : `Go to line ${result.line}`}
         </button>
       {/if}
@@ -886,31 +724,14 @@
   {:else if !result && !building}
     <p class="muted empty">{tr ? "F5 ile derle." : "Build with F5."}</p>
   {/if}
-  {#if modern && building && !pages}<p class="muted empty">{l("PDF hazırlanıyor…", "Making the PDF…")}</p>{/if}
-  {#if building && !modern}<p class="muted note">{tr ? "derleniyor…" : "building…"}</p>{/if}
+  {#if building && !pages}<p class="muted empty">{l("PDF hazırlanıyor…", "Making the PDF…")}</p>{/if}
   <div class="middle">
     {#if o?.left && !present}
-      <Side {tr} bare={modern} tab={modern ? "thumbs" : o.left} {doc} {page} bytes={size} {labels} choose={(tab) => choose({ left: tab })} go={(n) => jump(() => sheets?.go(n))} {follow} />
+      <Side {tr} {doc} {page} {labels} go={(n) => jump(() => sheets?.go(n))} />
     {/if}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_static_element_interactions -->
-    <div class={[`pages ${mode}`, { invert: o?.invert, gray: o?.gray, dim: building, holding: !!glass }]} bind:this={host} tabindex="0" onpointerdown={ondown} {onwheel} {onscroll} oncontextmenu={(e) => present && e.preventDefault()}></div>
-    {#if o?.right && sheets && !present && !modern}
-      <div class="panel">
-        <div class="tabs" role="tablist">
-          <button role="tab" aria-selected={o.right === "search"} class={{ on: o.right === "search" }} title={l("Ara (Ctrl+F)", "Search (Ctrl+F)")} onclick={() => choose({ right: "search" })}>{l("Ara", "Search")}</button>
-          <button role="tab" aria-selected={o.right === "clock"} class={{ on: o.right === "clock" }} title={l("Saat", "Clock")} onclick={() => choose({ right: "clock" })}>{l("Saat", "Clock")}</button>
-        </div>
-        {#if o.right === "search"}
-          <Search bind:this={search} {tr} {doc} {page} {sheets} {say} />
-        {:else}
-          <Clock {tr} />
-        {/if}
-      </div>
-    {/if}
+    <div class={[`pages ${mode}`, { invert: o?.invert, holding: !!glass }]} bind:this={host} tabindex="0" onpointerdown={ondown} {onwheel} oncontextmenu={(e) => present && e.preventDefault()}></div>
   </div>
-  {#if !present && !modern}
-    <BottomBar {tr} hasLeft left={!!o?.left} right={!!o?.right} {page} {pages} {zoom} disabled={none} {toggle} {setZoom} step={(up) => setZoom(stepZoom(zoom, up))} />
-  {/if}
   {#if laser}
     <div class="laser" style:left="{laser.x}px" style:top="{laser.y}px"></div>
   {/if}
@@ -926,18 +747,18 @@
       <label>{l("Kopya", "Copies")} <input type="number" min="1" max={MAX_COPIES} bind:value={printing.copies} /></label>
       {#if printNote}<p class="note-print" role="alert">{printNote}</p>{/if}
       <div class="row">
-        <button class={["word", { "ui-btn small primary": modern }]} title={l("Varsayılan yazıcıya gönder", "Send to the default printer")} onclick={print}>{l("Yazdır", "Print")}</button>
-        <button class={["word", { "ui-btn small": modern }]} title={l("Vazgeç (Esc)", "Cancel (Esc)")} onclick={() => (printing = null)}>{l("Vazgeç", "Cancel")}</button>
+        <button class="ui-btn small primary" title={l("Varsayılan yazıcıya gönder", "Send to the default printer")} onclick={print}>{l("Yazdır", "Print")}</button>
+        <button class="ui-btn small" title={l("Vazgeç (Esc)", "Cancel (Esc)")} onclick={() => (printing = null)}>{l("Vazgeç", "Cancel")}</button>
       </div>
     </div>
   {/if}
   {#if glass && o}
     <div
-      class={["lens", { round: o.lens_round, shadow: o.lens_shadow, border: o.lens_border, invert: o.invert, gray: o.gray }]}
-      style:left="{glass.x - o.lens_size / 2}px"
-      style:top="{glass.y - o.lens_size / 2}px"
-      style:width="{o.lens_size}px"
-      style:height="{o.lens_size}px"
+      class={["lens", { invert: o.invert }]}
+      style:left="{glass.x - LENS_SIZE / 2}px"
+      style:top="{glass.y - LENS_SIZE / 2}px"
+      style:width="{LENS_SIZE}px"
+      style:height="{LENS_SIZE}px"
     >
       <canvas bind:this={glassCanvas}></canvas>
       <!-- Where the pointer is: the pointer itself is hidden, so as not to
@@ -974,9 +795,6 @@
     overflow: hidden;
     cursor: default;
   }
-  .present .pages :global(.sheet) {
-    box-shadow: none;
-  }
   .laser {
     position: fixed;
     z-index: 8;
@@ -993,25 +811,22 @@
     right: 16px;
     bottom: 16px;
     z-index: 8;
-    border-radius: 8px;
     background: var(--chrome);
   }
   .print {
     position: absolute;
-    top: 40px;
+    top: 48px;
     left: 50%;
     z-index: 7;
     transform: translateX(-50%);
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    padding: 10px 14px;
-    font-size: 12px;
+    gap: 10px;
+    padding: 16px;
     color: var(--chrome-fg);
-    background: var(--chrome);
-    border: 1px solid var(--chrome-line);
-    border-radius: 6px;
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+    font: 14px var(--sans);
+    background: var(--page);
+    border: 1px solid var(--chrome-fg);
   }
   .times {
     max-width: 240px;
@@ -1025,146 +840,37 @@
   }
   .print label {
     display: flex;
+    gap: 24px;
+    align-items: center;
     justify-content: space-between;
-    gap: 10px;
   }
   .print input {
     width: 4em;
-    font: inherit;
+    padding: 4px 6px;
     color: inherit;
-    background: var(--chrome-2);
-    border: 1px solid var(--chrome-line);
-    border-radius: 3px;
-    caret-color: var(--accent-ink);
-  }
-  .print .word {
-    padding: 2px 10px;
     font: inherit;
-    color: inherit;
     background: none;
     border: 1px solid var(--chrome-line);
-    border-radius: 4px;
-    cursor: pointer;
+    caret-color: var(--accent-ink);
   }
-  .print .word:focus-visible {
-    outline: 2px solid var(--accent-ink);
-  }
-  .unhide {
-    position: absolute;
-    top: 4px;
-    right: 18px;
-    z-index: 3;
-    display: inline-flex;
-    padding: 3px;
-    border: 1px solid var(--chrome-line);
-    border-radius: 4px;
-    background: var(--chrome);
-    color: var(--chrome-fg);
-    cursor: pointer;
-  }
-  .menu {
-    position: relative;
-  }
-  .drop {
-    position: absolute;
-    top: 30px;
-    right: 0;
-    z-index: 6;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    width: max-content;
-    max-width: 280px;
-    padding: 8px 10px;
-    font-size: 12px;
-    color: var(--chrome-fg);
-    background: var(--chrome);
-    border: 1px solid var(--chrome-line);
-    border-radius: 6px;
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
-  }
-  .drop hr {
-    width: 100%;
-    margin: 2px 0;
-    border: 0;
-    border-top: 1px solid var(--chrome-line);
-  }
-  .drop label,
-  .row {
+  .print .row {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
     gap: 5px;
-  }
-  .drop .word {
-    width: auto;
-    height: 22px;
-    padding: 0 5px;
-    font-size: 11px;
-    border-color: var(--chrome-line);
-  }
-  .drop input[type="number"] {
-    width: 3.2em;
-    font: inherit;
-    color: inherit;
-    background: var(--chrome-2);
-    border: 1px solid var(--chrome-line);
-    border-radius: 3px;
-    caret-color: var(--accent-ink);
+    align-items: center;
   }
   .muted {
     color: var(--chrome-muted);
-    font-size: 12px;
   }
   .empty {
-    padding: 16px;
     margin: 0;
-  }
-  .note {
-    position: absolute;
-    bottom: 34px;
-    left: 12px;
-    z-index: 3;
-    margin: 0;
-    padding: 2px 8px;
-    background: var(--chrome);
-    border-radius: 4px;
+    padding: 24px 16px;
+    font-size: 14px;
   }
   .middle {
     flex: 1;
     display: flex;
     min-height: 0;
-  }
-  .panel {
-    flex: 0 0 200px;
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    color: var(--chrome-fg);
-    background: var(--chrome);
-    border-left: 1px solid var(--chrome-line);
-  }
-  .tabs {
-    display: flex;
-    flex-wrap: wrap;
-    border-bottom: 1px solid var(--chrome-line);
-  }
-  .tabs button {
-    flex: 1;
-    padding: 4px 6px;
-    font-size: 12px;
-    color: inherit;
-    background: none;
-    border: 0;
-    border-bottom: 2px solid transparent;
-    cursor: pointer;
-  }
-  .tabs button.on {
-    border-bottom-color: var(--accent-ink);
-  }
-  .tabs button:focus-visible {
-    outline: 2px solid var(--accent-ink);
-    outline-offset: -2px;
   }
   .lens {
     position: fixed;
@@ -1172,18 +878,7 @@
     overflow: hidden;
     pointer-events: none;
     background: white;
-  }
-  .lens.round {
-    border-radius: 50%;
-  }
-  .lens.shadow {
-    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
-  }
-  .lens.border {
-    outline: 2px solid var(--accent-ink);
-  }
-  .modern .lens.shadow {
-    box-shadow: none;
+    outline: 1px solid #000;
   }
   .lens canvas {
     display: block;
@@ -1221,12 +916,6 @@
   .lens.invert canvas {
     filter: invert(1) hue-rotate(180deg);
   }
-  .lens.gray canvas {
-    filter: grayscale(1);
-  }
-  .lens.invert.gray canvas {
-    filter: invert(1) grayscale(1);
-  }
   .pages :global(.sheet a.link) {
     position: absolute;
     z-index: 2;
@@ -1242,7 +931,6 @@
   }
   .pages :global(.marks div) {
     position: absolute;
-    border-radius: 2px;
     mix-blend-mode: multiply;
   }
   .pages :global(.marks .hit) {
@@ -1252,7 +940,8 @@
     background: #ff9f43;
   }
   .pages :global(.marks .flash) {
-    background: color-mix(in srgb, var(--claret) 35%, transparent);
+    /* The paper is white in every theme, and so is the marker's yellow. */
+    background: #ffe45c;
     animation: flash 2.5s ease-out forwards;
   }
   @keyframes flash {
@@ -1270,9 +959,7 @@
     overflow: auto;
     position: relative;
     outline: none;
-  }
-  .pages.dim {
-    opacity: 0.5;
+    scrollbar-color: var(--chrome-muted) transparent;
   }
   .pages.magnify {
     cursor:
@@ -1282,12 +969,6 @@
   }
   .pages.magnify.holding {
     cursor: none;
-  }
-  .pages.scroll {
-    cursor: grab;
-  }
-  .pages.scroll:active {
-    cursor: grabbing;
   }
   .pages :global(.grid) {
     display: grid;
@@ -1301,7 +982,10 @@
     position: relative;
     overflow: hidden;
     background: white;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+    outline: 1px solid var(--chrome-line);
+  }
+  .present .pages :global(.sheet) {
+    outline: none;
   }
   .pages :global(.sheet[hidden]) {
     display: none;
@@ -1313,12 +997,6 @@
   }
   .pages.invert :global(canvas) {
     filter: invert(1) hue-rotate(180deg);
-  }
-  .pages.gray :global(canvas) {
-    filter: grayscale(1);
-  }
-  .pages.invert.gray :global(canvas) {
-    filter: invert(1) grayscale(1);
   }
   /* pdf.js's text layer: invisible text over the canvas, to select. */
   .pages :global(.textLayer) {
@@ -1380,32 +1058,11 @@
     position: fixed;
     z-index: 5;
     pointer-events: none;
-    border: 1px solid var(--claret);
+    border: 1px solid #000;
     background: color-mix(in srgb, var(--claret) 15%, transparent);
   }
-  .error {
-    margin: 12px;
-    padding: 10px 12px;
-    border-left: 3px solid var(--accent-ink);
-    background: var(--chrome);
-    border-radius: 4px;
-  }
-  .error p {
-    white-space: pre-wrap;
-    font: 12px/1.4 var(--mono);
-    margin: 6px 0;
-  }
-  .error button {
-    border: 1px solid var(--accent-ink);
-    color: var(--accent-ink);
-    background: none;
-    border-radius: 4px;
-    padding: 3px 10px;
-    cursor: pointer;
-  }
 
-  /* ---- the new look ---- */
-  .modern .rest {
+  .rest {
     position: absolute;
     top: 100%;
     right: 0;
@@ -1417,7 +1074,7 @@
     background: var(--page);
     border: 1px solid var(--chrome-fg);
   }
-  .modern .rest button {
+  .rest button {
     display: flex;
     gap: 24px;
     justify-content: space-between;
@@ -1429,106 +1086,53 @@
     border: 0;
     cursor: pointer;
   }
-  .modern .rest button:hover:not(:disabled),
-  .modern .rest button:focus-visible {
+  .rest button:hover:not(:disabled),
+  .rest button:focus-visible {
     background: var(--hover);
     outline: none;
   }
-  .modern .rest button:disabled {
+  .rest button:disabled {
     opacity: 0.5;
     cursor: default;
   }
-  .modern .rest hr {
+  .rest hr {
     width: 100%;
     margin: 8px 0;
     border: 0;
     border-top: 1px solid var(--chrome-line);
   }
-  .modern .is {
+  .is {
     color: var(--chrome-muted);
   }
-  .modern .empty {
-    padding: 24px 16px;
-    font-size: 14px;
-  }
-  .modern .pages {
-    scrollbar-color: var(--chrome-muted) transparent;
-  }
-  .modern .pages.dim {
-    opacity: 1;
-  }
-  .modern:not(.present) .pages :global(.sheet) {
-    outline: 1px solid var(--chrome-line);
-    box-shadow: none;
-  }
-  /* The paper is white in every theme, and so is the marker's yellow. */
-  .modern .pages :global(.marks .flash) {
-    background: #ffe45c;
-  }
-  .modern .pages :global(.marks div) {
-    border-radius: 0;
-  }
-  .modern .pages.invert :global(.marks div) {
+  .pages.invert :global(.marks div) {
     mix-blend-mode: normal;
     opacity: 0.4;
   }
-  .modern .error {
-    margin: 0;
+  .error {
     padding: 16px;
     font: 14px/1.45 var(--sans);
     background: var(--page);
-    border: 0;
     border-bottom: 1px solid var(--chrome-fg);
-    border-radius: 0;
   }
-  .modern .error p {
+  .error p {
     max-height: 30vh;
+    margin: 6px 0;
     overflow: auto;
-    font-size: 13px;
+    font: 13px/1.4 var(--mono);
+    white-space: pre-wrap;
     user-select: text;
-  }
-  .modern .print {
-    top: 48px;
-    gap: 10px;
-    padding: 16px;
-    font: 14px var(--sans);
-    background: var(--page);
-    border-color: var(--chrome-fg);
-    border-radius: 0;
-    box-shadow: none;
-  }
-  .modern .print label {
-    align-items: center;
-    gap: 24px;
-  }
-  .modern .print input {
-    padding: 4px 6px;
-    background: none;
-    border-radius: 0;
-  }
-  .modern .print .word.primary {
-    color: var(--on-claret);
-    background: var(--claret);
-  }
-  .modern .lens {
-    border-radius: 0;
-    outline: 1px solid #000;
-    box-shadow: none;
-  }
-  .modern .band {
-    border-color: #000;
   }
   /* On a phone the PDF has the whole screen under the top line. */
   @media (max-width: 900px) {
-    .pdf.modern:not(.wide) {
+    .pdf:not(.wide) {
       position: absolute;
       inset: 0;
       z-index: 8;
       border: 0;
     }
     /* No room beside the page: the small pages stay away. */
-    .modern .middle > :global(.side),
-    .modern .rest .roomy {
+    .middle > :global(.side),
+    .rest .roomy {
       display: none;
     }
   }

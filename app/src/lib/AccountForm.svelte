@@ -273,7 +273,6 @@
     padding: 6px 6px 6px 10px;
     background: var(--raised);
     border: 1px solid var(--chrome-line);
-    border-radius: var(--r-md);
   }
   .none {
     margin: 0 0 10px;
