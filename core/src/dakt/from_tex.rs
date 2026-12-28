@@ -24,6 +24,9 @@ pub struct Converted {
     pub remarks: Vec<(usize, String)>,
     /// The scenes and acts put away, each with where it stood.
     pub shelved: Vec<(usize, String)>,
+    /// The TeX's lines (from 1), each block's first, and where it is written
+    /// from in `text` (from 0).
+    pub lines: Vec<(usize, usize)>,
     /// What didn't come over: each once, with its first line in the TeX
     /// (from 1).
     pub left: Vec<(String, usize)>,
@@ -590,6 +593,10 @@ impl From<'_> {
                 if let Some(c) = tex::comment_start(first).filter(|_| first.starts_with('#')) {
                     self.remark(&first[c..], 0);
                 }
+            }
+            if !matches!(block.kind, Kind::Blank) {
+                let to = self.out.text.matches('\n').count();
+                self.out.lines.push((block.line + 1, to));
             }
             match &block.kind {
                 Kind::Line { alias, text: t } => {

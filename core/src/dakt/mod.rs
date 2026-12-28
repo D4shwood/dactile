@@ -34,11 +34,13 @@
 
 mod from_tex;
 mod inline;
+mod pack;
 mod read;
 mod to_tex;
 
 pub use from_tex::{Converted, from_tex};
 pub use inline::{Inline, Piece, inline, plain};
+pub use pack::{Data, EXTENSION, Pack, Tied};
 pub use read::{Block, Kind, Person, Play, read};
 pub use to_tex::{Tex, to_tex};
 

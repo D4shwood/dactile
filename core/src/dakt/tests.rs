@@ -227,3 +227,76 @@ fn what_a_play_leaves_beside_it() {
     assert_eq!(names, ["\\usepackage{tikz}", "\\rotatebox"]);
     assert!(c.look.without_cast);
 }
+
+#[test]
+fn a_pack_holds_the_whole_play() {
+    let mut side = crate::sidecar::Sidecar {
+        wpm: Some(140),
+        ..Default::default()
+    };
+    side.cards.insert(
+        "se".into(),
+        crate::sidecar::Card {
+            wants: "Karın dinmesini".into(),
+            ..Default::default()
+        },
+    );
+    side.colors.insert("k3".into(), "teal".into());
+    let old = OLD.replacen("— Akşam", "— Akşam %@k3", 1);
+    let line = old.lines().position(|l| l.contains("Kim o?")).unwrap() + 1;
+    let notes =
+        crate::notes::Notes::parse(&format!("- [ ] {line} · **Deniz** · “Kim o?” uzasın\n"));
+    let (mut pack, left) = Pack::from_tex(&old, &side, &notes);
+    assert_eq!(left, []);
+    assert_eq!(pack.data.play.cards["SELİN"].wants, "Karın dinmesini");
+    let new = pack.notes.list[0].line.unwrap();
+    assert_eq!(pack.text.lines().nth(new - 1), Some("SELİN: Kim o?"));
+    let id = &pack.data.ids[0];
+    assert_eq!(id.what, "k3");
+    assert!(pack.text[id.at..].starts_with("## İç, Değirmen"));
+
+    pack.rest.push(("history/1.txt".into(), b"eski".to_vec()));
+    let bytes = pack.write().unwrap();
+    let again = Pack::read(&bytes).unwrap();
+    assert_eq!(again.text, pack.text);
+    assert_eq!(again.data, pack.data);
+    assert_eq!(again.rest, pack.rest);
+    assert_eq!(again.notes.list[0].text, pack.notes.list[0].text);
+    // Written again it is the same file.
+    assert_eq!(again.write().unwrap(), bytes);
+    // The text can be read out of the file without unpacking it.
+    let whole = pack.text.as_bytes();
+    assert!(bytes.windows(whole.len()).any(|w| w == whole));
+}
+
+#[test]
+fn a_file_that_isnt_a_play_says_so() {
+    assert!(Pack::read(b"").is_err());
+    assert!(Pack::read(b"PK not really").is_err());
+    let mut newer = Pack::default();
+    newer.data.format = 9;
+    // What this Dactile writes is of its own format.
+    assert!(Pack::read(&newer.write().unwrap()).is_ok());
+}
+
+#[test]
+fn a_play_opens_though_what_is_beside_it_is_damaged() {
+    use std::io::Write;
+    let build = |data: &str| {
+        let mut z = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        let o = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Stored);
+        z.start_file("play.txt", o).unwrap();
+        z.write_all("Kar\n".as_bytes()).unwrap();
+        z.start_file("play.toml", o).unwrap();
+        z.write_all(data.as_bytes()).unwrap();
+        z.finish().unwrap().into_inner()
+    };
+    let p = Pack::read(&build("= bozuk =")).unwrap();
+    assert_eq!(p.text, "Kar\n");
+    assert_eq!(
+        p.rest,
+        [("play.toml.bozuk".to_string(), b"= bozuk =".to_vec())]
+    );
+    assert!(Pack::read(&build("format = 9")).is_err());
+}
