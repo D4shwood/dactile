@@ -724,50 +724,60 @@ test("someone with no plays learns it inside the rehearsal", async ({ site }) =>
   const page = await site.enter("ada");
   await wear(page, { tone: "day" });
   await page.getByRole("button", { name: "Üç dakikada öğren" }).click();
-  const told = page.getByRole("complementary", { name: "Prova" });
-  await expect(told).toContainText("Baran'a bir şey söylet");
-  // It opens on the first scene, not on the cover or past it.
-  await expect(sheet(page).getByText("Başlayamam. Repliğim yok.")).toBeInViewport();
+  const asked = page.locator(".cm-asked");
+  await expect(asked).toContainText("Baran konuşacak", { timeout: 20_000 });
+  await expect(sheet(page).getByText("Yazar? Orada mısın?")).toBeInViewport();
+  await page.keyboard.type("Buradayım, geç kaldım.");
+  await page.keyboard.press("Enter");
 
-  // Enter gives Baran the turn; a second one and Tab reach Cem.
-  await clickIn(page, "Ne istersen söylet");
-  // Once to the end of the row on screen, once to the end of the line.
-  await page.keyboard.press("End");
-  await page.keyboard.press("End");
+  // Tab until Cem; Baran's own line would not do.
+  await expect(asked).toContainText("Cem'in adı çıkana kadar Tab", { timeout: 20_000 });
+  for (let i = 0; i < 3 && !(await asked.textContent())?.includes("Işıkçı Cem"); i++) {
+    await page.keyboard.press("Tab");
+    await page.waitForTimeout(400);
+  }
+  await expect(asked).toContainText("Işıkçı Cem bu");
+  await page.keyboard.type("Merdiven bendeydi.");
   await page.keyboard.press("Enter");
-  await page.keyboard.type("Geldim.");
-  await expect(told).toContainText("Oldu, Baran konuştu");
-  await page.keyboard.press("Enter");
-  await page.keyboard.press("Tab");
-  await page.keyboard.press("Tab");
-  await page.keyboard.type("Merdiven kimde?");
-  await expect(told).toContainText("Tab konuşanı değiştirir");
 
-  await clickIn(page, "Yazar, duydun");
-  await page.keyboard.press("End");
-  await page.keyboard.press("End");
+  await expect(asked).toContainText("hareket", { timeout: 20_000 });
+  // Something else written there stops nothing: it waits.
+  await page.keyboard.type("(Baran kapıyı zorlar.");
   await page.keyboard.press("Enter");
+
+  await expect(asked).toContainText("#sahne yaz", { timeout: 20_000 });
+  await page.keyboard.type("#sahne deniz kıyısı");
   await page.keyboard.press("Enter");
-  await page.keyboard.type("#sahne Deniz Kıyısı");
-  await expect(told).toContainText("Cem'in denizi var artık");
-  await page.keyboard.press("F5");
-  await expect(told).toContainText("Prova bitti", { timeout: 60_000 });
-  await told.getByRole("button", { name: "Yeni bir oyuna başla" }).click();
+  await expect(sheet(page).getByText("Deniz kıyısı. Şaka yapıyorsun.")).toBeVisible({ timeout: 20_000 });
+
+  // Left midway, it is gone on with from there.
+  await expect(asked).toContainText("nasıl söylüyor", { timeout: 20_000 });
+  await page.getByRole("button", { name: "prova", exact: true }).click();
+  await page.getByRole("button", { name: "Oyunlar" }).click();
+  await page.getByRole("button", { name: "Üç dakikada öğren" }).or(page.getByRole("button", { name: /Prova.*Yazmaya devam/ })).first().click();
+  await expect(asked).toContainText("nasıl söylüyor");
+  // The cursor is on the line that waits.
+  await page.keyboard.type("((gülerek) Ayağım ıslandı.");
+  await page.keyboard.press("Enter");
+  await expect(sheet(page).getByText("Gördün mü, gülerek dedi.")).toBeVisible({ timeout: 20_000 });
+  await expect(asked).toContainText("Bitti", { timeout: 30_000 });
+  await expect(sheet(page).getByText("Buradayım, geç kaldım.")).toHaveCount(2);
+  await asked.getByRole("button", { name: "oyununu kâğıtta gör" }).click();
+  await asked.getByRole("button", { name: "Kendi oyunuma başla" }).click({ timeout: 60_000 });
   await expect(page.getByLabel("Adı ne?")).toBeFocused();
 
-  // Behind them: opened again, nothing is told; from the settings it is.
+  // Behind them: opened again, nothing is asked; from the settings a new one is.
   await page.getByRole("button", { name: "Oyunlar" }).click();
   await page.getByRole("button", { name: /Prova.*Yazmaya devam/ }).click();
   await expect(sheet(page)).toBeVisible();
-  await expect(told).toHaveCount(0);
+  await expect(asked).toHaveCount(0);
   await page.getByRole("button", { name: "prova", exact: true }).click();
   await page.getByRole("button", { name: "Ayarlar" }).click();
   await page.getByRole("button", { name: "Tuşları göster" }).click();
   await expect(page.getByRole("heading", { name: "Tuşlar" })).toBeVisible();
   await page.getByRole("main").getByRole("button", { name: "Ayarlar" }).click();
   await page.getByRole("button", { name: "Tanıtma oyununu aç" }).click();
-  await told.getByRole("button", { name: "Bitir" }).click();
-  await expect(told).toHaveCount(0);
+  await expect(asked).toContainText("Baran konuşacak", { timeout: 20_000 });
 });
 
 // A tablet held upright, with fingers: no Tab, no F5, no wheel.
@@ -793,6 +803,26 @@ test("a play is written on a tablet", async ({ site, browser }) => {
   await page.keyboard.press("Enter");
   await page.keyboard.insertText("Tabletten yazdım.");
   await expect(page.locator(".cm-line", { hasText: "Tabletten yazdım." }).locator(".cm-c-name")).toHaveText("ADA");
+
+  // Over the keyboard: who speaks, a direction, a scene.
+  const bar = page.getByRole("toolbar", { name: "Yazı çubuğu" });
+  await expect(bar.getByRole("button", { name: "ADA" })).toHaveAttribute("aria-pressed", "true");
+  await bar.getByRole("button", { name: "Yönerge" }).tap();
+  await page.keyboard.insertText("susar");
+  await expect(page.locator(".cm-line", { hasText: "Tabletten yazdım." })).toContainText("(susar)");
+  await page.keyboard.press("Enter");
+  await bar.getByRole("button", { name: "BARAN" }).tap();
+  await expect(bar.getByRole("button", { name: "BARAN" })).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.insertText("Gördüm.");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await bar.getByRole("button", { name: "Yönerge" }).tap();
+  await page.keyboard.insertText("Kar durur.");
+  await expect(page.locator(".cm-b-direction", { hasText: "Kar durur." })).toHaveText("(Kar durur.)");
+  await page.keyboard.press("Enter");
+  await bar.getByRole("button", { name: "Sahne" }).tap();
+  await page.keyboard.insertText("Çatı");
+  await expect(page.locator(".cm-line", { hasText: "Çatı" })).toContainText("#sahne Çatı");
 
   // The PDF's line keeps its way out on the screen.
   await page.getByRole("button", { name: "PDF", exact: true }).tap();

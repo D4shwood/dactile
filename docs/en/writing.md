@@ -36,8 +36,12 @@ a name there opens that character's own page.
 | `SELİN:` at a line's start | A line for SELİN, under any of the names |
 | Enter after a line | The next line, for the one who answers |
 | Tab at a line's start | Another speaker |
+| `(` on an empty line | A direction, `\action{…}` |
 | `((` | A direction inside a line, `\ic{…}` |
 | Ctrl+V at a line's start | A pasted draft: `NAME: …` become lines, `(…)` directions, `#…` headings |
+
+Parentheses and quotes close by themselves. Typing the closing one goes over it,
+Backspace takes both while there is nothing between, and words selected go inside.
 
 A line runs on over the source lines under it, up to a blank line. Each source
 line is a line in print too, so verse and songs need nothing extra.
@@ -78,8 +82,9 @@ tries it), Noto Sans or Literata, and the text's size, spacing and width.
 
 ## Keys
 
-On a tablet there is no Tab: tap a speaker's name, then tap it again to change who
-speaks. Everything else is under **More**.
+On a tablet or a phone a writing bar stands over the keyboard: who speaks (those in
+the scene first), **Direction** and **Scene**. Tapping a speaker's name twice changes
+who speaks too. Everything else is under **More**.
 
 | Key | |
 |---|---|

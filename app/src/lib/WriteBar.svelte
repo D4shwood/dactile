@@ -1,0 +1,98 @@
+<script lang="ts">
+  // Over a screen's keyboard, which has no Tab and keeps ( and # a page
+  // away: who speaks, a direction, a scene. With a mouse it isn't there.
+  import type { View } from "./api";
+  import { WHO } from "./color";
+
+  let {
+    tr,
+    cast,
+    lately,
+    now,
+    asked = "",
+    speaker,
+    direction,
+    scene,
+  }: {
+    tr: boolean;
+    cast: View["cast"];
+    /// The scene's speakers, the last to speak first: they stand first.
+    lately: string[];
+    /// Who speaks where the cursor is.
+    now: string | null;
+    /// The one the rehearsal asks for: an alias, "direction" or "scene".
+    asked?: string;
+    speaker: (alias: string) => void;
+    direction: () => void;
+    scene: () => void;
+  } = $props();
+
+  const l = (t: string, e: string) => (tr ? t : e);
+  /// In the cast's own order among the scene's, so that a name stays where
+  /// the thumb left it while the talk goes round.
+  const names = $derived(
+    cast
+      .map((c, i) => ({ ...c, i }))
+      .sort((a, b) => Number(lately.includes(b.alias)) - Number(lately.includes(a.alias)) || a.i - b.i),
+  );
+  /// The keyboard stays up, and the cursor where it was.
+  const keep = (e: Event) => e.preventDefault();
+</script>
+
+<div class="writebar" role="toolbar" tabindex="-1" aria-label={l("Yazı çubuğu", "Writing bar")} onmousedown={keep}>
+  <div class="names">
+    {#each names as c (c.alias)}
+      <button type="button" style:--c="var(--who-{c.i % WHO})" class={{ asked: asked === c.alias && now !== c.alias }} aria-pressed={now === c.alias} onclick={() => speaker(c.alias)}>{c.name}</button>
+    {/each}
+  </div>
+  <button type="button" class={{ asked: asked === "direction" }} onclick={direction}>{l("Yönerge", "Direction")}</button>
+  <button type="button" class={{ asked: asked === "scene" }} onclick={scene}>{l("Sahne", "Scene")}</button>
+</div>
+
+<style>
+  .writebar {
+    display: flex;
+    flex: none;
+    height: 48px;
+    font: 15px var(--sans);
+    white-space: nowrap;
+    background: var(--page);
+    border-top: 1px solid var(--chrome-line);
+    outline: none;
+  }
+  .names {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+    border-right: 1px solid var(--chrome-line);
+    scrollbar-width: none;
+  }
+  button {
+    flex: none;
+    min-width: 52px;
+    padding: 0 14px;
+    color: var(--chrome-fg);
+    font: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+  .names button {
+    color: var(--c);
+  }
+  :global(:root[data-who="off"]) .names button {
+    color: var(--chrome-fg);
+  }
+  [aria-pressed="true"] {
+    font-weight: 700;
+    box-shadow: inset 0 4px currentcolor;
+  }
+  .asked {
+    background: var(--marker);
+  }
+  button:focus-visible {
+    outline: 2px solid var(--chrome-fg);
+    outline-offset: -2px;
+  }
+</style>

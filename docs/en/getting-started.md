@@ -45,9 +45,9 @@ cd dactile-light-*-x86_64-linux
 ## The first run
 
 With no plays yet, there are three ways to begin: **Learn it in three minutes**
-opens a short play that shows how it is done, as you write in it; **Start a new
-play**; **Import** one you have. Leave the lesson whenever you like; Settings › Help
-opens it again. The plays' folder, your name and the language are in the settings too.
+opens a short play: you write a line, the characters answer it, and it is finished
+together; **Start a new play**; **Import** one you have. Left midway, the lesson goes
+on from there; Settings › Help opens it again. The plays' folder, your name and the language are in the settings too.
 
 ## Your first play
 

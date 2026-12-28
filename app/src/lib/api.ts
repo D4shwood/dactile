@@ -312,7 +312,7 @@ export const api = {
   coverRead: (text: string) => invoke<CoverForm>("cover_read", { text }),
   coverWrite: (text: string, form: CoverForm) => invoke<Made>("cover_write", { text, form }),
   example: () => invoke<string>("example"),
-  rehearsal: (phone: boolean) => invoke<string>("rehearsal", { phone }),
+  rehearsal: () => invoke<string>("rehearsal"),
   open: (path: string) => invoke<Opened>("open", { path }),
   close: () => invoke<void>("close"),
   save: (text: string, force = false) => invoke<Saved>("save", { text, force }),

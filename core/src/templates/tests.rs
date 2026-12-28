@@ -94,17 +94,22 @@ fn skeletons_to() {
 }
 
 #[test]
-fn the_rehearsal_reads_in_both_languages_and_on_a_phone() {
-    for lang in [Lang::Tr, Lang::En] {
-        for phone in [false, true] {
-            let text = rehearsal(lang, phone);
-            assert!(text.starts_with("% dactile: rehearsal\n"));
-            let doc = crate::render::Doc::new(&text);
-            assert_eq!(doc.outline.scenes.len(), 3);
-            assert_eq!(doc.cast.characters.len(), 3);
-            assert_eq!(text.contains("F5"), !phone);
-            let said = |b: &&lex::Block| matches!(b.kind, Kind::Line { .. });
-            assert_eq!(doc.blocks[doc.body.clone()].iter().filter(said).count(), 24);
-        }
+fn the_rehearsal_is_gone_on_with_until_its_end() {
+    let dir = std::env::temp_dir().join(format!("dactile-prova-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    for (lang, end) in [(Lang::Tr, REHEARSED[0]), (Lang::En, REHEARSED[1])] {
+        let a = copy_rehearsal(&dir, lang, "B. Yazar").unwrap();
+        let text = std::fs::read_to_string(&a).unwrap();
+        assert!(text.starts_with("% dactile: rehearsal\n"));
+        let doc = Doc::new(&text);
+        assert_eq!(doc.outline.scenes.len(), 1);
+        assert_eq!(doc.cast.characters.len(), 3);
+        assert_eq!(info::get(&text, "author").as_deref(), Some("B. Yazar"));
+        // Left in the middle, it is the same one again.
+        assert_eq!(copy_rehearsal(&dir, lang, "").unwrap(), a);
+        let done = text.replace("\\end{document}", &format!("{end}\n\n\\end{{document}}"));
+        std::fs::write(&a, done).unwrap();
+        assert_ne!(copy_rehearsal(&dir, lang, "").unwrap(), a);
     }
+    let _ = std::fs::remove_dir_all(&dir);
 }

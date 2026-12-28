@@ -22,7 +22,6 @@
   import Plays from "./Plays.svelte";
   import NewPlay from "./NewPlay.svelte";
   import FirstTime from "./FirstTime.svelte";
-  import { touch } from "./pointer";
   import Temporary from "./Temporary.svelte";
   import { getVersion } from "@tauri-apps/api/app";
 
@@ -209,7 +208,7 @@
   async function rehearse() {
     try {
       await api.set("rehearsed", false);
-      open(await api.rehearsal(touch()));
+      open(await api.rehearsal());
     } catch (e) {
       error = String(e);
     }

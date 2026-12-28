@@ -8,6 +8,7 @@
 
 import { speechAt, type Speech } from "./speech";
 import { touch } from "./pointer";
+import { PAIRS, freeLine, leaveDirection, onlyCloses, pairKeys, parenthesis, putDirection, takeEmpty } from "./pairs";
 import { WHO } from "./color";
 import { taken } from "./shortcuts";
 import { type ChangeDesc, EditorState, RangeSet, StateEffect, StateField, type Extension, type Range, type Text } from "@codemirror/state";
@@ -609,6 +610,11 @@ function nameTyped(view: EditorView): boolean {
 const typing = EditorView.inputHandler.of((view, from, to, text) => {
   if (text === " " && from === to && nameTyped(view)) return true;
   const b = rendered(view.state, from);
+  const p = view.state.field(page);
+  if (from === to && p.view && !p.source && (text === "(" || text === ")")) {
+    const free = (!p.raw || from < p.raw.from || from > p.raw.to || !b) && from > (p.view.cover?.to ?? 0) && freeLine(view.state.doc, from);
+    if (parenthesis(view, text, !!speechHere(view.state) || b?.cls === "line", free)) return true;
+  }
   if (!b || text.length === 0) return false;
   // A backslash opens the block as source: a macro is being written.
   if (text === "\\") {
@@ -745,7 +751,7 @@ function newLine(view: EditorView) {
   if (nameTyped(view)) return true;
   const s = speechHere(view.state);
   const head = view.state.selection.main.head;
-  if (!s || head !== s.to) return false;
+  if (!s || !onlyCloses(view.state.doc.sliceString(head, s.to))) return leaveDirection(view);
   // An empty line of dialogue: Enter ends the dialogue instead.
   if (view.state.doc.sliceString(s.name.to, s.to).trim() === "") {
     view.dispatch({ changes: { from: s.from, to: s.to, insert: "" }, userEvent: "delete" });
@@ -755,8 +761,8 @@ function newLine(view: EditorView) {
   const next = s.before ?? cast.find((c) => c.alias !== s.alias)?.alias ?? s.alias;
   const insert = `\n\\${next} `;
   view.dispatch({
-    changes: { from: head, insert },
-    selection: { anchor: head + insert.length },
+    changes: { from: s.to, insert },
+    selection: { anchor: s.to + insert.length },
     effects: openRaw.of(null),
     userEvent: "input",
   });
@@ -778,6 +784,41 @@ function nextSpeaker(view: EditorView) {
   });
   return true;
 }
+
+/// The next one given the turn by their name: this line is theirs, or a new
+/// one, where the cursor is in none.
+export function speakerIs(view: EditorView, alias: string) {
+  const s = speechHere(view.state);
+  const line = view.state.doc.lineAt(view.state.selection.main.head);
+  if (s) {
+    view.dispatch({ changes: { from: s.name.from, to: s.name.to, insert: "\\" + alias }, effects: openRaw.of(null), userEvent: "input" });
+  } else {
+    const at = line.text.trim() === "" ? line.from : line.to;
+    const insert = `${at === line.from ? "" : "\n"}\\${alias} `;
+    view.dispatch({ changes: { from: at, to: line.to, insert }, selection: { anchor: at + insert.length }, effects: openRaw.of(null), userEvent: "input", scrollIntoView: true });
+  }
+  view.focus();
+}
+
+/// A direction by its button: within what is said, or on a line of its own.
+export function direction(view: EditorView) {
+  const { head } = view.state.selection.main;
+  const line = view.state.doc.lineAt(head);
+  const s = speechHere(view.state);
+  if (s) {
+    const at = Math.max(head, Math.min(s.name.to + 1, s.to));
+    const lead = /[\s{(]$/.test(view.state.doc.sliceString(at - 1, at)) ? "" : " ";
+    putDirection(view, "ic", at, at, lead);
+  } else if (line.text.trim() === "") putDirection(view, "action", line.from, line.to);
+  else {
+    view.dispatch({ changes: { from: line.to, insert: "\n" }, selection: { anchor: line.to + 1 }, userEvent: "input" });
+    putDirection(view, "action", line.to + 1, line.to + 1);
+  }
+  view.focus();
+}
+
+/// Who speaks where the cursor is.
+export const speakerAt = (state: EditorState) => speechHere(state)?.alias ?? null;
 
 // ------------------------------------------------------------------ setup
 
@@ -804,12 +845,15 @@ export function extensions(hooks: Hooks): Extension {
     search({ top: true, createPanel: findPanel }),
     highlightSelectionMatches(),
     typing,
+    PAIRS,
     pasting,
     EditorView.lineWrapping,
     keymap.of([
       { key: "Mod-s", run: () => (hooks.save(), true), preventDefault: true },
       { key: "Enter", run: newLine },
       { key: "Tab", run: nextSpeaker },
+      { key: "Backspace", run: takeEmpty },
+      ...pairKeys,
       { key: "Backspace", run: (v) => againstChip(v, true) },
       { key: "Delete", run: (v) => againstChip(v, false) },
       // F3 is the typewriter here, not CodeMirror's find-next (which opens

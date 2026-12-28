@@ -17,6 +17,9 @@ export class PlayLook {
   font = $state("");
   size = $state("");
 
+  /// The rehearsal's light, over the one chosen and never kept.
+  private light = $state<"day" | "night" | null>(null);
+
   constructor(
     private d: Desk,
     first: Settings,
@@ -32,7 +35,19 @@ export class PlayLook {
   }
 
   /// The look put on. The play's own font, when it has one, wins on the page.
-  apply = () => applyLook({ ...this.settings, page_font: this.font || this.rest.page_font });
+  apply = (slow = false) => applyLook({ ...this.settings, tone: this.tone, page_font: this.font || this.rest.page_font }, slow);
+
+  /// Day or night chosen by hand stays, whatever the lights do.
+  private get tone(): Look["tone"] {
+    return this.rest.tone === "auto" ? (this.light ?? "auto") : this.rest.tone;
+  }
+
+  /// The house lights up or down; null, as they were.
+  lit = (light: "day" | "night" | null) => {
+    if (light === this.light) return;
+    this.light = light;
+    this.apply(light !== null);
+  };
 
   /// The editor measures its lines again, their size having changed.
   private measure() {
@@ -62,7 +77,7 @@ export class PlayLook {
 
   /// The look is a dark one now.
   get dark(): boolean {
-    return lookSeed(this.settings).mode === "dark";
+    return lookSeed({ ...this.settings, tone: this.tone }).mode === "dark";
   }
 
   /// The new look from day to night and back.

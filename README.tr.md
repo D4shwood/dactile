@@ -66,8 +66,8 @@ Aynı oyunları açmaya devam eder. Kaynaktan: `git checkout v0.3.0-beta.2`,
 
 ## Kullanım
 
-Henüz oyunun yoksa Dactile bir prova önerir: içinde yazdıkça uygulamayı üç
-dakikada öğreten kısa bir oyun. Sonrasında başlangıç ekranı bıraktığın oyunu
+Henüz oyunun yoksa Dactile bir prova önerir: sen yazdıkça karakterlerin cevap
+verdiği, uygulamayı üç dakikada öğreten kısa bir oyun. Sonrasında başlangıç ekranı bıraktığın oyunu
 gösterir: son sözleri ve uzunlukları kadar çizilmiş sahneleriyle.
 
 ![Başlangıç ekranı](docs/start.png)
@@ -91,6 +91,7 @@ oraya gidersin.
 | `\` | öneri menüsü: karakterler (sahnedekiler önce), komutlar, makrolar |
 | satır başında `#` | başlıklar: `#sahne`, `#önsahne`, `#perde`, `#önsöz`, `#notlar` (rejisöre notlar) |
 | satır başında `SELİN:` | SELİN'in repliği |
+| `(` boş satırda | yönerge, `\action{…}` |
 | `((` | replik içinde yönerge, `\ic{…}` |
 
 Panoda sahneler istediğin yere astığın kartlardır; yanlarına kendi

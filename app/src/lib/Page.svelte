@@ -749,6 +749,40 @@
     text-align: left;
     text-indent: 0;
   }
+  /* A direction's parentheses stand over the marker beside them, and an
+     empty one has room for the cursor. */
+  .page :global(.cm-c-dir) {
+    position: relative;
+  }
+  .page :global(.cm-c-dir:has(+ .cm-widgetBuffer + .cm-widgetBuffer + .cm-c-dir)) {
+    margin-right: 0.35em;
+  }
+  /* What the rehearsal asks for, under the line it is asked for on. */
+  .page :global(.cm-asked) {
+    max-width: calc(8.5em / 0.88 + 30em);
+    box-sizing: border-box;
+    padding: 0.5em 0 1.5em calc(8.5em / 0.88);
+    color: var(--muted);
+    font: 0.88em/1.5 var(--sans);
+    cursor: default;
+    user-select: none;
+  }
+  .page :global(.cm-asked :is(b, button)) {
+    color: var(--fg);
+  }
+  .page :global(.cm-asked button) {
+    padding: 0;
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+  .page :global(.cm-asked button:focus-visible) {
+    outline: 2px solid var(--fg);
+    outline-offset: 2px;
+  }
   :global(:root[data-screen="new"]) .page :global(.cm-c-act) {
     margin: 1.4em 0 0;
     font-size: 1em;
@@ -797,6 +831,9 @@
     }
     :global(:root[data-screen="new"]) .page:not(.source) :global(.cm-line.cm-raw) {
       padding-left: calc(5em / 0.82);
+    }
+    .page :global(.cm-asked) {
+      padding-left: calc(5em / 0.88);
     }
     :global(:root[data-screen="new"][data-names="side"]) .page:not(.source) :global(.cm-c-name) {
       width: calc(5em / 0.7);

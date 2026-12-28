@@ -91,7 +91,7 @@ function between(a: string, b: string, part: number): string {
 /// A theme put on: slowly, for a white screen gone black at once hurts the
 /// eyes. From wherever the colours are, so one can be changed midway; at once
 /// when the window opens, or with the animations off.
-function paint(mode: Seed["mode"], colours: Record<string, string>, still: boolean) {
+function paint(mode: Seed["mode"], colours: Record<string, string>, still: boolean, slow = false) {
   const to = JSON.stringify(colours);
   if (to === going && !still) return;
   going = to;
@@ -102,7 +102,7 @@ function paint(mode: Seed["mode"], colours: Record<string, string>, still: boole
     root.dataset.mode = mode;
     return wear(colours);
   }
-  const long = root.dataset.mode === mode ? 300 : 900;
+  const long = slow ? 4000 : root.dataset.mode === mode ? 300 : 900;
   const hex = /^#[0-9a-f]{6}$/i;
   let began = 0;
   const step = (now: number) => {
@@ -129,12 +129,13 @@ export function tryOn(seed: Seed | null) {
   else if (worn) applyLook(worn);
 }
 
-export function applyLook(s: Look) {
+/// `slow`: as the lights of a theatre go up and down.
+export function applyLook(s: Look, slow = false) {
   worn = s;
   const root = document.documentElement;
   const seed = lookSeed(s);
   root.dataset.theme = s.theme || "paper";
-  paint(seed.mode, s.screen === "new" ? inked(seed) : palette(seed), !s.animations);
+  paint(seed.mode, s.screen === "new" ? inked(seed) : palette(seed), !s.animations, slow);
   root.dataset.animations = s.animations ? "on" : "off";
   root.dataset.who = s.character_colors === false ? "off" : "on";
   root.dataset.screen = s.screen;

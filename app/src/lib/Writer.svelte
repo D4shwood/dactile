@@ -9,9 +9,9 @@
   import { Live, type Link, type RoomInfo } from "./live";
   import { redo, selectAll, undo } from "@codemirror/commands";
   import { openSearchPanel } from "@codemirror/search";
-  import { beforeClose, type Head, api, type BoardEdit, type BuildResult, type Card, type Files, type Memo, type Opened, type ScenePart, type Settings } from "./api";
+  import { beforeClose, type Head, api, type BoardEdit, type BuildResult, type Card, type Files, type Memo, type Opened, type ScenePart, type Settings, type View } from "./api";
   import { focus, markLine, neighbours, selectShown, setCards, setDim, setFocus, type Unit } from "./focus";
-  import { blockAt, currentView, extensions, insertSnippet, typeBackslash, coverClicked, openCover, pasteText, wrapSelection, unwrapSelection, setNumbers, setSource, setView } from "./editor";
+  import { blockAt, currentView, direction, speakerAt, speakerIs, extensions, insertSnippet, typeBackslash, coverClicked, openCover, pasteText, wrapSelection, unwrapSelection, setNumbers, setSource, setView } from "./editor";
   import type { Act } from "./ribbon";
   import { closeMenu, nextWord, recheck, showMenu, spelling } from "./spelling";
   import { completion, openMenu } from "./completion";
@@ -58,8 +58,10 @@
   import { PlaySummaries } from "./playSummaries.svelte";
   import { shortcut } from "./shortcuts";
   import Backstage from "./Backstage.svelte";
-  import Rehearsal from "./Rehearsal.svelte";
-  import { doneIn, isRehearsal } from "./rehearsal";
+  import WriteBar from "./WriteBar.svelte";
+  import { isRehearsal } from "./rehearsal";
+  import { rehearsal, Rehearsing } from "./rehearsing.svelte";
+  import { touch } from "./pointer";
   import StatusBar from "./StatusBar.svelte";
 
   let {
@@ -304,7 +306,8 @@
     if (!v) return;
     const head = view.state.selection.main.head;
     cursorAt = head;
-    if (rehearsing) rehearsed = doneIn(v, view.state.doc.toString());
+    who = v.cast;
+    speaking = speakerAt(view.state);
     let act = "";
     let scene = "";
     for (const b of v.blocks) {
@@ -313,6 +316,8 @@
       if (b.cls === "act") (act = label), (scene = "");
       if (b.cls === "scene") scene = label;
     }
+    if (bar) lately = sceneSpeakers(v, head);
+    rehearsing?.look();
     where = [act, scene].filter(Boolean).join(" · ");
   }
 
@@ -379,6 +384,7 @@
         spots = made.spots;
         preview = made.shown === pdf ? null : { path: made.shown, copies: made.copies };
         built = { kind, pdf, pages, seconds };
+        rehearsing?.printed();
         if (made.left) say(l(`Typst şunları bilmiyor, yazıldığı gibi bastı: ${made.left}`, `Typst doesn't know these and printed them as written: ${made.left}`), true);
         return;
       }
@@ -388,6 +394,7 @@
       preview = null;
       built = result;
       if (built.kind === "failed") say(l("PDF çıkmadı.", "No PDF."), true);
+      else rehearsing?.printed();
     } catch (e) {
       say(String(e), true);
     } finally {
@@ -875,12 +882,39 @@
 
   // ------------------------------------------------------- the rehearsal
 
-  /// The play that shows how it is done, until they are through with it.
-  let rehearsing = $state(untrack(() => isRehearsal(opened.text) && !settings.rehearsed && !opened.read_only));
-  let rehearsed = $state<0 | 1 | 2 | 3>(0);
-  function endRehearsal() {
-    rehearsing = false;
-    void api.set("rehearsed", true);
+  /// The play that is written together with someone new, until its end.
+  const rehearsing = untrack(() =>
+    look.settings.screen === "new" && isRehearsal(opened.text) && !settings.rehearsed && !opened.read_only && !opened.live
+      ? new Rehearsing({
+          view: () => view,
+          tr,
+          refresh: () => refresh(true),
+          lights: look.lit,
+          build: () => key("build"),
+          done: () => void api.set("rehearsed", true),
+          begin: () => void leave(undefined, "new"),
+        })
+      : null,
+  );
+
+  // ------------------------------------------------------- the writing bar
+
+  /// With fingers: over the screen's keyboard.
+  const bar = touch();
+  let who = $state.raw<View["cast"]>([]);
+  let speaking = $state<string | null>(null);
+  let lately = $state.raw<string[]>([]);
+  /// Who speaks in the cursor's scene.
+  function sceneSpeakers(v: View, head: number): string[] {
+    let found = new Set<string>();
+    for (const b of v.blocks) {
+      if (b.cls === "scene" || b.cls === "act") {
+        if (b.from > head) break;
+        found = new Set();
+      }
+      if (b.alias) found.add(b.alias);
+    }
+    return [...found];
   }
 
   function onkey(e: KeyboardEvent) {
@@ -1067,6 +1101,7 @@
           }),
           summaries,
           focus,
+          rehearsing ? rehearsal : [],
           markLine,
           mouse,
           spelling({
@@ -1120,11 +1155,12 @@
     document.addEventListener("visibilitychange", saveHidden);
     // For trying the app out from a script (DACTILE_DEV_EVAL).
     if (import.meta.env.DEV) (window as any).__dactile = { view, key, run, move, openBoard, build, setZoom: look.setZoom };
-    if (!opened.live) toFirst();
+    if (!opened.live && !rehearsing) toFirst();
   });
 
   onDestroy(() => {
     unclose?.();
+    rehearsing?.stop();
     if (view) keepPlace(opened.path, view.state.selection.main.head);
     document.removeEventListener("visibilitychange", saveHidden);
     window.removeEventListener("beforeunload", unsentWarning);
@@ -1419,15 +1455,6 @@
     </div>
   {/if}
 
-  {#if rehearsing && modern}
-    <Rehearsal
-      {tr}
-      done={rehearsed === 3 && built ? 4 : rehearsed}
-      end={endRehearsal}
-      begin={() => (endRehearsal(), void leave(undefined, "new"))}
-    />
-  {/if}
-
   <StatusBar
     {tr}
     {opened}
@@ -1445,6 +1472,19 @@
     again={() => close(opened.path)}
     resetZoom={() => look.setZoom(100)}
   />
+
+  {#if bar && modern && !locked && !board && !casting && !memo && !backstage}
+    <WriteBar
+      {tr}
+      cast={who}
+      {lately}
+      now={speaking}
+      asked={rehearsing?.button}
+      speaker={(alias) => speakerIs(view, alias)}
+      direction={() => direction(view)}
+      scene={() => run({ do: "insert", snippet: tr ? "#sahne ‸" : "#scene ‸", block: true })}
+    />
+  {/if}
 
   {#if backstage && !modern}
     <Backstage {tr} {modern} readOnly={locked} {opened} bind:page text={() => view.state.doc.toString()} {say} recheck={() => recheck(view)} {key} close={() => ((backstage = false), view.focus())} />

@@ -69,7 +69,7 @@ plays and settings stay.
 ## Using it
 
 With no plays yet, Dactile offers a rehearsal: a short play that teaches it
-in three minutes, as you write in it. After that the start screen shows the
+in three minutes: you write a line and the characters answer. After that the start screen shows the
 play you left off, with its last lines and its scenes drawn as long as they
 run.
 
@@ -97,6 +97,7 @@ long; a click goes there.
 | `\` | the suggestion menu: characters (those in the scene first), commands, macros |
 | `#` at a line's start | the headings: `#sahne`, `#önsahne` (a prologue), `#perde`, `#önsöz` (a preface), `#notlar` (notes for the director) |
 | `SELİN:` at a line's start | a line for SELİN |
+| `(` on an empty line | a direction, `\action{…}` |
 | `((` | a direction inside a line, `\ic{…}` |
 
 On the board the scenes hang as cards wherever you put them, with notes

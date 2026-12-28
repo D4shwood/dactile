@@ -170,8 +170,8 @@ pub fn example(app: &Shared) -> Res<String> {
         .map_err(err)
 }
 
-pub fn rehearsal(app: &Shared, phone: bool) -> Res<String> {
-    play::rehearsal(&app.lock().cfg, phone)
+pub fn rehearsal(app: &Shared) -> Res<String> {
+    play::rehearsal(&app.lock().cfg)
         .map(|p| p.display().to_string())
         .map_err(err)
 }
@@ -1031,7 +1031,7 @@ commands! {
         left_off(path: String, at: Option<usize>);
         create(template: usize, title: String, details: std::collections::BTreeMap<String, String>, folder: Option<String>);
         example();
-        rehearsal(phone: bool);
+        rehearsal();
         open(path: String);
         close();
         save(text: String, force: bool);

@@ -44,9 +44,10 @@ cd dactile-light-*-x86_64-linux
 
 ## İlk açılış
 
-Henüz oyunun yoksa üç yol var: **Üç dakikada öğren** kısa bir oyun açar, içinde
-yazdıkça gösterir; **Yeni bir oyuna başla**; elindekini **İçe aktar**. Provayı
-istediğin an bırakırsın, Ayarlar › Yardım'dan yine açılır. Oyunların klasörü, adın ve
+Henüz oyunun yoksa üç yol var: **Üç dakikada öğren** kısa bir oyun açar; sen
+bir satır yazarsın, karakterler cevap verir, oyun birlikte biter; **Yeni bir oyuna
+başla**; elindekini **İçe aktar**. Provayı yarıda bırakırsan kaldığı yerden sürer;
+Ayarlar › Yardım'dan yine açılır. Oyunların klasörü, adın ve
 dil de Ayarlar'dadır.
 
 ## İlk oyun

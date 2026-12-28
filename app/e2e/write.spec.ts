@@ -158,3 +158,36 @@ test("a pasted note is applied and saved from the notes", async ({ site }) => {
   await expect(page.getByText("Kaydedildi", { exact: false }).first()).toBeVisible({ timeout: 2500 });
   expect(onDisk(path)).toBe(PLAY.replace("açık bıraktı", "açtı"));
 });
+
+// What opens closes by itself, and a parenthesis is a direction where a play
+// has one.
+test("pairs close by themselves, and parentheses make directions", async ({ site }) => {
+  const { path, page } = await open(site);
+  await endOf(page, "Rüzgâr açtı");
+  await page.keyboard.press("Enter");
+  // A quote and a plain parenthesis: closed, gone over, taken back whole.
+  await page.keyboard.type('Bana "gel" dedi (sanırım) dün');
+  await page.keyboard.type(" (");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.type("gece. Ada'nın sesi.");
+  await page.keyboard.press("Enter");
+  // (( within what is said; Enter from inside it still gives the turn.
+  await page.keyboard.type("((gülerek) Hayır. ((susar");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Tamam.");
+  // Twice Enter, and ( on the empty line: a direction of its own.
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("(Kapı kapanır.");
+  await expect(page.locator(".cm-b-direction", { hasText: "Kapı kapanır." })).toHaveText("(Kapı kapanır.)");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("(");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.type("BARAN:");
+  await page.keyboard.type(" Son söz.");
+  await saved(page, path, "Son söz.");
+  const text = onDisk(path);
+  expect(text).toContain('\\ad Bana "gel" dedi (sanırım) dün gece. Ada\'nın sesi.\n');
+  expect(text).toContain("\\ba \\ic{gülerek} Hayır. \\ic{susar}\n\\ad Tamam.\n");
+  expect(text).toContain("\\action{Kapı kapanır.}\n");
+});

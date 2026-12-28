@@ -36,8 +36,12 @@ uzunlukları kadar çizer; oradaki ada tıklayınca o kişinin kendi sayfası a�
 | `SELİN:` satır başında | SELİN'in repliği, adın herhangi bir biçimiyle |
 | Replikten sonra Enter | Cevap verenin repliği |
 | Replik başında Tab | Başka bir konuşan |
+| `(` boş satırda | Yönerge, `\action{…}` |
 | `((` | Replik içinde yönerge, `\ic{…}` |
 | Satır başında Ctrl+V | Dışarıdan yapıştırılan taslak: `AD: …` replik, `(…)` yönerge, `#…` başlık olur |
+
+Açılan parantez ve tırnak kendiliğinden kapanır. Kapayanı yazınca üstünden geçilir,
+boşken Backspace ikisini de siler, seçili sözün etrafına konur.
 
 Replik, altındaki satırlara boş satıra kadar devam eder; her kaynak satırı
 baskıda da kendi satırıdır. Bu yüzden şiir ve şarkı için ek bir şey gerekmez.
@@ -80,8 +84,9 @@ genişliği vardır.
 
 ## Tuşlar
 
-Tablette Tab yoktur: konuşanın adına dokun, bir daha dokununca konuşan değişir.
-Gerisi **Daha**'dadır.
+Tablette ve telefonda klavyenin üstünde bir yazı çubuğu durur: kimin konuşacağı (önce
+sahnedekiler), **Yönerge** ve **Sahne**. Konuşanın adına iki kez dokunmak da
+konuşanı değiştirir. Gerisi **Daha**'dadır.
 
 | Tuş | |
 |---|---|

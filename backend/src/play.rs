@@ -328,9 +328,9 @@ pub fn example(cfg: &Config) -> anyhow::Result<PathBuf> {
     templates::copy_example(&cfg.plays_dir())
 }
 
-/// The rehearsal, copied into the plays folder.
-pub fn rehearsal(cfg: &Config, phone: bool) -> anyhow::Result<PathBuf> {
-    templates::copy_rehearsal(&cfg.plays_dir(), lang_of(cfg), phone)
+/// The rehearsal in the plays folder: the one left unfinished, or a new one.
+pub fn rehearsal(cfg: &Config) -> anyhow::Result<PathBuf> {
+    templates::copy_rehearsal(&cfg.plays_dir(), lang_of(cfg), &cfg.author)
 }
 
 /// The play being written.
