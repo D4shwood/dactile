@@ -8,7 +8,14 @@ import { join } from "node:path";
 import { sheet, test, type Site } from "./site";
 
 const plays = (site: Site) => join(site.home, "people/ada/plays");
-const inFile = (path: string) => (existsSync(path) ? execFileSync("unzip", ["-p", path, "play.txt"]).toString() : "");
+/// Nothing while the file is taking its title's name.
+const inFile = (path: string) => {
+  try {
+    return existsSync(path) ? execFileSync("unzip", ["-p", path, "play.txt"], { stdio: ["ignore", "pipe", "ignore"] }).toString() : "";
+  } catch {
+    return "";
+  }
+};
 const ghosts = (page: Page) => page.locator(".cm-ghost").allTextContents();
 
 async function begin(site: Site) {
@@ -264,7 +271,7 @@ test("the cover's form writes the page's own lines, and its look goes into the f
     const path = readdirSync(plays(site), { recursive: true }).map(String).find((n) => n.endsWith(".dakt"));
     return path ? join(plays(site), path) : "";
   };
-  await expect.poll(() => inFile(file())).toContain("Kar Masalı\nYazan: Ada Yıldız\nDüzenleyen: Baran Denizel\n");
+  await expect.poll(() => (file().includes("kar-masali") ? inFile(file()) : "")).toContain("Kar Masalı\nYazan: Ada Yıldız\nDüzenleyen: Baran Denizel\n");
   expect(execFileSync("unzip", ["-p", file(), "play.toml"]).toString()).toContain("contents = true");
 });
 
