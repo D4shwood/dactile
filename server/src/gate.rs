@@ -288,6 +288,21 @@ pub fn router(gate: Shared, web: Option<PathBuf>) -> Router {
         ),
         None => app,
     }
+    .layer(axum::middleware::map_response(newest))
+}
+
+/// A page is asked for again each time it is opened: a browser keeping its
+/// own would go on showing the Dactile from before the site was updated.
+/// What the page names has its version in its name, and is kept.
+async fn newest(mut r: Response) -> Response {
+    let h = r.headers_mut();
+    let page = h
+        .get(header::CONTENT_TYPE)
+        .is_some_and(|k| k.as_bytes().starts_with(b"text/html"));
+    if page && !h.contains_key(header::CACHE_CONTROL) {
+        h.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
+    }
+    r
 }
 
 /// Only a signed-in browser of someone still on the list gets through, and
