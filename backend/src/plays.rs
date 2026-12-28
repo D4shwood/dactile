@@ -2,11 +2,12 @@
 //! name, the trash and back.
 
 use dactile::config::{Config, tilde};
+use dactile::dakt::{EXTENSION, disk};
 use dactile::lang;
 use dactile::library::{self, Play};
 use dactile::outputs;
 use dactile::trash::{self, Moved};
-use dactile::{file, info, sidecar::Sidecar, tex};
+use dactile::{file, sidecar::Sidecar};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -128,12 +129,10 @@ pub fn copy_start(title: &str) -> Start {
 }
 
 pub fn rename_start(path: &Path) -> Start {
-    let raw = file::read(path)
-        .ok()
-        .and_then(|t| info::get(&t, "title"))
-        .unwrap_or_default();
     Start {
-        title: tex::unescape_text(&raw),
+        title: file::read(path)
+            .map(|t| library::on_cover(&t, "title"))
+            .unwrap_or_default(),
         draft: String::new(),
         file: path
             .file_name()
@@ -155,11 +154,10 @@ fn beside(src: &Path, name: &str) -> Result<PathBuf, String> {
         )
         .into());
     }
-    let name = match name.ends_with(".tex") {
-        true => name.to_string(),
-        false => format!("{name}.tex"),
-    };
-    Ok(src.with_file_name(name))
+    // Whatever is typed, the play stays in the format it is in.
+    let stem = library::stem_and_format(name).0;
+    let ext = if disk::is(src) { EXTENSION } else { "tex" };
+    Ok(src.with_file_name(format!("{stem}.{ext}")))
 }
 
 fn taken(path: &Path) -> String {
@@ -221,7 +219,7 @@ pub fn make(
     }
     let text = file::read(src).map_err(|e| format!("{e:#}"))?;
     let text = library::derive(&text, title, draft.map(str::trim));
-    file::write_atomic(&path, &text).map_err(|e| format!("{e:#}"))?;
+    library::write_from(src, &path, &text).map_err(|e| format!("{e:#}"))?;
     let mut side = Sidecar::load(src).unwrap_or_default();
     side.parent = draft
         .and(src.file_name())
@@ -252,9 +250,8 @@ pub fn rename(from: &Path, title: &str, name: &str, cfg: &mut Config) -> Result<
         keep(cfg);
     }
     let text = file::read(&to).map_err(|e| format!("{e:#}"))?;
-    let old = info::get(&text, "title").unwrap_or_default();
-    if tex::unescape_text(&old) != title {
-        file::write_atomic(&to, &library::derive(&text, Some(title), None))
+    if library::on_cover(&text, "title") != title {
+        file::write_play(&to, &library::derive(&text, Some(title), None))
             .map_err(|e| format!("{e:#}"))?;
     }
     Ok(to)
@@ -312,6 +309,40 @@ mod tests {
     use super::*;
 
     const PLAY: &str = include_str!("../../examples/ornek-oyun.tex");
+
+    #[test]
+    fn a_new_plays_drafts_and_copies_hold_all_it_does() {
+        let dir = std::env::temp_dir().join(format!("dactile-dakt-copies-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let src = dir.join("kar.dakt");
+        let text = "Kar\nYazan: Ada Yıldız\n\nKişiler:\nADA\n\n# \n## Köy\nADA: Kar.\n";
+        disk::change(&src, |p| {
+            p.text = text.into();
+            p.data.look.clean = true;
+            Ok(())
+        })
+        .unwrap();
+        let mut cfg = Config {
+            plays_dir: dir.display().to_string(),
+            ..Config::default()
+        };
+        assert_eq!(fork_start(&src, None, "").file, "kar-0.2.dakt");
+        let draft = make(&src, None, Some("0.2"), "kar-0.2.dakt", &mut cfg).unwrap();
+        let pack = disk::load(&draft).unwrap();
+        assert_eq!(library::on_cover(&pack.text, "draft"), "0.2");
+        assert!(pack.data.look.clean);
+        assert_eq!(pack.data.play.parent.as_deref(), Some("kar.dakt"));
+        // Whatever ending is typed, it is the format it was.
+        let copy = make(&src, Some("Kar (kopya)"), None, "kar-kopya.tex", &mut cfg).unwrap();
+        assert!(copy.ends_with("kar-kopya/kar-kopya.dakt"), "{copy:?}");
+        assert_eq!(rename_start(&copy).title, "Kar (kopya)");
+        let moved = rename(&src, "Kar Masalı", "kar-masali", &mut cfg).unwrap();
+        assert!(moved.ends_with("kar-masali.dakt") && !src.exists());
+        let pack = disk::load(&moved).unwrap();
+        assert_eq!(pack.text, text.replacen("Kar", "Kar Masalı", 1));
+        assert!(pack.data.look.clean);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn where_things_are() {

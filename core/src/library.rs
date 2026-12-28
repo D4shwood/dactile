@@ -255,20 +255,46 @@ pub fn fork_name(src: &Path, draft: &str) -> String {
     // Without an earlier draft's number at its end.
     let base = draft_base(&stem).to_string();
     let draft = draft_tag(draft);
-    if draft.is_empty() {
-        format!("{base}-2.tex")
+    let ext = if disk::is(src) {
+        crate::dakt::EXTENSION
     } else {
-        format!("{base}-{draft}.tex")
+        "tex"
+    };
+    if draft.is_empty() {
+        format!("{base}-2.{ext}")
+    } else {
+        format!("{base}-{draft}.{ext}")
     }
+}
+
+/// A play made from the one at `src`, with `text` in it; a `.dakt` takes
+/// along all else its file holds.
+pub fn write_from(src: &Path, to: &Path, text: &str) -> anyhow::Result<()> {
+    if !disk::is(src) {
+        return crate::file::write_atomic(to, text);
+    }
+    let mut pack = disk::load(src)?;
+    pack.set_text(text);
+    crate::file::write_atomic_bytes(to, &pack.write()?)
+}
+
+/// What a play's cover says in `field` ("title", "draft"), without marks.
+pub fn on_cover(text: &str, field: &str) -> String {
+    if !crate::dakt::is_text(text) {
+        return crate::tex::unescape_text(&info::get(text, field).unwrap_or_default());
+    }
+    let play = crate::dakt::read(text);
+    let said = play.field(text, field).unwrap_or_default();
+    crate::dakt::plain(said.lines().next().unwrap_or_default())
 }
 
 /// The play as it is now, kept as a draft of it next to it: the same text
 /// under `play-0.2.tex` (its draft number), its cards and words along.
 pub fn keep_draft(play: &Path, text: &str) -> anyhow::Result<PathBuf> {
-    let draft = info::get(text, "draft").unwrap_or_default();
+    let draft = on_cover(text, "draft");
     let dir = play.parent().map(Path::to_path_buf).unwrap_or_default();
-    let path = free_path(&dir, &fork_name(play, &crate::tex::unescape_text(&draft)));
-    crate::file::write_atomic(&path, text)?;
+    let path = free_path(&dir, &fork_name(play, &draft));
+    write_from(play, &path, text)?;
     let mut side = crate::sidecar::Sidecar::load(play).unwrap_or_default();
     side.parent = play.file_name().map(|n| n.to_string_lossy().to_string());
     side.save(&path)?;
@@ -542,8 +568,13 @@ pub fn follow_title(
 /// form and get escaped here.
 pub fn derive(text: &str, title: Option<&str>, draft: Option<&str>) -> String {
     let mut t = text.to_string();
+    let new = crate::dakt::is_text(text);
     for (cmd, v) in [("title", title), ("draft", draft)] {
         if let Some(v) = v
+            && new
+        {
+            t = crate::dakt::set_field(&t, cmd, v);
+        } else if let Some(v) = v
             && let Some(e) = info::set(&t, cmd, &crate::tex::escape_text(v))
         {
             t = crate::tex::apply(&t, &[e]);
@@ -579,7 +610,7 @@ pub fn next_draft(d: &str, today: &str) -> String {
 }
 
 /// A play's file name in two: its stem, and the format it is in.
-fn stem_and_format(name: &str) -> (&str, &str) {
+pub fn stem_and_format(name: &str) -> (&str, &str) {
     for ext in ["tex", crate::dakt::EXTENSION] {
         if let Some(stem) = name.strip_suffix(ext).and_then(|s| s.strip_suffix('.')) {
             return (stem, ext);

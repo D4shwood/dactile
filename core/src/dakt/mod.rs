@@ -32,6 +32,7 @@
 //! the block above it whatever it starts with. `\` before a mark makes it a
 //! letter. Only who is in the cast list speaks: `Not: kar yağacak` is prose.
 
+mod cover;
 pub mod disk;
 mod from_tex;
 mod inline;
@@ -39,6 +40,7 @@ mod pack;
 mod read;
 mod to_tex;
 
+pub use cover::set_field;
 pub use from_tex::{Converted, from_tex};
 pub use inline::{Inline, Piece, inline, plain};
 pub use pack::{Data, EXTENSION, Pack, Tied};
