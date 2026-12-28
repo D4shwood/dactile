@@ -618,7 +618,7 @@ fn change(cfg: &mut Config, key: &str, value: &serde_json::Value) -> anyhow::Res
         "night_theme" => cfg.night_theme = value.as_str().unwrap_or("").to_string(),
         "app_font" => cfg.app_font = one_of(value, &["sans", "literata"]),
         "names" => cfg.names = one_of(value, &["side", "top"]),
-        "board" => cfg.board = one_of(value, &["cork", "plain"]),
+        "board" => cfg.board = one_of(value, &["plain", "cork"]),
         "ribbon_height" => cfg.ribbon_height = value.as_u64().unwrap_or(0).min(400) as u16,
         "pdf_width" => cfg.pdf_width = value.as_u64().unwrap_or(0).min(4000) as u16,
         "cover_last" => {

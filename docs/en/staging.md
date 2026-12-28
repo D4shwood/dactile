@@ -2,11 +2,11 @@
 
 Once the play is written, Dactile helps with rehearsals too.
 
-## The corkboard
+## The board
 
-**Ctrl+G** opens the corkboard: each scene a card on its pin.
+**Ctrl+G** opens the board: each scene a card.
 
-![The corkboard](../board.png)
+![The board](../board.png)
 
 - Drag a card anywhere. The play's order stays as it is; to move a scene in the
   play, drag it in the list beside the writing.
@@ -15,7 +15,7 @@ Once the play is written, Dactile helps with rehearsals too.
 - Double-click an empty place, or press **+ Note**, for a note of your own.
 - Click a pin for the scene's colour and summary. A summary is never printed.
 - Double-click a card to go to its scene.
-- **Plain** is the same board without the cork.
+- **Cork** is the same board on a cork wall, with pins and strings.
 
 ## Casting
 

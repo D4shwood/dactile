@@ -457,7 +457,7 @@
           </button>
         {/each}
       </div>
-      <h3>{l("Kişiler", "People")}</h3>
+      <h3>{l("Karakterler", "Characters")}</h3>
       {#if s.people.length === 0}
         <p class="muted">{l("Hiç konuşmacı bulunamadı; metin düz paragraf olarak gelecek.", "No speakers found; the text comes in as plain paragraphs.")}</p>
       {:else}
@@ -483,7 +483,7 @@
                       <button onclick={() => edit({ kind: "unmerge", i })}>{l("Ayır", "Split")}</button>
                     {:else}
                       <select
-                        title={l("Aynı kişi: repliklerini ona ver", "The same person: give their lines to")}
+                        title={l("Aynı karakter: repliklerini ona ver", "The same person: give their lines to")}
                         onchange={(e) => edit({ kind: "merge", from: i, into: Number(e.currentTarget.value) })}
                       >
                         <option value="" selected disabled>{l("Birleştir…", "Merge…")}</option>

@@ -215,7 +215,7 @@
         <p class="muted">…</p>
       {:else if r.roles.length === 0}
         <p class="muted">{l("Henüz kimse yok.", "Nobody here yet.")}</p>
-        {#if !readOnly}<button onclick={add}>{l("Yeni kişi", "New character")}</button>{/if}
+        {#if !readOnly}<button onclick={add}>{l("Yeni karakter", "New character")}</button>{/if}
       {:else}
         <Chart
           bind:this={chart}
@@ -238,13 +238,13 @@
           {#snippet rest()}
         <p class="muted">
           {l(
-            "Sahneler uzunluklarınca geniş. Dolu çubuk konuşur, ince çizgi sahnededir ama konuşmaz.",
-            "Each scene is as wide as it is long. A full bar speaks; a thin line is on stage, silent.",
+            "Her sütun bir sahne, uzunluğu kadar geniş. Dolu çubuk o sahnede konuşur, ince çizgi sahnededir ama susar.",
+            "Each column is a scene, as wide as it is long. A full bar speaks in it; a thin line is on stage, silent.",
           )}
           {r!.play}
         </p>
         {#if !readOnly}
-          <div class="out"><button onclick={add}>{l("Yeni kişi", "New character")}</button></div>
+          <div class="out"><button onclick={add}>{l("Yeni karakter", "New character")}</button></div>
         {/if}
         <div class="out">
           <span>{l("Dağıtım", "Casting")}:</span>

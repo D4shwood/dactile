@@ -31,6 +31,7 @@
   import TopLine from "./TopLine.svelte";
   import { drag as dragPointer } from "./pointer";
   import Keys from "./Keys.svelte";
+  import KeyList from "./KeyList.svelte";
   import Guide from "./Guide.svelte";
   import SceneList from "./SceneList.svelte";
   import SceneNav from "./SceneNav.svelte";
@@ -704,11 +705,6 @@
       case "names":
         look.set("names", look.settings.names === "top" ? "side" : "top");
         break;
-      case "classic":
-        look.set("screen", "classic");
-        // One scene on show: the old look folds the others instead.
-        if (focused) void refocus();
-        break;
       case "text":
         // Back to the page from whatever covers it.
         board = casting = false;
@@ -778,7 +774,12 @@
         unwrapSelection(view);
         break;
       case "keys":
-        help = "keys";
+        if (!modern) help = "keys";
+        else {
+          side = side === "keys" ? "" : "keys";
+          notes.show();
+          keepCursor();
+        }
         break;
       case "about":
         help = "about";
@@ -1190,7 +1191,7 @@
     />
   {/if}
 
-  <main class={["body", { split: side !== "" || (backstage && modern), noted: modern && (backstage || ["notes", "cover", "look"].includes(side)) }]} style={side === "pdf" && pdfShown && !(backstage && modern) ? `--pdf-col:${pdfShown}px` : ""}>
+  <main class={["body", { split: side !== "" || (backstage && modern), noted: modern && (backstage || ["notes", "cover", "look", "keys"].includes(side)) }]} style={side === "pdf" && pdfShown && !(backstage && modern) ? `--pdf-col:${pdfShown}px` : ""}>
     <div class={["left", { listed: listed && sceneList, railed: listed && !sceneList, mapped }]} style:--list-w="{sceneListWidth || 220}px">
       {#if listed}
         <SceneList
@@ -1298,6 +1299,10 @@
       </aside>
     {:else if side === "guide"}
       <Guide {tr} close={() => (side = "")} />
+    {:else if side === "keys"}
+      <SidePanel {tr} title={l("Tuşlar", "Keys")} close={() => key("keys")}>
+        <KeyList {tr} all={() => key("commands")} />
+      </SidePanel>
     {:else if side === "look" && modern}
       <SidePanel {tr} title={l("Görünüm", "Look")} close={() => key("look")}>
         <LookLines {tr} look={look.settings} set={look.set} />
@@ -1487,7 +1492,7 @@
           <Keys {tr} close={() => (help = "")} />
         {:else}
           <h2>Dactile</h2>
-          <p>{l("Tiyatro oyunu yazmak için masaüstü uygulaması. Terminal sürümü: Dactile Light.", "A desktop app for writing stage plays. The terminal one: Dactile Light.")}</p>
+          <p>{l("Tiyatro oyunu yazmak için bir uygulama.", "An app for writing stage plays.")}</p>
           <p class="muted">{version} · GPL-3.0-or-later</p>
         {/if}
       </div>

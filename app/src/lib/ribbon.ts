@@ -106,7 +106,7 @@ export const TABS: Tab[] = [
       ]),
       g("Kişi", "People", [
         b("Karakter", "Character", "☺", "", k("new-character")),
-        b("Kişiler", "Cast", "⁂", "Ctrl+O", k("cast")),
+        b("Karakterler", "Cast", "⁂", "Ctrl+O", k("cast")),
       ]),
       g("Bölüm", "Sections", [
         b("Önsöz", "Preface", "¶", "#önsöz", ins("#önsöz\n\n‸")),
@@ -153,8 +153,8 @@ export const TABS: Tab[] = [
     en: "Play",
     tip: ["O", "P"],
     groups: [
-      g("Kişiler", "Cast", [
-        b("Kişiler", "Cast", "⁂", "Ctrl+O", k("cast")),
+      g("Karakterler", "Cast", [
+        b("Karakterler", "Cast", "⁂", "Ctrl+O", k("cast")),
         b("Yeni karakter", "New character", "☺", "", k("new-character")),
       ]),
       g("Sahneler", "Scenes", [

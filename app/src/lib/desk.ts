@@ -2,7 +2,7 @@ import type { EditorView } from "@codemirror/view";
 import type { Live } from "./live";
 
 /// What stands beside the page.
-export type Side = "" | "pdf" | "notes" | "cast" | "files" | "look" | "guide" | "cover";
+export type Side = "" | "pdf" | "notes" | "cast" | "files" | "look" | "guide" | "cover" | "keys";
 
 /// The writer around one of its parts (the notes, the cast, the cover):
 /// what such a part reads of it and does through it.

@@ -58,7 +58,7 @@ Who appears in a scene gathers under its heading by itself.
 
 ## The screen
 
-Along the top are the play's parts (**Text**, **Corkboard**, **Characters**) and what
+Along the top are the play's parts (**Text**, **Board**, **Characters**) and what
 is used while writing. **More**, or Alt alone, has every command, with a search.
 
 The scenes stand on the left, and again as a strip down the right where each is as
@@ -76,24 +76,20 @@ tries it), Noto Sans or Literata, and the text's size, spacing and width.
 
 **F7** is the A4 page view: sheets break where the PDF breaks.
 
-The look Dactile had before, with its ribbon, is still there: **More › Back to the
-old look**, or the end of the settings. The way back is in its settings, "Switch to
-the new look".
-
 ## Keys
 
 | Key | |
 |---|---|
 | Ctrl+S | Save (it saves by itself anyway) |
 | Alt, Ctrl+P | Every command |
-| F1 | The keys |
+| F1 | The keys worth knowing |
 | F2 | All of the source |
 | F3, F4, F8 | Typewriter, one scene, dim the rest |
 | F5, F12 | Build the PDF; the PDF beside the writing |
 | F6, F7 | Day and night, page view |
 | F9 | Characters and casting |
 | Ctrl+F | Find and replace |
-| Ctrl+G | The corkboard |
+| Ctrl+G | The board |
 | Ctrl+K | Characters and commands |
 | Ctrl+N, Alt+N | Notes; a note on the selection |
 | Ctrl+O | The cast |

@@ -54,7 +54,7 @@
 
 <aside class="cast ui-panel">
   <div class="ui-panel-head">
-    <strong>{l("Kişiler", "Cast")}</strong>
+    <strong>{l("Karakterler", "Cast")}</strong>
     <span class="muted">{people.length}</span>
     <span class="grow"></span>
     <button class="ui-btn ghost icon" title={l("Yeni karakter", "New character")} onclick={add}>✚</button>
@@ -156,7 +156,7 @@
     {/each}
   </div>
   <label class="others ui-label">
-    {l("Diğer kişiler", "Others")}
+    {l("Diğer karakterler", "Others")}
     <textarea
       class="ui-field"
       rows="2"

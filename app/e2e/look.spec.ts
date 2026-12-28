@@ -64,15 +64,15 @@ test("the new look writes, and every command is under More", async ({ site }) =>
 
   await page.getByRole("button", { name: "Ad üstte" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-names", "top");
-  await page.getByRole("button", { name: "Mantar pano" }).click();
+  await page.getByRole("button", { name: "Pano", exact: true }).click();
   await expect(page.locator(".board .card").first()).toBeVisible();
-  await page.getByRole("button", { name: "Kişiler", exact: true }).click();
+  await page.getByRole("button", { name: "Karakterler", exact: true }).click();
   await expect(page.locator(".board")).toHaveCount(0);
   // Back on the page, the keyboard is the play's again.
   for (const back of [() => page.getByRole("button", { name: "Metin" }).click(), () => page.keyboard.press("Control+g")]) {
     await back();
     await expect(sheet(page)).toBeFocused();
-    await page.getByRole("button", { name: "Mantar pano" }).click();
+    await page.getByRole("button", { name: "Pano", exact: true }).click();
     await expect(sheet(page)).toBeHidden();
   }
   await page.getByRole("button", { name: "Metin" }).click();
@@ -80,12 +80,21 @@ test("the new look writes, and every command is under More", async ({ site }) =>
   await page.getByRole("button", { name: "Gündüz" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-mode", "light");
 
-  // And the old look is one press away, over an open Find too.
+  // The keys worth knowing stand beside the page, and the rest a press away.
+  await page.keyboard.press("F1");
+  const keys = page.getByRole("complementary", { name: "Tuşlar" });
+  await expect(keys).toContainText("Sırayı öteki konuşana verir");
+  await keys.getByRole("button", { name: "Daha'yı aç" }).click();
+  await expect(page.getByPlaceholder("Komut ara")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("F1");
+  await expect(keys).toHaveCount(0);
+
+  // More opens over an open Find too, and says nothing of the old look.
   await page.getByRole("button", { name: "Bul", exact: true }).click();
   await page.getByRole("button", { name: "Daha" }).click();
   await page.getByRole("button", { name: "Soldur" }).click({ trial: true });
-  await page.getByRole("button", { name: "Eski görünüme dön" }).click();
-  await expect(page.getByRole("button", { name: "⌂" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /[Ee]ski görünüm/ })).toHaveCount(0);
 });
 
 const SCENES = String.raw`\begin{document}
@@ -328,7 +337,7 @@ test("the corkboard keeps cards, notes and threads where they are hung", async (
   await wear(page, { tone: "night" });
   const board = async () => {
     await page.getByRole("button", { name: /Kar Masalı.*Yazmaya devam/ }).click();
-    await page.getByRole("button", { name: "Mantar pano" }).click();
+    await page.getByRole("button", { name: "Pano", exact: true }).click();
   };
   await board();
   const card = (title: string) => page.locator(".board .card", { hasText: title });
@@ -346,6 +355,9 @@ test("the corkboard keeps cards, notes and threads where they are hung", async (
     await page.mouse.up();
   };
   const order = () => [...onDisk(path).matchAll(/^#sahne (\S+)/gm)].map((m) => m[1]);
+  // Plain until cork is asked for.
+  await expect(page.locator(".board")).toHaveClass(/plain/);
+  await page.getByRole("button", { name: "Mantar", exact: true }).click();
   await expect(page.locator(".board")).toHaveClass(/cork/);
   await expect(page.locator(".board .card b")).toHaveText(["1. Ev", "2. Bahçe", "3. Yol"]);
   await expect(card("Bahçe")).toContainText("Kısa bir söz.");
@@ -424,7 +436,7 @@ test("a thread on the corkboard is pulled by hand and swings back", async ({ sit
   const page = await site.enter("ada");
   await wear(page, { tone: "day" });
   await page.getByRole("button", { name: /Kar Masalı.*Yazmaya devam/ }).click();
-  await page.getByRole("button", { name: "Mantar pano" }).click();
+  await page.getByRole("button", { name: "Pano", exact: true }).click();
   const middle = async (l: Locator) => {
     const b = (await l.boundingBox())!;
     return [b.x + b.width / 2, b.y + b.height / 2] as const;
@@ -472,7 +484,7 @@ test("the characters stand against the scenes, as long as those run", async ({ s
   const page = await site.enter("ada");
   await wear(page, { tone: "day" });
   await page.getByRole("button", { name: /Kar Masalı.*Yazmaya devam/ }).click();
-  await page.getByRole("button", { name: "Kişiler", exact: true }).click();
+  await page.getByRole("button", { name: "Karakterler", exact: true }).click();
   const chart = page.getByRole("table");
   const row = (name: string) => chart.getByRole("row").filter({ has: page.getByRole("rowheader", { name }) });
   const wide = await Promise.all([1, 2].map(async (i) => (await chart.getByRole("columnheader").nth(i).boundingBox())!.width));
@@ -486,7 +498,7 @@ test("the characters stand against the scenes, as long as those run", async ({ s
   await page.keyboard.press("Enter");
   await expect(page.locator(".castings .chip")).toHaveText("A");
   await page.getByRole("button", { name: "Metin" }).click();
-  await page.getByRole("button", { name: "Kişiler", exact: true }).click();
+  await page.getByRole("button", { name: "Karakterler", exact: true }).click();
   await expect(row("ADA").getByRole("combobox")).toHaveValue("Deniz Kaya");
   await chart.getByRole("button", { name: /Bahçe/ }).click();
   await expect(page.locator(".row.scene").nth(1)).toHaveClass(/ on/);
@@ -498,7 +510,7 @@ test("a character's page opens from the chart and stays beside the play", async 
   const page = await site.enter("ada");
   await wear(page, { tone: "day" });
   await page.getByRole("button", { name: /Kar Masalı.*Yazmaya devam/ }).click();
-  await page.getByRole("button", { name: "Kişiler", exact: true }).click();
+  await page.getByRole("button", { name: "Karakterler", exact: true }).click();
   const names = page.getByRole("table").getByRole("rowheader");
   const all = await names.count();
   await page.getByRole("button", { name: "ADA", exact: true }).click();
@@ -550,7 +562,7 @@ test("a role is learnt with the buttons as with the keys", async ({ site }) => {
   const page = await site.enter("ada");
   await wear(page, { tone: "day" });
   await page.getByRole("button", { name: /Kar Masalı.*Yazmaya devam/ }).click();
-  await page.getByRole("button", { name: "Kişiler", exact: true }).click();
+  await page.getByRole("button", { name: "Karakterler", exact: true }).click();
   await page.getByRole("button", { name: "Ezberle" }).first().click();
   const asked = page.locator(".memo .asked");
   await expect(asked).not.toContainText("Kapıyı kim");
@@ -706,11 +718,6 @@ test("the settings are kept as they are changed, on the start screen and beside 
   await expect.poll(() => style(page, "--page-size")).toBe(`${size + 1}px`);
   await beside.getByRole("button", { name: "Kapat" }).click();
   await expect(beside).toHaveCount(0);
-
-  await page.reload();
-  await page.getByRole("button", { name: "Ayarlar" }).click();
-  await page.getByRole("button", { name: "Eskisine dön" }).click();
-  await expect(page.getByLabel(/Yeni görünüme geç/)).not.toBeChecked();
 });
 
 test("someone with no plays learns it inside the rehearsal", async ({ site }) => {

@@ -687,8 +687,8 @@
     {#if !locked}<button class="add" onclick={pinHere}>+ {l("Not", "Note")}</button>{/if}
     <span class="hint" role="status">{hint}</span>
     <div class="looks" role="group" aria-label={l("Panonun görünüşü", "How the board looks")}>
-      <button aria-pressed={cork} onclick={() => wear("cork")}>{l("Mantar", "Cork")}</button>
       <button aria-pressed={!cork} onclick={() => wear("plain")}>{l("Sade", "Plain")}</button>
+      <button aria-pressed={cork} onclick={() => wear("cork")}>{l("Mantar", "Cork")}</button>
     </div>
   </div>
   <div class="place">

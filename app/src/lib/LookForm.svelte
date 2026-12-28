@@ -36,7 +36,7 @@
 
   <label class="check">
     <input type="checkbox" checked={look.character_colors !== false} onchange={(e) => set("character_colors", e.currentTarget.checked)} />
-    {l("Her kişinin adı kendi renginde", "Each character's name in a colour of its own")}
+    {l("Her karakterin adı kendi renginde", "Each character's name in a colour of its own")}
   </label>
 
   <label class="field">

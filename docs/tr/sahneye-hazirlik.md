@@ -2,11 +2,11 @@
 
 Oyun bitince Dactile provaya da hazırlar.
 
-## Mantar pano
+## Pano
 
-**Ctrl+G** mantar panoyu açar: her sahne raptiyesinde bir karttır.
+**Ctrl+G** panoyu açar: her sahne bir karttır.
 
-![Mantar pano](../board.png)
+![Pano](../board.png)
 
 - Kartı istediğin yere sürükle. Oyundaki sıra değişmez; sahneyi oyunda taşımak için
   yazının yanındaki listede sürükle.
@@ -15,12 +15,12 @@ Oyun bitince Dactile provaya da hazırlar.
 - Boş yere çift tıklamak ya da **+ Not** kendi notunu asar.
 - Raptiyeye tıklayınca sahnenin rengi ve özeti gelir. Özet PDF'e girmez.
 - Karta çift tıklamak sahneye götürür.
-- **Sade** aynı panonun mantarsız hâlidir.
+- **Mantar** aynı panonun mantarlı, raptiyeli hâlidir.
 
 ## Dağıtım
 
-**F9** ya da **Kişiler** kimin hangi sahnede olduğunu gösterir: sahneler
-uzunluklarınca geniştir, dolu çubuk konuşur, ince çizgi sahnededir ama konuşmaz.
+**F9** ya da **Karakterler** kimin hangi sahnede olduğunu gösterir: sahneler
+uzunluklarınca geniştir, dolu çubuk konuşur, ince çizgi sahnededir ama susar.
 
 - Oyuncuyu kişinin adının altına yaz. Bir oyunun A ve B gibi birden çok dağıtımı
   olabilir.
@@ -31,7 +31,7 @@ Oyuncu adları oyunun PDF'inde asla görünmez.
 
 ## Oyuncu kopyaları
 
-**Kişiler**'deki **Oyuncu kopyaları** her oyuncuya ayrı PDF üretir (`oyun-kopyalar/` klasörüne):
+**Karakterler**'deki **Oyuncu kopyaları** her oyuncuya ayrı PDF üretir (`oyun-kopyalar/` klasörüne):
 
 | | |
 |---|---|

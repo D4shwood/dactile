@@ -103,8 +103,8 @@
   <button class="play" title={l("Bütün oyunlar", "All the plays")} onclick={() => key("home")}>{name}{dirty ? " *" : ""}</button>
   <nav class="places" aria-label={l("Oyunun bölümleri", "The play's parts")}>
     <button aria-current={section === "text"} onclick={() => key("text")}>{l("Metin", "Text")}</button>
-    <button aria-current={section === "board"} onclick={() => section !== "board" && key("board")}>{l("Mantar pano", "Corkboard")}</button>
-    <button aria-current={section === "casting"} onclick={() => section !== "casting" && key("casting")}>{l("Kişiler", "Characters")}</button>
+    <button aria-current={section === "board"} onclick={() => section !== "board" && key("board")}>{l("Pano", "Board")}</button>
+    <button aria-current={section === "casting"} onclick={() => section !== "casting" && key("casting")}>{l("Karakterler", "Characters")}</button>
   </nav>
   <div class="tools">
     {#if section === "text"}
@@ -146,7 +146,6 @@
         </div>
         <footer>
           <button onclick={() => ((open = false), file())}>{l("Oyunun bilgisi", "About the play")}</button>
-          <button onclick={() => key("classic")}>{l("Eski görünüme dön", "Back to the old look")}</button>
         </footer>
       </div>
     {/if}

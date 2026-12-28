@@ -22,10 +22,26 @@
     type SiteLink,
   } from "./site/desk";
 
-  let { tr, open, local = true }: { tr: boolean; open: (path: string) => void; local?: boolean } = $props();
+  let {
+    tr,
+    open,
+    local = true,
+    modern = false,
+    changed,
+  }: {
+    tr: boolean;
+    open: (path: string) => void;
+    local?: boolean;
+    modern?: boolean;
+    /// Whether this computer is linked, as that is found out or changes.
+    changed: (linked: boolean) => void;
+  } = $props();
   const l = (t: string, e: string) => (tr ? t : e);
 
   let link = $state<SiteLink | null>(null);
+  $effect(() => {
+    if (!loading) changed(!!link);
+  });
   let door = $state<SiteDoor | null>(null);
   let home = $state<Pick<Home, "plays" | "projects"> | null>(null);
   /// What went wrong, said in place of the list.
@@ -121,7 +137,7 @@
     s ? new Date(s * 1000).toLocaleDateString(tr ? "tr-TR" : "en-GB", { day: "numeric", month: "short" }) : "";
 </script>
 
-<h1>{l("Sitede", "On the site")}</h1>
+<h1>{modern ? l("Ortak oyunlar", "Shared plays") : l("Sitede", "On the site")}</h1>
 
 {#snippet shelf(title: string, plays: PlayCard[], note: string)}
   <section class="shelf">

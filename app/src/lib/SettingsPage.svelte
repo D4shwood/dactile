@@ -19,6 +19,8 @@
     reload,
     keys,
     rehearse,
+    site,
+    toSite,
   }: {
     tr: boolean;
     settings: Settings;
@@ -31,10 +33,13 @@
     owner: boolean;
     renamed: (name: string) => void;
     reload: () => unknown;
-    /// The keyboard drawn, with what each key does.
+    /// The keys worth knowing.
     keys: () => void;
     /// The play that shows how Dactile is written in; null where no play is kept.
     rehearse: (() => void) | null;
+    /// This computer, to a Dactile site; null where there is nothing to link.
+    site: "linked" | "alone" | null;
+    toSite: () => void;
   } = $props();
 
   const l = (t: string, e: string) => (tr ? t : e);
@@ -109,6 +114,16 @@
     </section>
   {/if}
 
+  {#if site}
+    <section class="help">
+      <h2>{l("Ortak oyunlar", "Shared plays")}</h2>
+      <p>
+        <button type="button" onclick={toSite}>{site === "linked" ? l("Bağlantıya bak", "See the link") : l("Bir siteye bağlan", "Link to a site")}</button>
+        <small>{l("Bir Dactile sitesindeki oyunların ve projelerin bu bilgisayarda da açılır.", "Your plays and projects on a Dactile site open on this computer too.")}</small>
+      </p>
+    </section>
+  {/if}
+
   <section class="help">
     <h2>{l("Yardım", "Help")}</h2>
     <p><button type="button" onclick={keys}>{l("Tuşları göster", "Show the keys")}</button><small>{l("Yazarken F1 de açar.", "F1 does too, while writing.")}</small></p>
@@ -116,11 +131,6 @@
       <p><button type="button" onclick={rehearse}>{l("Tanıtma oyununu aç", "Open the rehearsal")}</button><small>{l("Dactile'ı kısa bir oyunun içinde, yazarak gösterir.", "Shows Dactile inside a short play, by writing.")}</small></p>
     {/if}
   </section>
-
-  <p class="old">
-    {l("Dactile'ın eski görünümü de duruyor.", "Dactile's old look is still here.")}
-    <button type="button" onclick={() => setLook("screen", "classic")}>{l("Eskisine dön", "Go back to it")}</button>
-  </p>
 </div>
 
 <style>
@@ -245,7 +255,6 @@
   }
   /* The account's and the people's forms, plain as the rest. */
   .settings :global(:is(.account, .people) button),
-  .old button,
   .help button {
     padding: 0;
     color: var(--chrome-fg);
@@ -291,12 +300,6 @@
   .error {
     margin: 0;
     color: var(--danger);
-  }
-  .old {
-    margin: 0;
-    padding-top: 24px;
-    color: var(--chrome-muted);
-    border-top: 1px solid var(--chrome-line);
   }
   @media (max-width: 900px) {
     .look {

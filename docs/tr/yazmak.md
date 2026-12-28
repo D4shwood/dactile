@@ -20,11 +20,11 @@ Her kişinin bir adı ve bir kısaltması vardır:
 
 Bütün biçimler için [tiyatro sınıfı](tiyatro-sinifi.md#kişiler) sayfasına bak.
 
-Kişileri kişiler panelinden (**Ctrl+O**) yönetmek daha kolaydır: düzenleme,
-kısaltmayı her yerde değiştirme, sıralama. Üstteki **Kişiler** herkesin sahnelerini
+Kişileri karakterler panelinden (**Ctrl+O**) yönetmek daha kolaydır: düzenleme,
+kısaltmayı her yerde değiştirme, sıralama. Üstteki **Karakterler** herkesin sahnelerini
 uzunlukları kadar çizer; oradaki ada tıklayınca o kişinin kendi sayfası açılır.
 
-![Kişiler](../cast.png)
+![Karakterler](../cast.png)
 
 ## Replik ve yönerge
 
@@ -58,7 +58,7 @@ Sahnede kim varsa başlığının altında kendiliğinden toplanır.
 
 ## Ekran
 
-Üstte oyunun bölümleri (**Metin**, **Mantar pano**, **Kişiler**) ve yazarken
+Üstte oyunun bölümleri (**Metin**, **Pano**, **Karakterler**) ve yazarken
 kullanılanlar durur. **Daha**, ya da tek başına Alt, bütün komutları açar; orada
 arama da var.
 
@@ -78,26 +78,23 @@ genişliği vardır.
 
 **F7** A4 sayfa görünümüdür: sayfalar PDF'in kırıldığı yerde kırılır.
 
-Dactile'ın şeritli eski görünümü de duruyor: **Daha › Eski görünüme dön** ya da
-Ayarlar'ın sonu. Dönüş yolu eski görünümün ayarlarındaki "Yeni görünüme geç".
-
 ## Tuşlar
 
 | Tuş | |
 |---|---|
 | Ctrl+S | Kaydet (kendiliğinden de kaydeder) |
 | Alt, Ctrl+P | Bütün komutlar |
-| F1 | Tuşlar |
+| F1 | En çok kullanılan tuşlar |
 | F2 | Bütün kaynak |
 | F3, F4, F8 | Daktilo, tek sahne, geri kalanı soldur |
 | F5, F12 | PDF derle; PDF yazının yanında |
 | F6, F7 | Gündüz ve gece, sayfa görünümü |
-| F9 | Kişiler ve dağıtım |
+| F9 | Karakterler ve dağıtım |
 | Ctrl+F | Bul ve değiştir |
-| Ctrl+G | Mantar pano |
+| Ctrl+G | Pano |
 | Ctrl+K | Kişi ve komut menüsü |
 | Ctrl+N, Alt+N | Notlar; seçili yere not |
-| Ctrl+O | Kişiler paneli |
+| Ctrl+O | Karakterler paneli |
 | Alt+E | Sahnenin özeti (PDF'e girmez) |
 | Alt+B, Alt+J | Sahneyi imleçte böl; sonrakiyle birleştir |
 | Alt+S | Yazım önerileri |

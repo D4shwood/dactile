@@ -167,9 +167,9 @@
     <div class="line" role="row">
       <div class="name head" role="columnheader">
         {#if open !== null}
-          <button type="button" class="back" onclick={() => show(null)}>{l("Bütün kişiler", "All characters")}</button>
+          <button type="button" class="back" onclick={() => show(null)}>{l("Bütün karakterler", "All characters")}</button>
         {:else}
-          <span class="unseen">{l("Kişi", "Character")}</span>
+          <span class="unseen">{l("Karakter", "Character")}</span>
         {/if}
       </div>
       {#each r.scenes as s, i (i)}
@@ -201,7 +201,9 @@
           <div class="cell" role="cell">
             {#if s.here[j]}
               <i class={{ silent: s.here[j] === 1 }} title={tells(role, s, j, i)}>
-                {#if first[j] === i}<span>{l("ilk kez", "first")}</span>{/if}
+                {#if s.here[j] === 1}
+                  <span class={{ again: first[j] !== i }} aria-hidden="true"><em>{first[j] === i ? l("ilk kez, ", "first, ") : l("sahnede, ", "on stage, ")}</em>{l("susuyor", "silent")}</span>
+                {:else if first[j] === i}<span>{l("ilk kez", "first")}</span>{/if}
                 <span class="unseen">{tells(role, s, j, i)}</span>
               </i>
             {/if}
@@ -423,6 +425,14 @@
     overflow: hidden;
     clip-path: inset(50%);
   }
+  .silent em {
+    font-style: normal;
+  }
+  @container (max-width: 128px) {
+    .silent em {
+      display: none;
+    }
+  }
   /* Too narrow for words: the number alone, and a square for "first". */
   @container (max-width: 62px) {
     .scene span,
@@ -444,6 +454,9 @@
     }
     .silent span:not(.unseen) {
       background: var(--chrome-fg);
+    }
+    .silent .again {
+      display: none;
     }
   }
   @media (max-width: 720px) {

@@ -77,7 +77,7 @@ sözler tek hizada, bulunduğun satır işaretli. Sahneler solda liste, sağda d
 şerit hâlindedir; şeritte her sahne uzunluğu kadar yer tutar, tıklayınca
 oraya gidersin.
 
-- **Metin**, **Mantar pano** ve **Kişiler** oyunun üç bölümüdür.
+- **Metin**, **Pano** ve **Karakterler** oyunun üç bölümüdür.
 - **Daha** (ya da tek başına Alt) bütün komutları açar, aranabilir.
 - **Tek sahne** (F4) ötekileri gizler. **Ad üstte** adları sözün üstüne alır.
 - **Görünüm**'de gündüz ve gece temaları, yazı tipi, boyutu ve genişliği var.
@@ -93,17 +93,14 @@ oraya gidersin.
 | satır başında `SELİN:` | SELİN'in repliği |
 | `((` | replik içinde yönerge, `\ic{…}` |
 
-Mantar panoda sahneler istediğin yere astığın kartlardır; yanlarına kendi
+Panoda sahneler istediğin yere astığın kartlardır; yanlarına kendi
 notlarını asar, raptiyeden raptiyeye ip çekersin. Oyundaki sıra değişmez.
-Kişiler'de herkesin sahneleri uzunlukları kadar çizilir; ada tıklayınca o
+Karakterler'de herkesin sahneleri uzunlukları kadar çizilir; ada tıklayınca o
 kişinin kendi sayfası açılır.
 
-![Mantar pano](docs/board.png)
+![Pano](docs/board.png)
 
-![Kişiler](docs/cast.png)
-
-Dactile'ın şeritli eski görünümü de duruyor: Daha → "Eski görünüme dön" ya da
-Ayarlar'ın sonu.
+![Karakterler](docs/cast.png)
 
 Gerisi kılavuzlarda: [yazmak](docs/tr/yazmak.md), Word, PDF ya da koca bir
 kitabı [içe aktarmak](docs/tr/ice-aktarma.md); pano, dağıtım, oyuncu
@@ -111,7 +108,7 @@ kopyaları ve notlarla [sahneye hazırlık](docs/tr/sahneye-hazirlik.md);
 [sorun giderme](docs/tr/sorun-giderme.md).
 
 Dactile oyunun yanında `oyun.dactile.toml` (kişi sayfaları, sahne özetleri,
-mantar pano, dağıtımlar, yazım denetimi için oyunun kendi kelimeleri),
+pano, dağıtımlar, yazım denetimi için oyunun kendi kelimeleri),
 `oyun.notlar.md` (notlar) ve oyun açıkken `.oyun.tex.dactile-lock` tutar;
 ikinci bir Dactile oyunu salt okunur açar. Eski sürümler
 `~/.local/share/dactile/history` içine gider.

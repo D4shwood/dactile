@@ -80,14 +80,14 @@ in the margin, the speech at one edge, the line you are on marked. The scenes
 stand on the left and again as a strip down the right, each as tall as it is
 long; a click goes there.
 
-- **Text**, **Corkboard** and **Characters** are the play's three parts.
+- **Text**, **Board** and **Characters** are the play's three parts.
 - **More** (or Alt alone) has every command, with a search.
 - **One scene** (F4) hides the others. **Names above** puts the names over
   the speech.
 - **Look** has the themes, by day and by night, and the text's font, size
   and width.
 - **F5** builds the PDF and shows it beside the writing; **F1** shows the
-  keys.
+  keys worth knowing.
 
 | Type | You get |
 |---|---|
@@ -99,25 +99,22 @@ long; a click goes there.
 | `SELİN:` at a line's start | a line for SELİN |
 | `((` | a direction inside a line, `\ic{…}` |
 
-On the corkboard the scenes hang as cards wherever you put them, with notes
+On the board the scenes hang as cards wherever you put them, with notes
 of your own and threads from pin to pin; the play's order stays as it is.
 Under Characters each one's scenes are drawn as long as they run, and a name
 opens that character's own page.
 
-![The corkboard](docs/board.png)
+![The board](docs/board.png)
 
 ![The characters](docs/cast.png)
 
-The look Dactile had before, with its ribbon, is still there: More → "Back to
-the old look", or the end of the settings.
-
 The guides have the rest: [writing](docs/en/writing.md),
 [importing](docs/en/importing.md) a Word file, a PDF or a whole book,
-[getting it staged](docs/en/staging.md) with the corkboard, casting, actors'
+[getting it staged](docs/en/staging.md) with the board, casting, actors'
 copies and notes, and [troubleshooting](docs/en/troubleshooting.md).
 
 Next to a play Dactile keeps `oyun.dactile.toml` (the characters' pages, the
-scenes' summaries, the corkboard, the castings, the play's own words for the
+scenes' summaries, the board, the castings, the play's own words for the
 spell checker), `oyun.notlar.md` (the notes) and, while the play is open,
 `.oyun.tex.dactile-lock`, so a second Dactile opens it read-only. Earlier
 versions go to `~/.local/share/dactile/history`.

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { takesFocus } from "./focusing";
   import Keys from "./Keys.svelte";
+  import KeyList from "./KeyList.svelte";
   // The start screen, as a word processor's "New" page: a column on the
   // left, tiles for a new play along the top, the plays below with a
   // preview of the one picked.
@@ -16,7 +17,7 @@
   import AccountForm from "./AccountForm.svelte";
   import Projects from "./Projects.svelte";
   import SiteShelf from "./SiteShelf.svelte";
-  import { localPlays } from "./site/desk";
+  import { localPlays, siteLink } from "./site/desk";
   import { applyLook, lookSeed, pickLook } from "./look";
   import Plays from "./Plays.svelte";
   import NewPlay from "./NewPlay.svelte";
@@ -42,6 +43,10 @@
     local = v;
     if (!v) section = "site";
   });
+  /// This computer is linked to a site: its plays have a place of their own
+  /// along the top. Until then the settings link it.
+  let linked = $state(false);
+  void siteLink().then((v) => (linked = !!v), () => {});
   const SITE_ONLY: Section[] = ["site", "settings", "keys"];
   let version = $state("");
   void getVersion().then((v) => (version = v));
@@ -430,7 +435,7 @@
     ["home", "Oyunlar", "Plays"],
     ["new", "Yeni oyun", "New play"],
     ["projects", "Projeler", "Projects"],
-    ["site", "Sitede", "On the site"],
+    ["site", "Ortak oyunlar", "Shared plays"],
     ["open", "Dosyalar", "Files"],
     ["settings", "Ayarlar", "Settings"],
   ];
@@ -456,7 +461,7 @@
     <header class="top">
       <strong>Dactile</strong>
       <nav aria-label="Dactile">
-        {#each TOP.filter(([id]) => isHere(id)) as [id, t, e] (id)}
+        {#each TOP.filter(([id]) => isHere(id) && (id !== "site" || linked || !local || section === "site")) as [id, t, e] (id)}
           <button aria-current={section === id} onclick={() => (section = id)}>{l(t, e)}</button>
         {/each}
       </nav>
@@ -629,7 +634,7 @@
         <div><strong>{totals.plays}</strong><span>{l("oyun", "plays")}</span></div>
         <div><strong>{totals.words.toLocaleString(tr ? "tr-TR" : "en-GB")}</strong><span>{l("söz", "words")}</span></div>
         <div><strong>{hours(totals.minutes)}</strong><span>{l("sahne süresi", "on stage")}</span></div>
-        <div><strong>{totals.characters}</strong><span>{l("kişi", "characters")}</span></div>
+        <div><strong>{totals.characters}</strong><span>{l("karakter", "characters")}</span></div>
       </section>
 
       {#if projects.length}
@@ -797,7 +802,7 @@
               {/if}
             </div>
             <div class="facts">
-              {chosen.characters} {l("kişi", "characters")} · {chosen.words} {l("söz", "words")}
+              {chosen.characters} {l("karakter", "characters")} · {chosen.words} {l("söz", "words")}
             </div>
             <button class="ui-btn primary wide" onclick={() => open(chosen!.path)}>{l("Aç", "Open")}</button>
             {#if reader}
@@ -843,7 +848,7 @@
     {/if}
 
     {#if section === "site"}
-      <SiteShelf {tr} {open} {local} />
+      <SiteShelf {tr} {open} {local} {modern} changed={(v) => (linked = v)} />
     {/if}
 
     {#if section === "settings" && modern}
@@ -859,6 +864,8 @@
         renamed={(name) => door && (door = { ...door, name })}
         {reload}
         keys={() => (section = "keys")}
+        site={door || !local ? null : linked ? "linked" : "alone"}
+        toSite={() => (section = "site")}
         rehearse={local ? () => void rehearse() : null}
       />
     {:else if section === "settings"}
@@ -914,7 +921,7 @@
     {#if section === "keys"}
       {#if modern}<button class="back" onclick={() => (section = "settings")}>{l("Ayarlar", "Settings")}</button>{/if}
       <h1>{l("Tuşlar", "Keys")}</h1>
-      <Keys {tr} />
+      {#if modern}<KeyList {tr} />{:else}<Keys {tr} />{/if}
     {/if}
   </main>
 </div>

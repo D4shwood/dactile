@@ -63,7 +63,8 @@ pub struct Config {
     /// The writer's commands: "ribbon", the tabs and their buttons, or
     /// "slim", one row with the tabs as menus.
     pub toolbar: String,
-    /// The app's look: "new", or "classic" with the ribbon and its themes.
+    /// The app's look: "new", or "classic" with the ribbon and its themes,
+    /// which nothing in the app offers: written here by hand.
     pub screen: String,
     /// The new look's colours: "auto" (the system's), "day", "night", or
     /// "own" for `theme`.
@@ -78,7 +79,7 @@ pub struct Config {
     pub page_face: String,
     /// The new look's names: "side" of the speech, or on "top" of it.
     pub names: String,
-    /// The new look's board: a "cork" wall, or a "plain" one.
+    /// The new look's board: a "plain" wall, or a "cork" one.
     pub board: String,
     /// The desktop app: the acts and scenes down the left of the writing.
     pub scene_list: bool,
@@ -209,7 +210,7 @@ impl Default for Config {
             app_font: "sans".into(),
             page_face: String::new(),
             names: "side".into(),
-            board: "cork".into(),
+            board: "plain".into(),
             scene_list: true,
             scene_list_width: 0,
             line_numbers: true,

@@ -118,7 +118,7 @@
         <input bind:value={templateName} aria-label={l("Şablon adı", "Template name")} placeholder={l("Şablon adı", "Template name")} {@attach (el) => { if (page === "template") el.focus(); }} />
         <button disabled={!templateName.trim()}>{l("Kaydet", "Save")}</button>
       </form>
-      <small>{l("Kapağı, kişileri, perdeleri ve sahneleri kalır; replikleri kalmaz. Yeni oyun açarken seçersin.", "Its cover, cast, acts and scenes stay; its lines don't. Choose it when starting a new play.")}</small>
+      <small>{l("Kapağı, karakterleri, perdeleri ve sahneleri kalır; replikleri kalmaz. Yeni oyun açarken seçersin.", "Its cover, cast, acts and scenes stay; its lines don't. Choose it when starting a new play.")}</small>
     </div>
   </SidePanel>
 {:else}
@@ -154,7 +154,7 @@
         <dl>
           <dt>{l("Dosya", "File")}</dt>
           <dd>{opened.path}</dd>
-          <dt>{l("Kişiler", "Cast")}</dt>
+          <dt>{l("Karakterler", "Cast")}</dt>
           <dd>{info?.cast.join(" · ")}</dd>
         </dl>
         {#each info?.acts ?? [] as [act, scenes]}
@@ -199,7 +199,7 @@
         <h1>{l("Şablon olarak kaydet", "Save as a template")}</h1>
         <p>
           {l(
-            "Oyunun kapağı, kişileri, perdeleri ve sahneleri kalır; replikleri kalmaz. Yeni oyun açarken şablonlar arasında görünür.",
+            "Oyunun kapağı, karakterleri, perdeleri ve sahneleri kalır; replikleri kalmaz. Yeni oyun açarken şablonlar arasında görünür.",
             "The play's cover, cast, acts and scenes stay; its lines don't. It shows among the templates for a new play.",
           )}
         </p>
