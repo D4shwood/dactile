@@ -36,7 +36,7 @@
   type Section = "home" | "new" | "open" | "projects" | "site" | "settings" | "keys";
   let section = $state<Section>(untrack(() => at));
   /// False where this computer opens a site's plays alone (Windows): only
-  /// "On the site" and this computer's own settings.
+  /// "Online" and this computer's own settings.
   let local = $state(true);
   void localPlays().then((v) => {
     local = v;
@@ -434,14 +434,14 @@
     ["home", "Oyunlar", "Plays"],
     ["new", "Yeni oyun", "New play"],
     ["projects", "Projeler", "Projects"],
-    ["site", "Ortak oyunlar", "Shared plays"],
+    ["site", "Çevrimiçi", "Online"],
     ["open", "Dosyalar", "Files"],
     ["settings", "Ayarlar", "Settings"],
   ];
   const modern = $derived(look.screen === "new");
   const night = $derived(lookSeed(look).mode === "dark");
   // Projects are the site's: in the browser. The desktop reaches a site's
-  // through "On the site".
+  // through "Online".
   const isHere = (id: Section) => (id !== "projects" || !!door) && (id !== "site" || !door) && (local || SITE_ONLY.includes(id));
 
   const SIDE: [Section, string, string, string][] = [
@@ -449,7 +449,7 @@
     ["new", "✚", "Yeni", "New"],
     ["open", "▤", "Aç", "Open"],
     ["projects", "◫", "Projeler", "Projects"],
-    ["site", "☁", "Sitede", "On the site"],
+    ["site", "☁", "Çevrimiçi", "Online"],
     ["settings", "⚙", "Ayarlar", "Settings"],
     ["keys", "⌨", "Tuşlar", "Keys"],
   ];
@@ -847,7 +847,7 @@
     {/if}
 
     {#if section === "site"}
-      <SiteShelf {tr} {open} {local} {modern} changed={(v) => (linked = v)} />
+      <SiteShelf {tr} {open} {local} changed={(v) => (linked = v)} />
     {/if}
 
     {#if section === "settings" && modern}

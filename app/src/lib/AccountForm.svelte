@@ -189,8 +189,8 @@
     {:else}
       <p class="muted none">
         {l(
-          "Bağlı bilgisayar yok. Masaüstündeki Dactile, Sitede bölümünden bağlanır.",
-          "No computer is linked. Dactile on a desktop links from On the site.",
+          "Bağlı bilgisayar yok. Masaüstündeki Dactile, Çevrimiçi bölümünden bağlanır.",
+          "No computer is linked. Dactile on a desktop links from Online.",
         )}
       </p>
     {/if}

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The desktop's "On the site": linking this computer to a Dactile site,
+  // The desktop's "Online": linking this computer to a Dactile site,
   // and once linked, the plays and projects there, opened here as in a
   // browser (site/desk.ts sends the window's commands to the site while
   // one of them is open). The desktop only: in the browser the page is the
@@ -26,13 +26,11 @@
     tr,
     open,
     local = true,
-    modern = false,
     changed,
   }: {
     tr: boolean;
     open: (path: string) => void;
     local?: boolean;
-    modern?: boolean;
     /// Whether this computer is linked, as that is found out or changes.
     changed: (linked: boolean) => void;
   } = $props();
@@ -137,7 +135,7 @@
     s ? new Date(s * 1000).toLocaleDateString(tr ? "tr-TR" : "en-GB", { day: "numeric", month: "short" }) : "";
 </script>
 
-<h1>{modern ? l("Ortak oyunlar", "Shared plays") : l("Sitede", "On the site")}</h1>
+<h1>{l("Çevrimiçi", "Online")}</h1>
 
 {#snippet shelf(title: string, plays: PlayCard[], note: string)}
   <section class="shelf">

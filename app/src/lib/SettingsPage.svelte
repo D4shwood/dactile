@@ -116,7 +116,7 @@
 
   {#if site}
     <section class="help">
-      <h2>{l("Ortak oyunlar", "Shared plays")}</h2>
+      <h2>{l("Çevrimiçi", "Online")}</h2>
       <p>
         <button type="button" onclick={toSite}>{site === "linked" ? l("Bağlantıya bak", "See the link") : l("Bir siteye bağlan", "Link to a site")}</button>
         <small>{l("Bir Dactile sitesindeki oyunların ve projelerin bu bilgisayarda da açılır.", "Your plays and projects on a Dactile site open on this computer too.")}</small>
