@@ -910,6 +910,14 @@ pub fn play_rename(app: &Shared, path: String, title: String, file: String) -> R
     plays::rename(std::path::Path::new(&path), &title, &file, cfg).map(|p| p.display().to_string())
 }
 
+pub fn play_convert(app: &Shared, path: String) -> Res<plays::Converted> {
+    plays::convert(std::path::Path::new(&path), &mut app.lock().cfg)
+}
+
+pub fn play_keep_old(_app: &Shared, path: String) -> Res<()> {
+    plays::keep_old(std::path::Path::new(&path))
+}
+
 pub fn play_drafts(app: &Shared, path: String) -> usize {
     plays::drafts(std::path::Path::new(&path), &app.lock().cfg)
 }
@@ -1247,6 +1255,8 @@ commands! {
         rename_start(path: String);
         play_make(path: String, title: Option<String>, draft: Option<String>, file: String);
         play_rename(path: String, title: String, file: String);
+        play_convert(path: String);
+        play_keep_old(path: String);
         play_drafts(path: String);
         play_throw(path: String);
         play_restore();

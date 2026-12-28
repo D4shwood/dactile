@@ -116,6 +116,12 @@ pub struct Sidecar {
     /// Where this play comes in the book that is its parent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub book_at: Option<usize>,
+    /// The `.tex` this `.dakt` play was made from: its file name, next to it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub was: Option<String>,
+    /// A `.tex` play its writer keeps in the old format: not asked again.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stays_tex: bool,
     /// Which of `castings` is in use.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub casting: usize,

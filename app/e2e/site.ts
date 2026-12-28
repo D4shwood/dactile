@@ -47,8 +47,9 @@ export interface Site {
   home: string;
   /// A page of its own, with `who` signed in through the door.
   enter: (who: Who) => Promise<Page>;
-  /// A play put in `who`'s own folder; where it is.
-  play: (who: Who, name: string, text?: string) => string;
+  /// A play put in `who`'s own folder; where it is. With `asks`, it asks for
+  /// the new format as it opens.
+  play: (who: Who, name: string, text?: string, asks?: boolean) => string;
 }
 
 function freePort(): Promise<number> {
@@ -145,11 +146,13 @@ async function start(browser: Browser): Promise<{ site: Site; stop: () => Promis
       await expect(home).toBeVisible();
       return page;
     },
-    play(who, name, text = PLAY) {
+    play(who, name, text = PLAY, asks = false) {
       const dir = join(home, "people", who, "plays", name);
       mkdirSync(dir, { recursive: true });
       const path = join(dir, `${name}.tex`);
       writeFileSync(path, text);
+      // Kept old: these aren't asked for the new format as they open.
+      if (!asks) writeFileSync(join(dir, `${name}.dactile.toml`), "stays_tex = true\n");
       return path;
     },
   };

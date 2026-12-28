@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { ask } from "./asking.svelte";
+  import { ask, notify } from "./asking.svelte";
+  import { converted } from "./converted";
   import { onDestroy, onMount, tick, untrack } from "svelte";
   import { getVersion } from "@tauri-apps/api/app";
   import { Annotation, Compartment, EditorState, type Extension } from "@codemirror/state";
@@ -821,6 +822,9 @@
       case "info":
         openBackstage("info");
         break;
+      case "convert":
+        void intoNewFormat();
+        break;
       case "save-template":
         openBackstage("template");
         break;
@@ -901,6 +905,20 @@
   }
 
   /// Back to the start, or on to the play `next`.
+  /// The play as it stands, in the new format; the old file stays.
+  async function intoNewFormat() {
+    if (dakt || locked || opened.live) return;
+    await cover.settled();
+    if (!(await settled())) return;
+    try {
+      const made = await api.playConvert(opened.path);
+      await leave(made.path);
+      notify(converted(made, tr));
+    } catch (e) {
+      say(String(e), true);
+    }
+  }
+
   async function leave(next?: string, to?: "home" | "new") {
     await cover.settled();
     if (!(await settled())) return;
@@ -1201,6 +1219,7 @@
       {side}
       {run}
       file={() => openBackstage("info")}
+      old={!dakt && !locked && !opened.live}
     />
 
   {#if files?.temporary && !tempSeen}

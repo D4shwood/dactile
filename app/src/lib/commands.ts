@@ -12,6 +12,8 @@ export interface Command {
   act: Act;
   /// Only where Typst is built in: the desktop.
   typst?: boolean;
+  /// Only in a play of the old format, for who writes it.
+  old?: boolean;
 }
 
 export interface List {
@@ -37,6 +39,7 @@ export const COMMANDS: List[] = [
       b("Dosyalarım", "My files", "", k("files")),
       b("Görünüş ayarları", "Appearance", "", k("look")),
       b("Oyun ayarları", "Play settings", "", k("play-settings")),
+      { ...b("Yeni biçime çevir", "Put into the new format", "", k("convert")), old: true },
       b("Şablon olarak kaydet", "Save as a template", "", k("save-template")),
       b("Dağıtım ve oyuncu kopyaları", "Casting and actors' copies", "F9", k("casting")),
       b("Notlu PDF kopyası", "A PDF copy with notes", "", k("notes-pdf")),

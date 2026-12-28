@@ -1,6 +1,7 @@
 //! Where a play's things are: its folder, its PDF, the actors' copies, the
 //! role table and its drafts. And whether a place is one the system empties.
 
+use crate::dakt::disk;
 use crate::sidecar::Sidecar;
 use crate::{build, casting, file, info, lang, library};
 use std::fs;
@@ -122,6 +123,20 @@ fn link(path: &Path) -> Option<(PathBuf, bool)> {
 
 /// A draft's row, from its preamble: no need to read its scenes.
 fn row(path: &Path) -> Option<Draft> {
+    if disk::is(path) {
+        let text = file::read(path).ok()?;
+        let title = library::on_cover(&text, "title");
+        return Some(Draft {
+            title: if title.is_empty() {
+                library::title_of("", path)
+            } else {
+                title
+            },
+            draft: Some(library::on_cover(&text, "draft")).filter(|d| !d.is_empty()),
+            modified: file::modified(path),
+            path: path.to_path_buf(),
+        });
+    }
     let text = fs::read_to_string(path).ok()?;
     library::is_play(&text).then(|| Draft {
         title: library::title_of(&text, path),
@@ -142,11 +157,13 @@ fn drafts(play: &Path) -> Vec<Draft> {
         .flatten()
         .flatten()
         .map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|x| x == "tex") && *p != root)
+        .filter(|p| library::is_play_file(p) && *p != root)
         .filter_map(|p| link(&p).map(|(up, kept)| (p, up, kept)))
         .collect();
     let mut found: Vec<Draft> = Vec::new();
-    let mut ups = vec![root];
+    // A draft may still name the `.tex` its play was made from.
+    let old = |p: &Path| Sidecar::load(p).ok()?.was.map(|n| p.with_file_name(n));
+    let mut ups: Vec<PathBuf> = old(&root).into_iter().chain([root]).collect();
     // Taken out as they are found: a loop of links ends by itself.
     while let Some(up) = ups.pop() {
         let (kids, rest): (Vec<_>, Vec<_>) = links.into_iter().partition(|l| l.1 == up);
@@ -159,6 +176,7 @@ fn drafts(play: &Path) -> Vec<Draft> {
         for (path, _, kept) in kids {
             let Some(d) = row(&path) else { continue };
             if kept || title.as_ref() == Some(&d.title) {
+                ups.extend(old(&path));
                 ups.push(path);
                 found.push(d);
             }

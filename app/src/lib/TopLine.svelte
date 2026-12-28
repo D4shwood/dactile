@@ -18,6 +18,7 @@
     side,
     run,
     file,
+    old,
   }: {
     tr: boolean;
     /// The play's; it goes back to the plays.
@@ -35,6 +36,8 @@
     side: string;
     run: (a: Act) => void;
     file: () => void;
+    /// The play is in the old format, and may be put into the new one.
+    old: boolean;
   } = $props();
 
   const l = (t: string, e: string) => (tr ? t : e);
@@ -53,7 +56,7 @@
   const plain = (s: string) => s.toLocaleLowerCase("tr");
   const shown = $derived(
     COMMANDS
-      .map((t) => ({ ...t, commands: t.commands.filter((b) => (typst || !b.typst) && plain(said(b)).includes(plain(query.trim()))) }))
+      .map((t) => ({ ...t, commands: t.commands.filter((b) => (typst || !b.typst) && (old || !b.old) && plain(said(b)).includes(plain(query.trim()))) }))
       .filter((t) => t.commands.length),
   );
 

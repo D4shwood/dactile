@@ -17,6 +17,7 @@ import type { Spot } from "./bindings/Spot";
 import type { Files } from "./bindings/Files";
 import type { Preview } from "./bindings/Preview";
 import type { Opened } from "./bindings/Opened";
+import type { Converted } from "./bindings/Converted";
 import type { Saved } from "./bindings/Saved";
 import type { Mark } from "./bindings/Mark";
 import type { Block } from "./bindings/Block";
@@ -50,7 +51,7 @@ import type { Checked } from "./bindings/Checked";
 import type { Wall } from "./bindings/Wall";
 import type { RoleRow } from "./bindings/RoleRow";
 import type { SceneRow } from "./bindings/SceneRow";
-export type { PersonPage, SaidLine, PlayCard, TemplateCard, PartLook, CoverForm, Settings, Viewer, Folder, Spot, Files, Preview, Opened, Saved, Mark, Block, CastRow, Cover, Head, View, Card, Change, Merged, NoteCard, BuildResult, KeyView, KeysView, GuideGroup, Roles, Cue, Memo, Shown, PlayLine, Written, PlaySettings, Summary, ScenePart, LeftOff, Made, Item, Checked, RoleRow, SceneRow, Wall };
+export type { Converted, PersonPage, SaidLine, PlayCard, TemplateCard, PartLook, CoverForm, Settings, Viewer, Folder, Spot, Files, Preview, Opened, Saved, Mark, Block, CastRow, Cover, Head, View, Card, Change, Merged, NoteCard, BuildResult, KeyView, KeysView, GuideGroup, Roles, Cue, Memo, Shown, PlayLine, Written, PlaySettings, Summary, ScenePart, LeftOff, Made, Item, Checked, RoleRow, SceneRow, Wall };
 
 /// A card or a note on the corkboard: its key, or a scene's heading while it
 /// has none.
@@ -418,6 +419,8 @@ export const api = {
   renameStart: (path: string) => invoke<FormStart>("rename_start", { path }),
   playMake: (path: string, title: string | null, draft: string | null, file: string) => invoke<string>("play_make", { path, title, draft, file }),
   playRename: (path: string, title: string, file: string) => invoke<string>("play_rename", { path, title, file }),
+  playConvert: (path: string) => invoke<Converted>("play_convert", { path }),
+  playKeepOld: (path: string) => invoke<void>("play_keep_old", { path }),
   playDrafts: (path: string) => invoke<number>("play_drafts", { path }),
   playThrow: (path: string) => invoke<void>("play_throw", { path }),
   playRestore: () => invoke<string>("play_restore"),

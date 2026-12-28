@@ -365,6 +365,8 @@ pub struct Opened {
     pub live: bool,
     /// On a site, the person signed in: their notes are theirs by name.
     pub who: Option<String>,
+    /// An old play, to be asked once whether it takes the new format.
+    pub ask_convert: bool,
 }
 
 /// How a play is opened.
@@ -415,6 +417,7 @@ fn open_at(
         writer,
         reader: how == Opening::Read,
         live: how != Opening::Own,
+        ask_convert: lock.is_some() && library::asks_to_convert(path, &text),
         who: Some(crate::notes::author("")).filter(|w| !w.is_empty()),
         text: text.clone(),
     };

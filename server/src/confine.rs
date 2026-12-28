@@ -136,6 +136,8 @@ pub const WRITES: &[&str] = &[
     "fork_file",
     "play_make",
     "play_rename",
+    "play_convert",
+    "play_keep_old",
     "play_throw",
     "play_restore",
     "play_wpm",

@@ -7,7 +7,8 @@
   import Ask from "./lib/Ask.svelte";
   import { isOnSite, SITE_OUT, siteUpdate, siteUpdateInstall, useSite } from "./lib/site/desk";
   import { openFrom } from "./lib/opening";
-  import { notify } from "./lib/asking.svelte";
+  import { ask, notify } from "./lib/asking.svelte";
+  import { converted } from "./lib/converted";
 
   let home = $state<Home | null>(null);
   let opened = $state<Opened | null>(null);
@@ -28,10 +29,11 @@
 
   async function open(path: string) {
     try {
-      const play = await api.open(path);
+      let play = await api.open(path);
+      if (play.ask_convert) play = await inNewFormat(play);
       // The play's language may differ from the home screen's.
       if (home) home.settings = await api.settings();
-      openFrom(path);
+      openFrom(play.path);
       opened = play;
       session++;
     } catch (e) {
@@ -39,6 +41,32 @@
       // A site's play that didn't open: home stays this computer's.
       if (!opened && isOnSite()) await useSite(false);
     }
+  }
+
+  /// An old play asks once for the new format; the old file stays.
+  async function inNewFormat(play: Opened): Promise<Opened> {
+    const yes = await ask({
+      title: tr ? "Yeni biçime çevireyim mi?" : "Put it into the new format?",
+      detail: tr
+        ? "Bu oyun eski biçimde. Yenisinde sayfada ne yazıyorsa dosyada da o var; notlar, kartlar ve pano oyunun içinde gelir. Eski dosya olduğu gibi yanında kalır."
+        : "This play is in the old format. In the new one the file holds what the page shows; the notes, the cards and the corkboard come along inside it. The old file stays beside it as it is.",
+      yes: tr ? "Çevir" : "Convert",
+      no: tr ? "Eski kalsın" : "Keep the old one",
+    });
+    if (!yes) {
+      await api.playKeepOld(play.path).catch(() => {});
+      return play;
+    }
+    let made;
+    try {
+      made = await api.playConvert(play.path);
+    } catch (e) {
+      error = String(e);
+      return play;
+    }
+    const now = await api.open(made.path);
+    notify(converted(made, tr));
+    return now;
   }
 
   onMount(async () => {

@@ -139,7 +139,7 @@ async fn each_person_has_a_dactile_of_their_own() {
     assert_eq!(s, StatusCode::FORBIDDEN);
     let (s, b, _) = send(&app, get(&file, &ada)).await;
     assert_eq!(s, StatusCode::OK);
-    assert!(String::from_utf8_lossy(&b).contains("\\documentclass"));
+    assert!(b.starts_with(b"PK"));
     assert_eq!(gate.awake().await, 2);
 
     // A write without the interface's header is turned away at the gate.

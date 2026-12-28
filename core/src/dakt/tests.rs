@@ -300,3 +300,72 @@ fn a_play_opens_though_what_is_beside_it_is_damaged() {
     );
     assert!(Pack::read(&build("format = 9")).is_err());
 }
+
+/// Real plays, read only and outside the repository, each converted and
+/// printed again (`DACTILE_REAL_PLAYS=<folder> cargo test -p dactile --lib
+/// real_plays_convert -- --ignored --nocapture`). It names no play: only how
+/// much differs, and what TeX has no place in the new format.
+#[test]
+#[ignore]
+fn real_plays_convert() {
+    let root = std::env::var_os("DACTILE_REAL_PLAYS").expect("DACTILE_REAL_PLAYS");
+    let mut dirs = vec![std::path::PathBuf::from(root)];
+    let mut n = 0;
+    while let Some(d) = dirs.pop() {
+        for e in std::fs::read_dir(d).unwrap().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                dirs.push(p);
+                continue;
+            }
+            let Some(old) = std::fs::read_to_string(&p)
+                .ok()
+                .filter(|t| t.contains("{tiyatro}") && p.extension().is_some_and(|x| x == "tex"))
+            else {
+                continue;
+            };
+            n += 1;
+            let side = crate::sidecar::Sidecar::load(&p).unwrap_or_default();
+            let notes = crate::notes::Notes::load(&p).unwrap_or_default();
+            let had = notes.list.len();
+            let (pack, left) = Pack::from_tex(&old, &side, &notes);
+            let new = pack.tex().text;
+            let (a, b) = (printed(&old), printed(&new));
+            let (a, b): (Vec<_>, Vec<_>) = (a.lines().collect(), b.lines().collect());
+            let words = |s: &[&str]| {
+                s.iter()
+                    .map(|l| l.split_whitespace().count())
+                    .sum::<usize>()
+            };
+            let differ: Vec<_> = a.iter().zip(&b).filter(|(x, y)| x != y).collect();
+            println!(
+                "{n}: {} bytes, lines {} -> {}, words {} -> {}, differ {}, notes {had} -> {}, ids {} colours {}, shelved {}, left {left:?}",
+                old.len(),
+                a.len(),
+                b.len(),
+                words(&a),
+                words(&b),
+                differ.len(),
+                pack.notes.list.len(),
+                pack.data.ids.len(),
+                side.colors.len(),
+                pack.data.shelved.len(),
+            );
+            if std::env::var_os("DACTILE_SHOW").is_some() {
+                for (x, y) in &differ {
+                    let same = x.chars().zip(y.chars()).take_while(|(a, b)| a == b).count();
+                    let near = |s: &str| {
+                        s.chars()
+                            .skip(same.saturating_sub(24))
+                            .take(60)
+                            .collect::<String>()
+                    };
+                    println!("   - {}\n   + {}", near(x), near(y));
+                }
+            }
+            let again = Pack::read(&pack.write().unwrap()).unwrap();
+            assert_eq!(again.text, pack.text);
+        }
+    }
+    assert!(n > 0);
+}

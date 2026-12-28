@@ -221,6 +221,7 @@ pub fn make(
     let text = library::derive(&text, title, draft.map(str::trim));
     library::write_from(src, &path, &text).map_err(|e| format!("{e:#}"))?;
     let mut side = Sidecar::load(src).unwrap_or_default();
+    side.was = None;
     side.parent = draft
         .and(src.file_name())
         .map(|n| n.to_string_lossy().to_string());
@@ -255,6 +256,37 @@ pub fn rename(from: &Path, title: &str, name: &str, cfg: &mut Config) -> Result<
             .map_err(|e| format!("{e:#}"))?;
     }
     Ok(to)
+}
+
+/// A play made one of the new format.
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
+#[ts(export)]
+pub struct Converted {
+    pub path: String,
+    /// What didn't come over, each with its first line in the old play.
+    pub left: Vec<(String, usize)>,
+}
+
+/// An old play in the new format, beside the old one, whose place it takes
+/// on the start screen.
+pub fn convert(from: &Path, cfg: &mut Config) -> Result<Converted, String> {
+    let (to, left) = library::convert(from).map_err(|e| format!("{e:#}"))?;
+    let (old, new) = (from.to_string_lossy(), to.to_string_lossy());
+    for r in cfg.recent.iter_mut().filter(|r| **r == old) {
+        *r = new.to_string();
+    }
+    keep(cfg);
+    Ok(Converted {
+        path: to.display().to_string(),
+        left,
+    })
+}
+
+/// The play stays in the old format, and isn't asked about again.
+pub fn keep_old(path: &Path) -> Result<(), String> {
+    let mut side = Sidecar::load(path).map_err(|e| format!("{e:#}"))?;
+    side.stays_tex = true;
+    side.save(path).map_err(|e| format!("{e:#}"))
 }
 
 /// The open `.dakt` play's file takes the name written on its page; whether
@@ -341,6 +373,68 @@ mod tests {
         let pack = disk::load(&moved).unwrap();
         assert_eq!(pack.text, text.replacen("Kar", "Kar Masalı", 1));
         assert!(pack.data.look.clean);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn an_old_play_takes_the_new_format_and_the_old_one_stays() {
+        let dir = std::env::temp_dir().join(format!("dactile-convert-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let src = dir.join("oyun.tex");
+        std::fs::write(&src, PLAY).unwrap();
+        let mut cfg = Config {
+            plays_dir: dir.display().to_string(),
+            recent: vec![src.display().to_string()],
+            ..Config::default()
+        };
+        let draft = make(&src, None, Some("0.2"), "oyun-0.2.tex", &mut cfg).unwrap();
+        let mut side = Sidecar::load(&src).unwrap();
+        side.words = vec!["değirmenci".into()];
+        side.save(&src).unwrap();
+        let before = std::fs::read(dir.join("oyun.dactile.toml")).unwrap();
+        assert!(library::asks_to_convert(&src, PLAY));
+
+        let made = convert(&src, &mut cfg).unwrap();
+        let new = PathBuf::from(&made.path);
+        assert!(new.ends_with("oyun.dakt") && made.left.is_empty());
+        assert_eq!(std::fs::read_to_string(&src).unwrap(), PLAY);
+        assert_eq!(
+            std::fs::read(dir.join("oyun.dactile.toml")).unwrap(),
+            before
+        );
+        assert_eq!(Sidecar::load(&new).unwrap().words, ["değirmenci"]);
+        assert_eq!(cfg.recent, std::slice::from_ref(&made.path));
+        // On the list it stands for the old one, whose draft is now its own.
+        let shown = |cfg: &Config| {
+            let mut p: Vec<_> = library::list(cfg).into_iter().map(|p| p.path).collect();
+            p.sort();
+            p
+        };
+        assert_eq!(shown(&cfg), [draft.clone(), new.clone()]);
+        assert_eq!(drafts(&new, &cfg), 1);
+        assert_eq!(files(&new).drafts.len(), 1);
+        // A draft of it doesn't stand for the old play too.
+        let next = make(&new, None, Some("0.3"), "oyun-0.3", &mut cfg).unwrap();
+        assert_eq!(Sidecar::load(&next).unwrap().was, None);
+        // Gone, the old one is on the list again.
+        std::fs::remove_file(&new).unwrap();
+        assert!(shown(&cfg).contains(&src));
+
+        // Kept old: not asked again, and still made new when wanted.
+        keep_old(&src).unwrap();
+        assert!(!library::asks_to_convert(&src, PLAY));
+        assert!(convert(&src, &mut cfg).is_ok());
+        // Never over one that is there, and a book stays as it is.
+        assert!(
+            convert(&src, &mut cfg)
+                .unwrap()
+                .path
+                .ends_with("oyun-2.dakt")
+        );
+        let mut side = Sidecar::load(&src).unwrap();
+        side.book = true;
+        side.save(&src).unwrap();
+        assert!(convert(&src, &mut cfg).is_err());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

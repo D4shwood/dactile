@@ -21,4 +21,8 @@ live: boolean,
 /**
  * On a site, the person signed in: their notes are theirs by name.
  */
-who: string | null, };
+who: string | null, 
+/**
+ * An old play, to be asked once whether it takes the new format.
+ */
+ask_convert: boolean, };

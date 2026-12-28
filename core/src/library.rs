@@ -36,6 +36,8 @@ pub struct Play {
     pub elsewhere: bool,
     /// The play this one is a draft of.
     pub parent: Option<PathBuf>,
+    /// The `.tex` this one was made from, still beside it.
+    pub was: Option<PathBuf>,
     /// A book of plays: those under it are its parts.
     pub book: bool,
     /// It came in through the import.
@@ -135,6 +137,7 @@ pub fn read(path: &Path, wpm: u32) -> Option<Play> {
         modified: crate::file::modified(path),
         elsewhere: false,
         parent: side.parent.map(|name| path.with_file_name(name)),
+        was: side.was.map(|name| path.with_file_name(name)),
         book: side.book,
         imported: side.imported,
     })
@@ -186,7 +189,61 @@ pub fn list(cfg: &Config) -> Vec<Play> {
     }
     out.sort_by_key(|p| std::cmp::Reverse(p.modified));
     link_old_drafts(&mut out);
+    stand_for_old(&mut out);
     out
+}
+
+/// A play in the new format stands for the `.tex` it was made from: that
+/// one leaves the list, and its drafts are the new one's.
+fn stand_for_old(plays: &mut Vec<Play>) {
+    let made: Vec<(PathBuf, PathBuf)> = plays
+        .iter()
+        .filter_map(|p| Some((p.was.clone()?, p.path.clone())))
+        .collect();
+    plays.retain(|p| !made.iter().any(|(old, _)| *old == p.path));
+    for p in plays {
+        if let Some((_, new)) = made.iter().find(|(old, _)| Some(old) == p.parent.as_ref()) {
+            p.parent = Some(new.clone());
+        }
+    }
+}
+
+/// Whether a `.tex` play can be made a `.dakt` one: a book is printed from
+/// its parts' TeX, and stays as it is with them.
+fn can_convert(side: &crate::sidecar::Sidecar, text: &str) -> bool {
+    is_play(text) && !side.book && side.book_at.is_none()
+}
+
+/// Whether to ask, as a play opens, for the new format.
+pub fn asks_to_convert(path: &Path, text: &str) -> bool {
+    !disk::is(path)
+        && crate::sidecar::Sidecar::load(path).is_ok_and(|s| !s.stays_tex && can_convert(&s, text))
+}
+
+/// The `.tex` play at `path` as a `.dakt` one beside it, with all that goes
+/// with it; the old files are not touched. Where the new one is, and what
+/// didn't come over (with its line, from 1).
+pub fn convert(path: &Path) -> anyhow::Result<(PathBuf, Vec<(String, usize)>)> {
+    let text = crate::file::read(path)?;
+    let side = crate::sidecar::Sidecar::load(path)?;
+    if disk::is(path) || !can_convert(&side, &text) {
+        anyhow::bail!(
+            "{}",
+            lang::l(
+                "Bu dosya yeni biçime çevrilemiyor: kitaplar ve bölümleri eski biçimde kalır.",
+                "This file can't be put into the new format: books and their parts stay in the old one.",
+            )
+        );
+    }
+    let notes = crate::notes::Notes::load(path)?;
+    let (mut pack, left) = crate::dakt::Pack::from_tex(&text, &side, &notes);
+    pack.data.play.was = path.file_name().map(|n| n.to_string_lossy().to_string());
+    pack.data.play.stays_tex = false;
+    let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+    let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
+    let to = free_path(&dir, &format!("{stem}.{}", crate::dakt::EXTENSION));
+    crate::file::write_atomic_bytes(&to, &pack.write()?)?;
+    Ok((to, left))
 }
 
 /// `oyun-0.2.tex` → `oyun.tex`: what a draft from before the link was kept
@@ -296,6 +353,7 @@ pub fn keep_draft(play: &Path, text: &str) -> anyhow::Result<PathBuf> {
     let path = free_path(&dir, &fork_name(play, &draft));
     write_from(play, &path, text)?;
     let mut side = crate::sidecar::Sidecar::load(play).unwrap_or_default();
+    side.was = None;
     side.parent = play.file_name().map(|n| n.to_string_lossy().to_string());
     side.save(&path)?;
     Ok(path)
@@ -711,6 +769,7 @@ mod tests {
             modified: None,
             elsewhere: false,
             parent: parent.map(Into::into),
+            was: None,
             book: false,
             imported,
         }
@@ -793,6 +852,7 @@ mod tests {
             modified: Some(SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1000 - age)),
             elsewhere: false,
             parent: None,
+            was: None,
             book: false,
             imported: false,
         }
