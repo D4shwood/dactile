@@ -44,6 +44,8 @@
   import NoteMargin from "./NoteMargin.svelte";
   import FileList from "./FileList.svelte";
   import LookForm from "./LookForm.svelte";
+  import LookLines from "./LookLines.svelte";
+  import SidePanel from "./SidePanel.svelte";
   import { installedFonts } from "./look";
   import Temporary from "./Temporary.svelte";
   import Page from "./Page.svelte";
@@ -1141,7 +1143,7 @@
     />
   {/if}
 
-  <main class={["body", { split: side !== "", noted: modern && (side === "notes" || side === "cover") }]} style={side === "pdf" && pdfShown ? `--pdf-col:${pdfShown}px` : ""}>
+  <main class={["body", { split: side !== "", noted: modern && ["notes", "cover", "look"].includes(side) }]} style={side === "pdf" && pdfShown ? `--pdf-col:${pdfShown}px` : ""}>
     <div class={["left", { listed: listed && sceneList, railed: listed && !sceneList, mapped }]} style:--list-w="{sceneListWidth || 220}px">
       {#if listed}
         <SceneList
@@ -1243,6 +1245,10 @@
       </aside>
     {:else if side === "guide"}
       <Guide {tr} close={() => (side = "")} />
+    {:else if side === "look" && modern}
+      <SidePanel {tr} title={l("Görünüm", "Look")} close={() => key("look")}>
+        <LookLines {tr} look={look.settings} set={look.set} />
+      </SidePanel>
     {:else if side === "look"}
       <aside class="files">
         <div class="head">
@@ -1477,8 +1483,8 @@
   .body.split {
     grid-template-columns: minmax(0, 1fr) var(--pdf-col, minmax(320px, 40%));
   }
-  /* The new look's notes and cover are the page's margin; on a phone they
-     lie over its lower half. */
+  /* The new look's notes, cover and look are the page's margin; on a
+     phone they lie over its lower half. */
   .body.noted {
     --pdf-col: 320px;
   }

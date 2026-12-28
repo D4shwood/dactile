@@ -68,9 +68,9 @@
 {/snippet}
 
 <section class="themes" aria-label={l("Tema", "Theme")}>
-  <div class="ui-seg" role="radiogroup" aria-label={l("Gündüz ve gece", "Day and night")}>
+  <div class="tones" role="radiogroup" aria-label={l("Gündüz ve gece", "Day and night")}>
     {#each TONES as [tone, t, e] (tone)}
-      <button type="button" class={{ on: look.tone === tone }} role="radio" aria-checked={look.tone === tone} onclick={() => set("tone", tone)}>{l(t, e)}</button>
+      <button type="button" role="radio" aria-checked={look.tone === tone} onclick={() => set("tone", tone)}>{l(t, e)}</button>
     {/each}
   </div>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -109,6 +109,27 @@
     display: grid;
     gap: 14px;
     min-width: 0;
+  }
+  .tones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+  }
+  .tones button {
+    padding: 0;
+    color: var(--chrome-muted);
+    font: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+  .tones button:hover {
+    color: var(--chrome-fg);
+  }
+  .tones [aria-checked="true"] {
+    color: var(--chrome-fg);
+    font-weight: 700;
+    box-shadow: 0 2px var(--chrome-fg);
   }
   h3 {
     margin: 0 0 8px;

@@ -545,7 +545,7 @@ test("the cover is written beside its page, a line's look under it", async ({ si
   await wear(page, { screen: "new", tone: "day" });
   await page.getByRole("button", { name: /Kar Masalı.*Yazmaya devam/ }).last().click();
   await page.locator(".cm-cover-part").first().click();
-  const panel = page.locator("aside.cover");
+  const panel = page.locator("aside.beside");
   await expect(panel.getByLabel("Başlık", { exact: true })).toBeFocused();
   await page.keyboard.press("End");
   await page.keyboard.type(" ğiı");
@@ -570,4 +570,40 @@ test("the cover is written beside its page, a line's look under it", async ({ si
   // Back to the class's own, nothing of it is left in the play.
   await look.getByRole("button", { name: "Eski hâline döndür" }).click();
   await expect.poll(() => onDisk(play)).not.toContain("\\coverstyle");
+});
+
+test("the settings are kept as they are changed, on the start screen and beside the page", async ({ site }) => {
+  site.play("ada", "kar-masali");
+  const page = await site.enter("ada");
+  await wear(page, { screen: "new", tone: "day" });
+  await page.getByRole("button", { name: "Ayarlar" }).click();
+  await page.getByLabel("Yazar", { exact: true }).fill("Örnek Yazar");
+  await page.getByLabel("Yazar", { exact: true }).press("Tab");
+  await page.getByRole("group", { name: "Yazı boyutu" }).getByRole("button", { name: "Büyüt" }).click();
+  await page.getByRole("group", { name: "Satır aralığı" }).getByRole("button", { name: "Geniş" }).click();
+  // The language changes the screen at once, and back.
+  await page.getByRole("button", { name: "English" }).click();
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+  await page.getByRole("button", { name: "Türkçe" }).click();
+  await expect(page.getByRole("heading", { name: "Ayarlar", exact: true })).toBeVisible();
+
+  await page.reload();
+  await page.getByRole("button", { name: "Ayarlar" }).click();
+  await expect(page.getByLabel("Yazar", { exact: true })).toHaveValue("Örnek Yazar");
+  await expect(page.getByRole("group", { name: "Satır aralığı" }).getByRole("button", { name: "Geniş" })).toHaveAttribute("aria-pressed", "true");
+  const size = Number(await page.getByRole("group", { name: "Yazı boyutu" }).getByRole("status").textContent());
+
+  await page.getByRole("button", { name: "Oyunlar", exact: true }).click();
+  await page.getByRole("button", { name: /Kar Masalı.*Yazmaya devam/ }).last().click();
+  await page.getByRole("button", { name: "Görünüm", exact: true }).click();
+  const beside = page.getByRole("complementary", { name: "Görünüm" });
+  await beside.getByRole("button", { name: "Büyüt" }).click();
+  await expect.poll(() => style(page, "--page-size")).toBe(`${size + 1}px`);
+  await beside.getByRole("button", { name: "Kapat" }).click();
+  await expect(beside).toHaveCount(0);
+
+  await page.reload();
+  await page.getByRole("button", { name: "Ayarlar" }).click();
+  await page.getByRole("button", { name: "Eskisine dön" }).click();
+  await expect(page.getByLabel(/Yeni görünümü dene/)).not.toBeChecked();
 });

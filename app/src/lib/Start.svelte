@@ -11,6 +11,7 @@
   import FileList from "./FileList.svelte";
   import Import from "./Import.svelte";
   import LookForm from "./LookForm.svelte";
+  import SettingsPage from "./SettingsPage.svelte";
   import People from "./People.svelte";
   import AccountForm from "./AccountForm.svelte";
   import Projects from "./Projects.svelte";
@@ -808,7 +809,20 @@
       <SiteShelf {tr} {open} {local} />
     {/if}
 
-    {#if section === "settings"}
+    {#if section === "settings" && modern}
+      <SettingsPage
+        {tr}
+        settings={home.settings}
+        {look}
+        {setLook}
+        {lookError}
+        folder={!door && local}
+        account={!!door}
+        owner={!!door?.owner}
+        renamed={(name) => door && (door = { ...door, name })}
+        {reload}
+      />
+    {:else if section === "settings"}
       <h1>{l("Ayarlar", "Settings")}</h1>
       <form
         class="settings"

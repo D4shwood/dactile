@@ -4,6 +4,7 @@
   // are added when they are wanted. The old look has CoverPanel.svelte.
   import { untrack } from "svelte";
   import type { CoverForm, PartLook } from "./api";
+  import SidePanel from "./SidePanel.svelte";
   import { CLASS_LOOK, has, SIZES, stepSize, turnFace, type Face } from "./coverLooks";
 
   let {
@@ -151,11 +152,12 @@
   {/if}
 {/snippet}
 
-<aside class="cover" aria-label={l("Kapak", "Cover")}>
-  <header>
-    <strong>{l("Kapak", "Cover")}</strong>
-    <button type="button" title="Esc" onclick={close}>{l("Kapat", "Close")}</button>
-  </header>
+{#snippet foot()}
+  <button type="button" onclick={pdf}>{l("PDF'te gör", "See it in the PDF")}</button>
+  <button type="button" onclick={source}>{l("Kaynakta aç", "Open in the source")}</button>
+{/snippet}
+
+<SidePanel {tr} title={l("Kapak", "Cover")} {close} {foot}>
   <fieldset disabled={readOnly}>
     {#each lines as [f, p, t, e] (f)}
       <div class={["line", { on: part === p }]}>
@@ -198,40 +200,13 @@
       {/each}
     </div>
   </fieldset>
-  <footer>
-    <button type="button" onclick={pdf}>{l("PDF'te gör", "See it in the PDF")}</button>
-    <button type="button" onclick={source}>{l("Kaynakta aç", "Open in the source")}</button>
-  </footer>
-</aside>
+</SidePanel>
 
 <style>
-  .cover {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    color: var(--chrome-fg);
-    font: 14px/1.45 var(--sans);
-    background: var(--page);
-  }
-  header,
-  footer {
-    display: flex;
-    flex: none;
-    align-items: center;
-    justify-content: space-between;
-    min-height: 40px;
-    padding: 0 16px;
-  }
-  footer {
-    border-top: 1px solid var(--chrome-line);
-  }
   fieldset {
-    flex: 1;
     min-width: 0;
-    min-height: 0;
     margin: 0;
-    padding: 0 16px 24px;
-    overflow: hidden auto;
+    padding: 0;
     border: 0;
   }
   button {
@@ -359,15 +334,5 @@
   }
   .line:has(> .part) {
     margin-bottom: 6px;
-  }
-  /* On a phone it comes up from below, and the cover stays in sight. */
-  @media (max-width: 900px) {
-    .cover {
-      position: absolute;
-      inset: auto 0 0;
-      z-index: 8;
-      height: 52%;
-      border-top: 1px solid var(--chrome-fg);
-    }
   }
 </style>
