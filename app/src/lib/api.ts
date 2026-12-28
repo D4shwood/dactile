@@ -113,7 +113,9 @@ function invoke<T>(name: string, args?: Record<string, unknown>): Promise<T> {
 /// Typst's answer (`typeset.rs`): the PDF with where each line is in it, or
 /// `tex`, that the play is for XeLaTeX because of what `left` names.
 export type Typeset =
-  | { kind: "built"; pdf: string; pages: number; seconds: number; spots: Spots; left: string }
+  /// `pdf` is the copy to print, of `copies` pages; `shown` the preview, whose
+  /// the pages and the spots are.
+  | { kind: "built"; pdf: string; copies: number; shown: string; pages: number; seconds: number; spots: Spots; left: string }
   | { kind: "tex"; left: string };
 
 /// How the app and its page look.

@@ -26,6 +26,21 @@ fn fonts() -> &'static FontStore {
     FONTS.get_or_init(|| {
         let mut store = FontStore::new();
         store.extend(typst_kit::fonts::system());
+        // The preview's, the same on every computer.
+        let own: [&'static [u8]; 4] = [
+            include_bytes!("../fonts/C059-Roman.otf"),
+            include_bytes!("../fonts/C059-Italic.otf"),
+            include_bytes!("../fonts/C059-Bold.otf"),
+            include_bytes!("../fonts/C059-BdIta.otf"),
+        ];
+        store.extend(
+            own.into_iter()
+                .flat_map(|f| Font::iter(Bytes::new(f)))
+                .map(|f| {
+                    let info = f.info().clone();
+                    (f, info)
+                }),
+        );
         store
     })
 }
@@ -178,16 +193,19 @@ fn set(made: &dactile::typst::Made) -> Result<Set, String> {
     })
 }
 
-/// Where a site's play has its PDF here: apart from the files fetched from
-/// the site, and from another project's play of the same name.
-fn here(play: &Path) -> Result<PathBuf, String> {
+/// A play's own place in the cache, in `of`: apart from another play of the
+/// same name.
+fn here(play: &Path, of: &str) -> Result<PathBuf, String> {
     use std::hash::{Hash, Hasher};
     let mut hash = std::hash::DefaultHasher::new();
     play.hash(&mut hash);
-    let dir = dactile::build::cache()
-        .map_err(|e| e.to_string())?
-        .join("site")
-        .join(format!("{:016x}", hash.finish()));
+    let cache = if cfg!(test) {
+        // The tests' plays stay out of the user's.
+        std::env::temp_dir().join("dactile-test-cache")
+    } else {
+        dactile::build::cache().map_err(|e| e.to_string())?
+    };
+    let dir = cache.join(of).join(format!("{:016x}", hash.finish()));
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     Ok(dir.join(play.file_name().unwrap_or_default()))
 }
@@ -197,7 +215,12 @@ fn here(play: &Path) -> Result<PathBuf, String> {
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum Typeset {
     Built {
+        /// The play's PDF, to print and to send: Times, for fewer pages.
         pdf: String,
+        copies: usize,
+        /// What the window shows, in the screen's font: `pdf` itself for a
+        /// play with a font of its own. `pages` and `spots` are this one's.
+        shown: String,
         pages: usize,
         seconds: f32,
         spots: Vec<Spot>,
@@ -221,8 +244,15 @@ fn build(play: &Path, text: &str, tex: bool) -> Res<Typeset> {
         return Ok(Typeset::Tex { left });
     }
     // A fault in the typesetter is this PDF's, not the window's.
-    let set = std::panic::catch_unwind(|| set(&made)).unwrap_or_else(|_| {
-        Err(l("Typst bu oyunda takıldı.", "Typst failed on this play.").to_string())
+    let safe = |made: &dactile::typst::Made| {
+        std::panic::catch_unwind(|| set(made)).unwrap_or_else(|_| {
+            Err(l("Typst bu oyunda takıldı.", "Typst failed on this play.").to_string())
+        })
+    };
+    let preview = dactile::typst::preview(text);
+    let (set, preview) = std::thread::scope(|s| {
+        let other = s.spawn(|| preview.as_ref().map(safe));
+        (safe(&made), other.join().ok().flatten())
     });
     let set = match set {
         Ok(set) => set,
@@ -231,8 +261,20 @@ fn build(play: &Path, text: &str, tex: bool) -> Res<Typeset> {
     };
     let pdf = dactile::build::pdf_path(play);
     dactile::file::write_atomic_bytes(&pdf, &set.pdf).map_err(|e| format!("{e:#}"))?;
+    // The copy is what counts: without a preview, it is shown itself.
+    let copies = set.pages;
+    let (shown, set) = match preview {
+        Some(Ok(p)) => {
+            let to = dactile::build::pdf_path(&here(play, "preview")?);
+            dactile::file::write_atomic_bytes(&to, &p.pdf).map_err(|e| format!("{e:#}"))?;
+            (to, p)
+        }
+        _ => (pdf.clone(), set),
+    };
     Ok(Typeset::Built {
         pdf: pdf.display().to_string(),
+        copies,
+        shown: shown.display().to_string(),
         pages: set.pages,
         seconds: start.elapsed().as_secs_f32(),
         spots: set.spots,
@@ -252,7 +294,7 @@ pub fn has_typst() -> bool {
 pub async fn typst_build(path: String, text: String, site: bool) -> Res<Typeset> {
     tauri::async_runtime::spawn_blocking(move || {
         let play = PathBuf::from(path);
-        let play = if site { here(&play)? } else { play };
+        let play = if site { here(&play, "site")? } else { play };
         build(&play, &text, site || dactile::build::has_tex())
     })
     .await
@@ -284,6 +326,42 @@ mod tests {
             assert_eq!(Path::new(&pdf), dir.join(format!("{mode}.pdf")));
             assert!(std::fs::read(&pdf).unwrap().starts_with(b"%PDF"));
         }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// The screen's in Schoolbook, the copy to print in Times and no longer;
+    /// a play with a font of its own is one PDF.
+    #[test]
+    fn the_preview_has_its_own_font() {
+        let dir = folder("preview");
+        let play = dir.join("oyun.tex");
+        let made = |text: &str| match build(&play, text, true).unwrap() {
+            Typeset::Built {
+                pdf,
+                copies,
+                shown,
+                pages,
+                ..
+            } => (pdf, copies, shown, pages),
+            Typeset::Tex { left } => panic!("{left}"),
+        };
+        let names = |path: &str, font: &str| {
+            let bytes = std::fs::read(path).unwrap();
+            bytes.windows(font.len()).any(|w| w == font.as_bytes())
+        };
+        let (pdf, copies, shown, pages) = made(EXAMPLE);
+        assert_ne!(pdf, shown);
+        assert!(copies <= pages, "{copies} {pages}");
+        assert!(names(&shown, "C059-Roman") && !names(&pdf, "C059"));
+        std::fs::remove_dir_all(Path::new(&shown).parent().unwrap()).unwrap();
+
+        let own = EXAMPLE.replacen(
+            "\\begin{document}",
+            "\\playfont{DejaVu Serif}\n\\begin{document}",
+            1,
+        );
+        let (pdf, copies, shown, pages) = made(&own);
+        assert_eq!((pdf, copies), (shown, pages));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

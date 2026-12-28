@@ -23,6 +23,10 @@ const FONTS: [&str; 4] = [
     "DejaVu Serif",
 ];
 
+/// What a play is read in on the screen, wider and rounder than the Times it
+/// is printed in: URW's Century Schoolbook, built into the desktop.
+const SCREEN: &str = "C059";
+
 /// The source, and what it couldn't take over.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Made {
@@ -949,8 +953,20 @@ fn line_of(text: &str, at: usize) -> usize {
     text[..at].matches('\n').count() + 1
 }
 
-/// The play as Typst source.
+/// The play as Typst source, as it is printed.
 pub fn source(text: &str) -> Made {
+    set_in(text, None)
+}
+
+/// The play as it is read on the screen; none for a play with a font of its
+/// own, which is read as it is printed.
+pub fn preview(text: &str) -> Option<Made> {
+    info::play_font(text)
+        .is_empty()
+        .then(|| set_in(text, Some(SCREEN)))
+}
+
+fn set_in(text: &str, first: Option<&str>) -> Made {
     let doc = Doc::new(text);
     let mut w = Writer {
         text,
@@ -968,6 +984,7 @@ pub fn source(text: &str) -> Made {
     let own = info::play_font(text);
     let fonts: String = std::iter::once(own.as_str())
         .filter(|f| !f.is_empty())
+        .chain(first)
         .chain(FONTS)
         .map(|f| format!("{},", quoted(f)))
         .collect();

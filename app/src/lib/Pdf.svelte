@@ -24,6 +24,7 @@
     modern = false,
     rebuild,
     result,
+    preview = null,
     spots,
     building,
     close,
@@ -35,6 +36,9 @@
     modern?: boolean;
     rebuild: () => void;
     result: BuildResult | null;
+    /// What is shown for it, in the screen's font; the result is what is
+    /// printed and opened, of `copies` pages.
+    preview?: { path: string; copies: number } | null;
     /// Where the lines are, in a PDF of Typst's; null for XeLaTeX's.
     spots: Spots | null;
     building: boolean;
@@ -125,7 +129,7 @@
   $effect(() => {
     if (result?.kind === "built" && sheets && o) {
       const n = ++drawn;
-      const path = result.pdf;
+      const path = preview?.path ?? result.pdf;
       untrack(() => {
         show(path, n).catch((e) => {
           if (n === drawn) failure = String(e);
@@ -345,9 +349,10 @@
 
   // ------------------------------------------------------- printing
 
+  const sheetsToPrint = $derived(preview?.copies ?? pages);
   function openPrint() {
     menu = false;
-    printing = { first: 1, last: pages, copies: 1 };
+    printing = { first: 1, last: sheetsToPrint, copies: 1 };
     printNote = "";
   }
 
@@ -358,12 +363,12 @@
     const p = printing;
     if (!p || sending || result?.kind !== "built") return;
     const notes = {
-      first: l(`İlk sayfa 1 ile ${pages} arasında bir tam sayı olmalı.`, `The first page must be a whole number from 1 to ${pages}.`),
-      last: l(`Son sayfa 1 ile ${pages} arasında bir tam sayı olmalı.`, `The last page must be a whole number from 1 to ${pages}.`),
+      first: l(`İlk sayfa 1 ile ${sheetsToPrint} arasında bir tam sayı olmalı.`, `The first page must be a whole number from 1 to ${sheetsToPrint}.`),
+      last: l(`Son sayfa 1 ile ${sheetsToPrint} arasında bir tam sayı olmalı.`, `The last page must be a whole number from 1 to ${sheetsToPrint}.`),
       order: l("İlk sayfa son sayfadan büyük olamaz.", "The first page can't come after the last."),
       copies: l(`Kopya sayısı 1 ile ${MAX_COPIES} arasında bir tam sayı olmalı.`, `Copies must be a whole number from 1 to ${MAX_COPIES}.`),
     };
-    const problem = printProblem(p.first, p.last, p.copies, pages);
+    const problem = printProblem(p.first, p.last, p.copies, sheetsToPrint);
     if (problem) return void (printNote = notes[problem]);
     sending = true;
     try {
@@ -836,7 +841,7 @@
     <div class="rest" role="menu">
       <button role="menuitem" disabled={none} onclick={pick(startShow)}>{l("Sunum", "Presentation")}</button>
       <button role="menuitem" disabled={none} onclick={pick(openPrint)}>{l("Yazdır", "Print")}</button>
-      <button role="menuitem" disabled={none} onclick={pick(() => act("external"))}>{desktop ? l("Başka programda aç", "Open in another program") : l("Yeni sekmede aç", "Open in a new tab")}</button>
+      <button role="menuitem" disabled={none} onclick={pick(() => act("external"))}>{preview ? l("Basım kopyasını aç", "Open the copy to print") : desktop ? l("Başka programda aç", "Open in another program") : l("Yeni sekmede aç", "Open in a new tab")}</button>
       {#if desktop}<button role="menuitem" disabled={none} onclick={pick(() => act("reveal"))}>{l("Klasöründe göster", "Show in its folder")}</button>{/if}
       <hr />
       <button role="menuitem" disabled={none} onclick={pick(() => fit("window"))}>{l("Bütün sayfayı göster", "Show the whole page")}</button>
@@ -916,8 +921,9 @@
   {#if printing}
     <div class="print" role="dialog" aria-label={l("Yazdır", "Print")}>
       <strong>{l("Yazdır", "Print")}</strong>
-      <label>{l("İlk sayfa", "First page")} <input type="number" min="1" max={pages} bind:value={printing.first} /></label>
-      <label>{l("Son sayfa", "Last page")} <input type="number" min="1" max={pages} bind:value={printing.last} /></label>
+      {#if preview}<p class="times">{l(`Basılan kopya Times ile dizilir: ${preview.copies} sayfa.`, `The printed copy is set in Times: ${preview.copies} pages.`)}</p>{/if}
+      <label>{l("İlk sayfa", "First page")} <input type="number" min="1" max={sheetsToPrint} bind:value={printing.first} /></label>
+      <label>{l("Son sayfa", "Last page")} <input type="number" min="1" max={sheetsToPrint} bind:value={printing.last} /></label>
       <label>{l("Kopya", "Copies")} <input type="number" min="1" max={MAX_COPIES} bind:value={printing.copies} /></label>
       {#if printNote}<p class="note-print" role="alert">{printNote}</p>{/if}
       <div class="row">
@@ -1007,6 +1013,11 @@
     border: 1px solid var(--chrome-line);
     border-radius: 6px;
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+  }
+  .times {
+    max-width: 240px;
+    margin: 0;
+    color: var(--chrome-muted);
   }
   .note-print {
     max-width: 240px;

@@ -156,6 +156,8 @@
   let built = $state<BuildResult | null>(null);
   // Where its lines are, if Typst made it.
   let spots = $state.raw<Spots | null>(null);
+  /// The PDF on the screen, when it isn't the copy that is printed.
+  let preview = $state.raw<{ path: string; copies: number } | null>(null);
   let board = $state(false);
   /// F4 and F8.
   let focused = $state(false);
@@ -363,6 +365,7 @@
       if (made?.kind === "built") {
         const { kind, pdf, pages, seconds } = made;
         spots = made.spots;
+        preview = made.shown === pdf ? null : { path: made.shown, copies: made.copies };
         built = { kind, pdf, pages, seconds };
         if (made.left) say(l(`Typst şunları bilmiyor, yazıldığı gibi bastı: ${made.left}`, `Typst doesn't know these and printed them as written: ${made.left}`), true);
         return;
@@ -370,6 +373,7 @@
       if (made) say(l(`XeLaTeX ile derleniyor, Typst şunu bilmiyor: ${made.left}`, `Building with XeLaTeX, as Typst doesn't know: ${made.left}`));
       const result = await api.build();
       spots = null;
+      preview = null;
       built = result;
       if (built.kind === "failed") say(l("PDF çıkmadı.", "No PDF."), true);
     } catch (e) {
@@ -1224,7 +1228,7 @@
           requestAnimationFrame(() => view.requestMeasure());
         }}
       ></div>
-      <Pdf bind:this={pdf} {tr} {modern} rebuild={() => key("build")} result={built} {spots} {building} close={() => ((side = ""), view.focus())} {goto} {say} />
+      <Pdf bind:this={pdf} {tr} {modern} rebuild={() => key("build")} result={built} {preview} {spots} {building} close={() => ((side = ""), view.focus())} {goto} {say} />
     {:else if side === "files"}
       <aside class="files">
         <div class="head">

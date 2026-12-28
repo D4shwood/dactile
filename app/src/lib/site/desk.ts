@@ -85,8 +85,8 @@ const OWN: Record<string, (a: Args) => Promise<unknown>> = {
   pdf_print: async (a) => tauri("pdf_print", { ...a, path: await fetched(a) }),
   // Made here, from the words on the page: the site has no Typst.
   typst_build: async (a) => {
-    const made = await tauri<{ kind: string; pdf?: string }>("typst_build", { ...a, site: true });
-    if (made.pdf) madeHere.add(made.pdf);
+    const made = await tauri<{ kind: string; pdf?: string; shown?: string }>("typst_build", { ...a, site: true });
+    for (const f of [made.pdf, made.shown]) if (f) madeHere.add(f);
     return made;
   },
   has_typst: () => tauri("has_typst"),
