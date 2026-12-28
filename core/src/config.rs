@@ -68,8 +68,8 @@ pub struct Config {
     /// The new look's colours: "auto" (the system's), "day", "night", or
     /// "own" for `theme`.
     pub tone: String,
-    /// The new look's themes for the day and for the night: a ready one's
-    /// name, a seed as `color.ts` keeps it, or empty for the plain one.
+    /// The new look's themes for the day and for the night: a name of
+    /// `color.ts` THEMES, or a seed; empty is white by day, grey by night.
     pub day_theme: String,
     pub night_theme: String,
     /// The new look's one font: "sans" (Noto Sans) or "literata".

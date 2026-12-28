@@ -184,6 +184,8 @@ export function palette(seed: Seed): Record<string, string> {
   // Depth takes a light theme's surfaces down, a dark one's up.
   const d = (dark ? 1 : -1) * depthIn(seed.mode, seed.depth);
   const n = (l: number, c = w) => fit(l + d, c, hue);
+  // Text goes with them, so black isn't glaring; in high contrast it stays.
+  const words = (l: number) => (high ? fit(l, w * 1.4, hue) : n(l, w * 1.4));
 
   // Lightnesses, from the back to the front.
   const L = dark
@@ -197,8 +199,8 @@ export function palette(seed: Seed): Record<string, string> {
   const raised = n(L.raised);
   // What stands on the chrome reads on each of its surfaces.
   const onChrome = (k: Colour) => [chrome, chrome2, raised].reduce((c, bg) => reach(c, bg, text), k);
-  const fg = reach(n(L.fg, w * 1.4), page, text);
-  const cfg = onChrome(n(L.cfg, w * 1.4));
+  const fg = reach(words(L.fg), page, text);
+  const cfg = onChrome(words(L.cfg));
   const muted = reach(n(0.6, w * 1.5), page, text);
   const cmuted = onChrome(n(0.6, w * 1.5));
   const faint = n(dark ? 0.42 : 0.72, w * 1.2);
@@ -287,29 +289,36 @@ export function palette(seed: Seed): Record<string, string> {
 export const PRESETS: [string, string, string, Seed][] = [
   ["paper", "Kâğıt", "Paper", { mode: "light", base: 75, warmth: 0.014, accent: 20, vivid: 0.13, harmony: "analogous", contrast: "normal", depth: 0 }],
   ["sepia", "Sepya", "Sepia", { mode: "light", base: 78, warmth: 0.04, accent: 38, vivid: 0.11, harmony: "analogous", contrast: "normal", depth: 0.04 }],
-  ["peach", "Şeftali", "Peach", { mode: "light", base: 58, warmth: 0.03, accent: 85, vivid: 0.15, harmony: "analogous", contrast: "normal", depth: 0.01 }],
   ["winter", "Kış", "Winter", { mode: "light", base: 245, warmth: 0.012, accent: 255, vivid: 0.12, harmony: "split", contrast: "normal", depth: 0.01 }],
   ["olive", "Zeytin", "Olive", { mode: "light", base: 110, warmth: 0.022, accent: 140, vivid: 0.1, harmony: "complementary", contrast: "normal", depth: 0.02 }],
   ["night", "Gece", "Night", { mode: "dark", base: 70, warmth: 0.003, accent: 18, vivid: 0.09, harmony: "analogous", contrast: "normal", depth: 0 }],
   ["dark", "Koyu", "Dark", { mode: "dark", base: 90, warmth: 0.009, accent: 22, vivid: 0.11, harmony: "analogous", contrast: "normal", depth: 0.05 }],
-  ["coffee", "Kahve", "Coffee", { mode: "dark", base: 55, warmth: 0.025, accent: 75, vivid: 0.12, harmony: "analogous", contrast: "normal", depth: 0.04 }],
   ["lavender", "Lavanta", "Lavender", { mode: "dark", base: 295, warmth: 0.02, accent: 305, vivid: 0.11, harmony: "triadic", contrast: "normal", depth: 0.03 }],
   ["black", "Siyah", "Black", { mode: "dark", base: 0, warmth: 0, accent: 22, vivid: 0.12, harmony: "analogous", contrast: "normal", depth: -0.15 }],
   ["contrast", "Yüksek kontrast", "High contrast", { mode: "light", base: 0, warmth: 0, accent: 25, vivid: 0.18, harmony: "mono", contrast: "high", depth: 0 }],
-  ["contrast-dark", "Yüksek kontrast, koyu", "High contrast, dark", { mode: "dark", base: 0, warmth: 0, accent: 100, vivid: 0.16, harmony: "mono", contrast: "high", depth: -0.15 }],
 ];
 
-/// The new look's day and night: greys and ink, with a highlighter's yellow
-/// for where one is.
+/// The new look's day and night: white, and a warm grey easier on the eye
+/// than black, with a highlighter's yellow for where one is.
 export const PLAIN: Record<"day" | "night", Seed> = {
   day: { mode: "light", base: 0, warmth: 0, accent: 100, vivid: 0.16, harmony: "mono", contrast: "normal", depth: 0 },
-  night: { mode: "dark", base: 0, warmth: 0, accent: 100, vivid: 0.15, harmony: "mono", contrast: "normal", depth: 0 },
+  night: { mode: "dark", base: 95, warmth: 0.004, accent: 100, vivid: 0.15, harmony: "mono", contrast: "normal", depth: 0.06 },
 };
 
-/// The seed of the new look's day or night: a ready theme's, one's own, or
-/// the plain one's.
+/// The new look's themes, few on purpose: the settings' name, Turkish,
+/// English, seed. "" is its side's own, light or dark.
+export const THEMES: [string, string, string, Seed][] = [
+  ["", "Beyaz", "White", PLAIN.day],
+  ["contrast", "Yüksek kontrast", "High contrast", { ...PLAIN.day, accent: 25, vivid: 0.18, contrast: "high" }],
+  ["", "Gri", "Grey", PLAIN.night],
+  ["charcoal", "Kömür", "Charcoal", { mode: "dark", base: 70, warmth: 0.004, accent: 273, vivid: 0.2, harmony: "mono", contrast: "high", depth: 0 }],
+  ["contrast-dark", "Yüksek kontrast", "High contrast", { ...PLAIN.night, base: 0, warmth: 0, vivid: 0.16, contrast: "high", depth: -0.15 }],
+];
+
+/// The seed of the new look's day or night. A theme that is no longer
+/// offered, or a seed of one's own, is still worn by whom has it.
 export function themeSeed(theme: string, tone: "day" | "night"): Seed {
-  return preset(theme) ?? parseSeed(theme) ?? PLAIN[tone];
+  return THEMES.find(([id]) => id && id === theme)?.[3] ?? preset(theme) ?? parseSeed(theme) ?? PLAIN[tone];
 }
 
 /// A seed's palette in the new look: what acts and what titles is ink, so

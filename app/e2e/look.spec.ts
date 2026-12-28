@@ -409,47 +409,32 @@ test("a theme is tried by pointing, and day and night keep their own", async ({ 
   const plain = await style(page, "--page");
 
   // Pointed at, it shows on the play; left alone, it goes.
-  await theme("Gece", "Lavanta").hover();
+  await theme("Gece", "Yüksek kontrast").hover();
   await expect(html).toHaveAttribute("data-mode", "dark");
   await sheet(page).hover();
   await expect(html).toHaveAttribute("data-mode", "light");
   expect(await style(page, "--page")).toBe(plain);
 
   // Each side keeps the one pressed; the top line's word goes between them.
-  await theme("Gece", "Lavanta").click();
-  await theme("Gündüz", "Sepya").click();
+  await theme("Gece", "Yüksek kontrast").click();
+  await theme("Gündüz", "Yüksek kontrast").click();
   await sheet(page).hover();
-  const sepia = await style(page, "--page");
-  expect(sepia).not.toBe(plain);
+  const bright = await style(page, "--page");
+  expect(bright).not.toBe(plain);
   await page.getByRole("button", { name: "Gece", exact: true }).click();
   await expect(html).toHaveAttribute("data-mode", "dark");
-  const lavender = await style(page, "--page");
+  const black = await style(page, "--page");
   await page.getByRole("button", { name: "Gündüz", exact: true }).click();
-  await expect.poll(() => style(page, "--page")).toBe(sepia);
+  await expect.poll(() => style(page, "--page")).toBe(bright);
 
-  // One's own: left, nothing stays; used, it is there after a reload.
-  await page.getByRole("button", { name: "Kendi temanı yap" }).click();
-  await page.getByRole("radio", { name: "mavi" }).first().click();
-  expect(await style(page, "--page")).not.toBe(sepia);
-  await page.getByRole("button", { name: "Vazgeç" }).click();
-  expect(await style(page, "--page")).toBe(sepia);
-  await page.getByRole("button", { name: "Kendi temanı yap" }).click();
-  await page.getByRole("radio", { name: "mavi" }).first().click();
-  const blue = await style(page, "--page");
-  await page.getByRole("button", { name: "Bu temayı kullan" }).click();
-  await expect(theme("Gündüz", "Mavi, kırmızı işaretli")).toBeChecked();
-  await page.reload();
-  await expect.poll(() => style(page, "--page")).toBe(blue);
+  // They are there after a reload, each marked on its side.
   await wear(page, { tone: "night" });
-  expect(await style(page, "--page")).toBe(lavender);
-
-  // Thrown away after a second press, the day is plain again.
-  await wear(page, { tone: "day" });
+  expect(await style(page, "--page")).toBe(black);
   await page.getByRole("button", { name: /Kar Masalı.*Yazmaya devam/ }).click();
   await page.getByRole("button", { name: "Görünüm", exact: true }).click();
-  await page.getByRole("button", { name: "Sil", exact: true }).click();
-  await page.getByRole("button", { name: "Silinsin mi?" }).click();
-  await expect(theme("Gündüz", "Düz")).toBeChecked();
+  await expect(theme("Gündüz", "Yüksek kontrast")).toBeChecked();
+  await expect(theme("Gece", "Yüksek kontrast")).toBeChecked();
+  await theme("Gündüz", "Beyaz").click();
   await sheet(page).hover();
   await expect.poll(() => style(page, "--page")).toBe(plain);
   expect(onDisk(path)).toContain("Rüzgâr açtı");

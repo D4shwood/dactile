@@ -2,7 +2,7 @@
 // themes and in seeds made by chance. Run: `npm test` in app/.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PLAIN, PRESETS, WHO, inked, palette, parseSeed, randomSeed, ratio, seedText, type Seed } from "../src/lib/color.ts";
+import { PRESETS, THEMES, WHO, inked, palette, parseSeed, randomSeed, ratio, seedText, type Seed } from "../src/lib/color.ts";
 
 /// Text, what it stands on, the ratio it needs (in high contrast: 7).
 const PAIRS: [string, string, number][] = [
@@ -44,7 +44,7 @@ test("the ready themes read", () => {
 
 test("every theme reads in the new look, and high in contrast too", () => {
   const chance = Array.from({ length: 200 }, () => randomSeed(null));
-  for (const seed of [PLAIN.day, PLAIN.night, ...PRESETS.map(([, , , s]) => s), ...chance]) {
+  for (const seed of [...[...THEMES, ...PRESETS].map(([, , , s]) => s), ...chance]) {
     readsAs(inked(seed), seed.contrast === "high", seedText(seed));
     readsAs(inked({ ...seed, contrast: "high" }), true, `${seedText(seed)}, high contrast`);
   }
@@ -52,7 +52,7 @@ test("every theme reads in the new look, and high in contrast too", () => {
 
 test("the mark for where one is shows on every ready page", () => {
   const parts = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-  for (const seed of [PLAIN.day, PLAIN.night, ...PRESETS.map(([, , , s]) => s)]) {
+  for (const seed of [...THEMES, ...PRESETS].map(([, , , s]) => s)) {
     const p = inked(seed);
     const [page, marker] = [parts(p["--page"]), parts(p["--marker"])];
     const off = Math.hypot(...page.map((v, i) => v - marker[i]));
