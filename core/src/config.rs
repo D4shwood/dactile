@@ -68,6 +68,10 @@ pub struct Config {
     /// The new look's colours: "auto" (the system's), "day", "night", or
     /// "own" for `theme`.
     pub tone: String,
+    /// The new look's themes for the day and for the night: a ready one's
+    /// name, a seed as `color.ts` keeps it, or empty for the plain one.
+    pub day_theme: String,
+    pub night_theme: String,
     /// The new look's one font: "sans" (Noto Sans) or "literata".
     pub app_font: String,
     /// The new look's page in another font; empty: the app's.
@@ -198,6 +202,8 @@ impl Default for Config {
             toolbar: "ribbon".into(),
             screen: "classic".into(),
             tone: "auto".into(),
+            day_theme: String::new(),
+            night_theme: String::new(),
             app_font: "sans".into(),
             page_face: String::new(),
             names: "side".into(),

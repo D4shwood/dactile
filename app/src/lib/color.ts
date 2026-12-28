@@ -212,11 +212,15 @@ export function palette(seed: Seed): Record<string, string> {
   const claretDeep = fit(claret.l - 0.07, v, a);
   const ink = onChrome(fit(dark ? 0.76 : 0.48, v, a));
   const heading = reach(fit(dark ? 0.74 : 0.45, v, a), page, text);
-  const selection = fit(dark ? 0.33 : 0.88, Math.min(v, 0.06), a);
+  /// A ground behind the play's text, moved back until the text reads on it.
+  const under = (k: Colour) => {
+    for (let i = 0; i < 60 && ratio(fg, k) < text + 0.08; i++) k = fit(k.l + (dark ? -0.01 : 0.01), k.c, k.h);
+    return k;
+  };
+  const selection = under(fit(dark ? 0.33 : 0.88, Math.min(v, 0.06), a));
 
   // A highlighter over the line being written, and its full colour as a mark.
-  let marker = fit(dark ? 0.38 : 0.94, Math.min(v, dark ? 0.07 : 0.12), a);
-  for (let i = 0; i < 60 && ratio(fg, marker) < text + 0.08; i++) marker = fit(marker.l + (dark ? -0.01 : 0.01), marker.c, a);
+  const marker = under(fit(dark ? 0.38 : 0.94, Math.min(v, dark ? 0.07 : 0.12), a));
   const mark = fit(dark ? 0.85 : 0.8, v, a);
 
   // Characters: the second hue, less loud than the accent.
@@ -285,6 +289,7 @@ export const PRESETS: [string, string, string, Seed][] = [
   ["lavender", "Lavanta", "Lavender", { mode: "dark", base: 295, warmth: 0.02, accent: 305, vivid: 0.11, harmony: "triadic", contrast: "normal", depth: 0.03 }],
   ["black", "Siyah", "Black", { mode: "dark", base: 0, warmth: 0, accent: 22, vivid: 0.12, harmony: "analogous", contrast: "normal", depth: -0.15 }],
   ["contrast", "Yüksek kontrast", "High contrast", { mode: "light", base: 0, warmth: 0, accent: 25, vivid: 0.18, harmony: "mono", contrast: "high", depth: 0 }],
+  ["contrast-dark", "Yüksek kontrast, koyu", "High contrast, dark", { mode: "dark", base: 0, warmth: 0, accent: 100, vivid: 0.16, harmony: "mono", contrast: "high", depth: -0.15 }],
 ];
 
 /// The new look's day and night: greys and ink, with a highlighter's yellow
@@ -294,10 +299,16 @@ export const PLAIN: Record<"day" | "night", Seed> = {
   night: { mode: "dark", base: 0, warmth: 0, accent: 100, vivid: 0.15, harmony: "mono", contrast: "normal", depth: 0 },
 };
 
-/// The palette of `PLAIN`: what acts and what titles is ink, so the yellow
-/// only ever says "you are here".
-export function plain(tone: "day" | "night", contrast: Contrast = "normal"): Record<string, string> {
-  const p = palette({ ...PLAIN[tone], contrast });
+/// The seed of the new look's day or night: a ready theme's, one's own, or
+/// the plain one's.
+export function themeSeed(theme: string, tone: "day" | "night"): Seed {
+  return preset(theme) ?? parseSeed(theme) ?? PLAIN[tone];
+}
+
+/// A seed's palette in the new look: what acts and what titles is ink, so
+/// the accent only ever says "you are here".
+export function inked(seed: Seed): Record<string, string> {
+  const p = palette(seed);
   const [ink, soft] = [p["--fg"], p["--chrome-fg"]];
   return { ...p, "--claret": ink, "--claret-deep": soft, "--on-claret": p["--page"], "--accent-ink": soft, "--heading": ink, "--link": soft };
 }

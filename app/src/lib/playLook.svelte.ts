@@ -71,11 +71,8 @@ export class PlayLook {
   nextTheme = () => this.setTheme(THEMES[(THEMES.indexOf(this.theme) + 1) % THEMES.length]);
 
   set = <K extends keyof Look>(key: K, value: Look[K]) => {
-    if (key === "theme") {
-      this.setTheme(value as string);
-      // A theme picked in the new look is worn there too.
-      if (this.rest.screen === "new" && this.rest.tone !== "own") this.set("tone", "own");
-    } else if (key === "page_zoom") this.setZoom(value as number);
+    if (key === "theme") this.setTheme(value as string);
+    else if (key === "page_zoom") this.setZoom(value as number);
     else {
       this.rest[key] = value;
       this.apply();

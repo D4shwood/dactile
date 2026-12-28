@@ -134,6 +134,9 @@ export interface Look {
   /// The new look or the old, and what the new one has of its own.
   screen: Settings["screen"];
   tone: Settings["tone"];
+  /// The new look's day and night: a ready theme, a seed, or "" (plain).
+  day_theme: string;
+  night_theme: string;
   app_font: Settings["app_font"];
   page_face: string;
   names: Settings["names"];

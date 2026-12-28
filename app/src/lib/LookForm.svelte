@@ -4,6 +4,7 @@
   import type { Look } from "./api";
   import { installedFonts } from "./look";
   import ThemeBuilder from "./ThemeBuilder.svelte";
+  import ThemePicker from "./ThemePicker.svelte";
 
   let {
     tr,
@@ -12,7 +13,10 @@
   }: { tr: boolean; look: Look; set: <K extends keyof Look>(key: K, value: Look[K]) => void } = $props();
 
   const l = (t: string, e: string) => (tr ? t : e);
-  const fonts = $derived(installedFonts(look.page_font));
+  const modern = $derived(look.screen === "new");
+  /// The page's font: each look keeps its own.
+  const face = $derived(modern ? ("page_face" as const) : ("page_font" as const));
+  const fonts = $derived(installedFonts(look[face]));
   const SPACINGS: [number, string, string][] = [
     [130, "Sık", "Tight"],
     [155, "Olağan", "Normal"],
@@ -28,10 +32,21 @@
 </script>
 
 <div class="look">
-  <div class="field">
-    <span class="name">{l("Tema", "Theme")}</span>
-    <ThemeBuilder {tr} {look} {set} />
-  </div>
+  {#if modern}
+    <ThemePicker {tr} {look} {set} />
+    <label class="field">
+      <span class="name">{l("Dactile'ın yazı tipi", "Dactile's font")}</span>
+      <select value={look.app_font} onchange={(e) => set("app_font", e.currentTarget.value as Look["app_font"])}>
+        <option value="sans">Noto Sans</option>
+        <option value="literata">Literata</option>
+      </select>
+    </label>
+  {:else}
+    <div class="field">
+      <span class="name">{l("Tema", "Theme")}</span>
+      <ThemeBuilder {tr} {look} {set} />
+    </div>
+  {/if}
 
   <label class="check">
     <input type="checkbox" checked={look.character_colors !== false} onchange={(e) => set("character_colors", e.currentTarget.checked)} />
@@ -40,8 +55,8 @@
 
   <label class="field">
     <span class="name">{l("Sayfanın yazı tipi", "Page font")}</span>
-    <select value={look.page_font} onchange={(e) => set("page_font", e.currentTarget.value)}>
-      <option value="">{l("Dactile'ın yazı tipi", "Dactile's own")}</option>
+    <select value={look[face]} onchange={(e) => set(face, e.currentTarget.value)}>
+      <option value="">{modern ? l("Dactile'ınkiyle aynı", "The same as Dactile's") : l("Dactile'ın yazı tipi", "Dactile's own")}</option>
       {#each fonts as f (f)}<option value={f}>{f}</option>{/each}
     </select>
   </label>

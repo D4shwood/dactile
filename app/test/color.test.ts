@@ -2,7 +2,7 @@
 // themes and in seeds made by chance. Run: `npm test` in app/.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PRESETS, WHO, palette, plain, parseSeed, randomSeed, ratio, seedText, type Seed } from "../src/lib/color.ts";
+import { PLAIN, PRESETS, WHO, inked, palette, parseSeed, randomSeed, ratio, seedText, type Seed } from "../src/lib/color.ts";
 
 /// Text, what it stands on, the ratio it needs (in high contrast: 7).
 const PAIRS: [string, string, number][] = [
@@ -42,10 +42,11 @@ test("the ready themes read", () => {
   for (const [, , , seed] of PRESETS) reads(seed);
 });
 
-test("the new look's day and night read, and high in contrast too", () => {
-  for (const tone of ["day", "night"] as const) {
-    readsAs(plain(tone), false, tone);
-    readsAs(plain(tone, "high"), true, `${tone}, high contrast`);
+test("every theme reads in the new look, and high in contrast too", () => {
+  const chance = Array.from({ length: 200 }, () => randomSeed(null));
+  for (const seed of [PLAIN.day, PLAIN.night, ...PRESETS.map(([, , , s]) => s), ...chance]) {
+    readsAs(inked(seed), seed.contrast === "high", seedText(seed));
+    readsAs(inked({ ...seed, contrast: "high" }), true, `${seedText(seed)}, high contrast`);
   }
 });
 

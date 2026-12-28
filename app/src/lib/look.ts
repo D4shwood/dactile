@@ -1,9 +1,10 @@
 // How the app and its page look: the settings as theme.css's variables,
 // and what the settings offer.
 import type { Look } from "./api";
-import { PLAIN, palette, plain, seedOf, type Seed } from "./color";
+import { inked, palette, seedOf, themeSeed, type Seed } from "./color";
 
-/// The new look's own day or night, unless the settings wear a theme.
+/// The new look's day or night; "own" is an earlier choice of one theme for
+/// both, worn until another is picked.
 function ownTone(s: Look): "day" | "night" | null {
   if (s.screen !== "new" || s.tone === "own") return null;
   return s.tone === "auto" ? (systemDark().matches ? "night" : "day") : s.tone;
@@ -12,7 +13,7 @@ function ownTone(s: Look): "day" | "night" | null {
 /// The seed the settings wear.
 export function lookSeed(s: Look): Seed {
   const tone = ownTone(s);
-  return tone ? PLAIN[tone] : seedOf(s.theme, s.surprise, s.accent);
+  return tone ? themeSeed(tone === "day" ? s.day_theme : s.night_theme, tone) : seedOf(s.theme, s.surprise, s.accent);
 }
 
 const systemDark = () => matchMedia("(prefers-color-scheme: dark)");
@@ -65,20 +66,31 @@ export function installedFonts(chosen: string): string[] {
 }
 
 export function pickLook(s: Look): Look {
-  const { theme, surprise, saved_surprises, accent, page_font, page_size, line_spacing, page_width, page_zoom, animations, character_colors, screen, tone, app_font, page_face, names, board } = s;
-  return { theme, surprise, saved_surprises, accent, page_font, page_size, line_spacing, page_width, page_zoom, animations, character_colors, screen, tone, app_font, page_face, names, board };
+  const { theme, surprise, saved_surprises, accent, page_font, page_size, line_spacing, page_width, page_zoom, animations, character_colors, screen, tone, day_theme, night_theme, app_font, page_face, names, board } = s;
+  return { theme, surprise, saved_surprises, accent, page_font, page_size, line_spacing, page_width, page_zoom, animations, character_colors, screen, tone, day_theme, night_theme, app_font, page_face, names, board };
+}
+
+function paint(mode: Seed["mode"], colours: Record<string, string>) {
+  const root = document.documentElement;
+  root.dataset.mode = mode;
+  for (const [key, value] of Object.entries(colours)) root.style.setProperty(key, value);
+}
+
+/// The new look in a theme that isn't chosen yet; null puts back the one
+/// that is.
+export function tryOn(seed: Seed | null) {
+  if (seed) paint(seed.mode, inked(seed));
+  else if (worn) applyLook(worn);
 }
 
 export function applyLook(s: Look) {
   worn = s;
   const root = document.documentElement;
   const seed = lookSeed(s);
-  const tone = ownTone(s);
   root.dataset.theme = s.theme || "paper";
-  root.dataset.mode = seed.mode;
+  paint(seed.mode, s.screen === "new" ? inked(seed) : palette(seed));
   root.dataset.animations = s.animations ? "on" : "off";
   root.dataset.who = s.character_colors === false ? "off" : "on";
-  for (const [key, value] of Object.entries(tone ? plain(tone) : palette(seed))) root.style.setProperty(key, value);
   root.dataset.screen = s.screen;
   root.dataset.names = s.names;
   if (s.screen === "new") {

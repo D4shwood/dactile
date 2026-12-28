@@ -96,6 +96,8 @@ pub struct Settings {
     pub screen: String,
     #[ts(type = "\"auto\" | \"day\" | \"night\" | \"own\"")]
     pub tone: String,
+    pub day_theme: String,
+    pub night_theme: String,
     #[ts(type = "\"sans\" | \"literata\"")]
     pub app_font: String,
     pub page_face: String,
@@ -153,6 +155,8 @@ pub fn settings(cfg: &Config) -> Settings {
         toolbar: cfg.toolbar.clone(),
         screen: cfg.screen.clone(),
         tone: cfg.tone.clone(),
+        day_theme: cfg.day_theme.clone(),
+        night_theme: cfg.night_theme.clone(),
         app_font: cfg.app_font.clone(),
         page_face: cfg.page_face.clone(),
         names: cfg.names.clone(),
@@ -602,6 +606,8 @@ fn change(cfg: &mut Config, key: &str, value: &serde_json::Value) -> anyhow::Res
         "toolbar" => cfg.toolbar = one_of(value, &["ribbon", "slim"]),
         "screen" => cfg.screen = one_of(value, &["classic", "new"]),
         "tone" => cfg.tone = one_of(value, &["auto", "day", "night", "own"]),
+        "day_theme" => cfg.day_theme = value.as_str().unwrap_or("").to_string(),
+        "night_theme" => cfg.night_theme = value.as_str().unwrap_or("").to_string(),
         "app_font" => cfg.app_font = one_of(value, &["sans", "literata"]),
         "names" => cfg.names = one_of(value, &["side", "top"]),
         "board" => cfg.board = one_of(value, &["cork", "plain"]),
@@ -671,6 +677,7 @@ mod tests {
             ("page_font", "Georgia"),
             ("screen", "new"),
             ("tone", "night"),
+            ("night_theme", "lavender"),
             ("app_font", "literata"),
             ("names", "top"),
         ] {
@@ -682,6 +689,10 @@ mod tests {
             ("sepia", "Georgia")
         );
         assert_eq!((c.screen.as_str(), c.tone.as_str()), ("new", "night"));
+        assert_eq!(
+            (c.day_theme.as_str(), c.night_theme.as_str()),
+            ("", "lavender")
+        );
         assert_eq!((c.app_font.as_str(), c.names.as_str()), ("literata", "top"));
         change(&mut c, "tone", &serde_json::json!("purple")).unwrap();
         assert_eq!(c.tone, "auto");

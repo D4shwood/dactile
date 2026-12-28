@@ -110,7 +110,7 @@
     {#if section === "text"}
       <button aria-pressed={single} title="F4" onclick={() => key("focus")}>{l("Tek sahne", "One scene")}</button>
       <button aria-pressed={onTop} onclick={() => key("names")}>{l("Ad üstte", "Names above")}</button>
-      <button aria-pressed={side === "look"} onclick={() => key("look")}>{l("Yazı", "Font")}</button>
+      <button aria-pressed={side === "look"} onclick={() => key("look")}>{l("Görünüm", "Look")}</button>
       <button title="Ctrl+F" onclick={() => key("find")}>{l("Bul", "Find")}</button>
       <button aria-pressed={side === "notes"} title="Ctrl+N" onclick={() => key("notes")}>{l("Notlar", "Notes")}{notes ? ` (${notes})` : ""}</button>
       <button aria-pressed={side === "pdf"} title="F5" onclick={() => key("build")}>PDF</button>
