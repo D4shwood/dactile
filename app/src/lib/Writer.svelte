@@ -948,6 +948,23 @@
 
   /// With fingers: over the screen's keyboard.
   const bar = touch();
+
+  /// The screen's keyboard takes half the page as it opens: the line being
+  /// written stays in sight.
+  $effect(() => {
+    if (!bar || !paper) return;
+    const desk = paper;
+    let tall = desk.clientHeight;
+    const size = new ResizeObserver(() => {
+      const less = desk.clientHeight < tall;
+      tall = desk.clientHeight;
+      if (!less || !view?.hasFocus) return;
+      if (typewriter) steady(false);
+      else view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main.head, { y: "nearest", yMargin: 48 }) });
+    });
+    size.observe(desk);
+    return () => size.disconnect();
+  });
   let who = $state.raw<View["cast"]>([]);
   let speaking = $state<string | null>(null);
   let lately = $state.raw<string[]>([]);

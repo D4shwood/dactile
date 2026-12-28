@@ -5,7 +5,7 @@
   import { untrack } from "svelte";
   import { ask, notify, type Where } from "./asking.svelte";
   import { onScreen } from "./pointer";
-  import { api, type Door, type Files, type Home, type Look, type PlayCard, type Preview, type Shown, type TemplateCard } from "./api";
+  import { api, type Door, type Files, type Home, type Look, type PlayCard, type Preview, type Shown } from "./api";
   import FileList from "./FileList.svelte";
   import Import from "./Import.svelte";
   import SettingsPage from "./SettingsPage.svelte";
@@ -15,7 +15,6 @@
   import { applyLook, lookSeed, pickLook } from "./look";
   import Plays from "./Plays.svelte";
   import { isDakt } from "./dakt";
-  import NewPlay from "./NewPlay.svelte";
   import FirstTime from "./FirstTime.svelte";
   import Temporary from "./Temporary.svelte";
 
@@ -50,17 +49,6 @@
   let chosen = $state<PlayCard | null>(null);
   let preview = $state<Preview | null>(null);
   let files = $state<Files | null>(null);
-  let making = $state<TemplateCard | null>(null);
-  let title = $state("");
-  /// Asked of a new play, beside its title; all may stay empty.
-  let details = $state<Record<string, string>>({});
-  const DETAILS: [string, string, string][] = [
-    ["editedby", "Düzenleyen", "Edited by"],
-    ["copyrightnotice", "Telif", "Copyright"],
-    ["address", "Adres", "Address"],
-    ["email", "E-posta", "Email"],
-    ["telephone", "Telefon", "Telephone"],
-  ];
   let error = $state("");
   let filter = $state("");
 
@@ -154,17 +142,6 @@
     error = "";
     try {
       open(await api.begin(into?.folder ?? null));
-    } catch (e) {
-      error = String(e);
-    }
-  }
-
-  async function create() {
-    if (!making) return;
-    try {
-      const filled = Object.fromEntries(Object.entries(details).filter(([, v]) => v.trim()));
-      if (Object.keys(filled).length) await api.set("cover_last", { ...home.settings.cover_last, ...filled });
-      open(await api.create(making.index, title, filled, into?.folder ?? null));
     } catch (e) {
       error = String(e);
     }
@@ -478,18 +455,6 @@
       </div>
     {/if}
 
-    {#if section === "new"}
-      <NewPlay
-        {tr}
-        templates={home.templates}
-        into={into?.name ?? null}
-        asks={DETAILS}
-        last={home.settings.cover_last ?? {}}
-        {error}
-        create={(t, name, d) => ((making = t), (title = name), (details = d), void create())}
-      />
-    {/if}
-
     <!-- In the browser the folder is the server's, nothing to show. -->
     {#if section === "open" && !door}
       <p class="folder">
@@ -521,7 +486,7 @@
               {/if}
             </p>
           {/if}
-          {#if error && !making}
+          {#if error}
             <p class="error">{error}</p>
           {/if}
           <div class="shelves" role="tablist">

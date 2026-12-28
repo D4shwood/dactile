@@ -292,3 +292,32 @@ test("a parenthesis opened by its button on a tablet is typed out of", async ({ 
   await page.keyboard.type("güler) Kar.");
   await expect(page.locator(".cm-d-line")).toHaveText("ADA: (güler) Kar.");
 });
+
+test("the line being written stays in sight as a tablet's keyboard opens", async ({ site, browser }) => {
+  const signedIn = await (await site.enter("ada")).context().storageState();
+  const tablet = await browser.newContext({ locale: "tr-TR", viewport: { width: 1400, height: 860 }, hasTouch: true, isMobile: true, storageState: signedIn });
+  const page = await tablet.newPage();
+  await page.goto(site.url);
+  await page.getByRole("button", { name: "Yeni oyun", exact: true }).tap();
+  await expect(sheet(page)).toBeFocused();
+  await page.keyboard.type("Kar");
+  for (let i = 0; i < 2; i++) await page.keyboard.press("Enter");
+  await page.keyboard.type("ADA");
+  for (let i = 0; i < 4; i++) await page.keyboard.press("Enter");
+  // Down to the lower half of the page, which the keyboard will take.
+  for (let i = 1; i < 12; i++) {
+    await page.keyboard.type(`ADA: Söz ${i}.`);
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+  }
+  await page.keyboard.type("ADA: Son söz.");
+  const last = page.locator(".cm-d-line").last();
+  const bar = page.getByRole("toolbar", { name: "Yazı çubuğu" });
+  await page.setViewportSize({ width: 1400, height: 430 });
+  await expect
+    .poll(async () => {
+      const [line, keys] = [await last.boundingBox(), await bar.boundingBox()];
+      return !!line && !!keys && keys.y < 430 && line.y > 40 && line.y + line.height <= keys.y;
+    })
+    .toBe(true);
+});

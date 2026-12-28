@@ -101,11 +101,11 @@ fn an_agent_reads_notes_and_writes() {
     );
 
     let (_, a) = a.done("create_play", json!({ "text": PLAY }));
-    let path = home.join("plays/kar-masali/kar-masali.tex");
+    let path = home.join("plays/kar-masali/kar-masali.dakt");
     let (said, a) = a.done("list_plays", json!({}));
     assert!(
         said.starts_with(
-            "Kar Masalı [kar-masali.tex] — Örnek Yazar; 1 acts, 1 scenes, 2 characters"
+            "Kar Masalı [kar-masali.dakt] — Örnek Yazar; 1 acts, 1 scenes, 2 characters"
         ),
         "{said}"
     );
@@ -140,18 +140,18 @@ fn an_agent_reads_notes_and_writes() {
     );
 
     let change = json!({ "play": "kar-masali", "old": "kar getirdi.", "new": "karı getirdi." });
-    let before = std::fs::read_to_string(&path).unwrap();
+    let before = dactile::file::read(&path).unwrap();
     // Open in another Dactile (a second server stands in for it): not touched.
     let other = Agent::new(&home, &[]);
     let host = std::fs::read_to_string("/etc/hostname").unwrap_or_default();
     let held = dactile::file::lock_path(&path);
     std::fs::write(&held, format!("{} {} now\n", other.child.id(), host.trim())).unwrap();
     assert!(a.call("edit_play", change.clone()).1);
-    assert_eq!(std::fs::read_to_string(&path).unwrap(), before);
+    assert_eq!(dactile::file::read(&path).unwrap(), before);
     drop(other);
     let (_, mut a) = a.done("edit_play", change);
     assert_eq!(
-        std::fs::read_to_string(&path).unwrap(),
+        dactile::file::read(&path).unwrap(),
         before.replace("kar getirdi.", "karı getirdi.")
     );
 

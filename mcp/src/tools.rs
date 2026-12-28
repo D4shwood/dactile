@@ -342,19 +342,18 @@ fn create(cfg: &Config, text: &str) -> Result<String> {
         !title.is_empty(),
         "the first line has to be the play's title"
     );
-    // The Dactile people have opens .tex.
-    let tex = dakt::to_tex(&format!("{}\n", text.trim_end()), &dakt::Look::default()).text;
-    let path = library::new_home(&cfg.plays_dir(), &library::file_name(&title))?;
-    file::write_play(&path, &tex)?;
+    let path = library::new_home(&cfg.plays_dir(), &library::named_after(&title))?;
+    file::write_play(&path, &format!("{}\n", text.trim_end()))?;
     Ok(format!("Written: {} ({})", title, path.display()))
 }
 
 fn pdf(path: &Path) -> Result<String> {
-    ensure!(
-        !disk::is(path),
-        "a .dakt play's PDF is made in Dactile, with F5"
-    );
-    let made = build::build(path).map_err(|e| anyhow::anyhow!("{e}"))?;
+    let made = if disk::is(path) {
+        build::build_dakt(path)
+    } else {
+        build::build(path)
+    };
+    let made = made.map_err(|e| anyhow::anyhow!("{e}"))?;
     Ok(format!(
         "{}, {} pages",
         made.pdf.display(),

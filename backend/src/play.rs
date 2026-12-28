@@ -522,27 +522,10 @@ pub enum BuildResult {
     },
 }
 
-/// A `.dakt` play's PDF by XeLaTeX, from its TeX set elsewhere.
-fn build_dakt(path: &Path) -> Result<build::Built, build::Failed> {
-    let pack = disk::load(path).map_err(|e| build::Failed {
-        line: None,
-        message: format!("{e:#}"),
-    })?;
-    let tex = pack.tex();
-    let casts = build::casts(&build::outline_of(&tex.text));
-    build::build_aside(path, &tex.text, &casts, &build::pdf_path(path)).map_err(|mut f| {
-        f.line = f
-            .line
-            .and_then(|l| tex.lines.get(l.checked_sub(1)?).copied().flatten())
-            .map(|l| l + 1);
-        f
-    })
-}
-
 /// Builds the PDF from the play as it is on disk.
 pub fn build_pdf(path: &Path) -> BuildResult {
     let made = if disk::is(path) {
-        build_dakt(path)
+        build::build_dakt(path)
     } else {
         build::build(path)
     };

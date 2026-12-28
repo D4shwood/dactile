@@ -248,6 +248,20 @@ fn xelatex(
     Ok(log)
 }
 
+/// A `.dakt` play's PDF by XeLaTeX, from its TeX set elsewhere.
+pub fn build_dakt(path: &Path) -> Result<Built, Failed> {
+    let pack = crate::dakt::disk::load(path).map_err(|e| failed(format!("{e:#}")))?;
+    let tex = pack.tex();
+    let casts = casts(&outline_of(&tex.text));
+    build_aside(path, &tex.text, &casts, &pdf_path(path)).map_err(|mut f| {
+        f.line = f
+            .line
+            .and_then(|l| tex.lines.get(l.checked_sub(1)?).copied().flatten())
+            .map(|l| l + 1);
+        f
+    })
+}
+
 /// Builds a document made from a play (an actor's copy, the scene table) in
 /// a folder of its own, and puts its PDF at `out`. The play's folder is
 /// searched after it, for what the play takes from there; `aux` seeds its
