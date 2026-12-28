@@ -761,12 +761,14 @@ test("someone with no plays learns it inside the rehearsal", async ({ site }) =>
   await expect(sheet(page).getByText("Buradayım, geç kaldım.")).toHaveCount(2);
   await asked.getByRole("button", { name: "oyununu kâğıtta gör" }).click();
   await asked.getByRole("button", { name: "Kendi oyunuma başla" }).click({ timeout: 60_000 });
-  await expect(page.getByLabel("Adı ne?")).toBeFocused();
+  await expect(sheet(page)).toBeFocused();
+  await expect(page.locator(".cm-ghost").first()).toHaveText("Başlık ya da proje adı");
 
   // Behind them: opened again, nothing is asked; from the settings a new one is.
-  await page.getByRole("button", { name: "Oyunlar", exact: true }).click();
-  await page.getByRole("button", { name: /Prova.*Yazmaya devam/ }).click();
-  await expect(sheet(page)).toBeVisible();
+  await page.locator("header .play").click();
+  await expect(page.getByRole("button", { name: /adsizproje.*Yazmaya devam/ })).toBeVisible();
+  await page.getByRole("button", { name: /Prova/ }).first().click();
+  await expect(sheet(page)).toContainText("Buradayım, geç kaldım.");
   await expect(asked).toHaveCount(0);
   await page.getByRole("button", { name: "prova", exact: true }).click();
   await page.getByRole("button", { name: "Ayarlar" }).click();

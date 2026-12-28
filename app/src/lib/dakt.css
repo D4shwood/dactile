@@ -145,3 +145,8 @@
     font-size: 0.7em;
   }
 }
+
+/* A note's dot: before the line's number, clear of the names. */
+.page.dakt.dakt .cm-note-dot::before {
+  left: calc(-2em - var(--edge)) !important;
+}

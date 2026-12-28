@@ -7,6 +7,7 @@
 
   let {
     tr,
+    byName = false,
     text,
     old,
     start,
@@ -14,6 +15,8 @@
     cancel,
   }: {
     tr: boolean;
+    /// The new format: people go by their names, there are no aliases.
+    byName?: boolean;
     /// The play, for suggesting an alias and counting a rename.
     text: string;
     /// The alias being changed; null for a new one.
@@ -31,18 +34,20 @@
   let asked = $state(false);
 
   async function named() {
-    if (touched) return;
+    asked = false;
+    if (byName || touched) return;
     f.alias = f.name.trim() ? await api.suggestAlias(text, f.name) : "";
   }
 
   async function submit(e: SubmitEvent) {
     e.preventDefault();
     error = "";
-    const alias = f.alias.trim();
+    const alias = (byName ? f.name : f.alias).trim();
     if (old !== null && alias !== old && !asked) {
       const n = await api.renames(text, old, alias);
       asked = true;
-      error = l(`\\${old} → \\${alias}: ${n} yerde değişecek. Onay için yine Kaydet.`, `\\${old} → \\${alias}: ${n} places change. Save again to confirm.`);
+      if (byName) error = l(`${old} → ${alias}: ${n} replikte değişecek. Onay için yine Kaydet.`, `${old} → ${alias}: changes before ${n} lines. Save again to confirm.`);
+      else error = l(`\\${old} → \\${alias}: ${n} yerde değişecek. Onay için yine Kaydet.`, `\\${old} → \\${alias}: ${n} places change. Save again to confirm.`);
       return;
     }
     const why = await done($state.snapshot(f));
@@ -64,12 +69,12 @@
     }}
   >
     <h3>{old === null ? l("Yeni karakter", "New character") : start.name}</h3>
-    <div class="two">
+    <div class={{ two: !byName }}>
       <label class="ui-label">
         {l("Ad (replikte görünen)", "Name (before a line)")}
         <input class="ui-field" bind:value={f.name} oninput={named} {@attach takesFocus} placeholder="SELİN" />
       </label>
-      <label class="ui-label">
+      {#if !byName}<label class="ui-label">
         {l("Kısaltma", "Alias")}
         <input
           class="ui-field alias"
@@ -78,7 +83,7 @@
           placeholder="se"
           spellcheck="false"
         />
-      </label>
+      </label>{/if}
     </div>
     <label class="ui-label">
       {l("Tam ad (tabloda, isteğe bağlı)", "Full name (in the table, optional)")}
@@ -91,7 +96,7 @@
     <div class="flags">
       <label class="ui-tick"><input type="checkbox" bind:checked={f.in_table} disabled={f.hidden} /> {l("Kişiler tablosunda", "In the cast table")}</label>
       <label class="ui-tick"><input type="checkbox" bind:checked={f.star} /> {l("Yıldızlı (kapakta)", "Starred (on the cover)")}</label>
-      <label class="ui-tick"><input type="checkbox" bind:checked={f.hidden} /> {l("Gizli (HERKES gibi)", "Hidden (like ALL)")}</label>
+      {#if !byName}<label class="ui-tick"><input type="checkbox" bind:checked={f.hidden} /> {l("Gizli (HERKES gibi)", "Hidden (like ALL)")}</label>{/if}
     </div>
     {#if error}<p class="error">{error}</p>{/if}
     <div class="ui-actions">

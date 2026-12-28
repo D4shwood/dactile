@@ -103,8 +103,6 @@ CEM: Kim var orada?
   await more("Dipnot");
   await type("Kapıdan.");
   await more("Kalın");
-  await page.getByRole("button", { name: "Pano", exact: true }).click();
-  await expect(page.getByText("henüz yok")).toBeVisible();
   await more("Sahne yönergesi");
   await type("Karanlık.");
   await page.keyboard.press("Control+s");
@@ -150,4 +148,85 @@ test("the typewriter's band stays and the paper moves", async ({ site }, info) =
   await page.screenshot({ path: info.outputPath("band.png") });
   await page.keyboard.press("F3");
   await expect(band).toHaveCount(0);
+});
+
+test("notes, the corkboard, the people and the copies work on it", async ({ site }, info) => {
+  test.setTimeout(120_000);
+  const page = await begin(site);
+  const shot = (name: string) => page.screenshot({ path: info.outputPath(`${name}.png`) });
+  const words = "Kar Masalı\n\nKişiler:\nADA — Öğretmen\nBARAN\n\n## Köprü\nADA: Kapıyı kim açık bırakti?\n\nBARAN: (güler) Rüzgâr.\n\n## Köprü\nBARAN: Kar yağdı.\n\nADA: Peki.\n";
+  await page.keyboard.press("Control+a");
+  await page.keyboard.insertText(words);
+  const path = join(plays(site), "kar-masali/kar-masali.dakt");
+  await page.keyboard.press("Control+s");
+  await expect.poll(() => inFile(path)).toContain("BARAN: Kar yağdı.");
+  // Spelling marks the word, not the names.
+  await expect(page.locator(".cm-misspelt")).toHaveText(["bırakti"]);
+
+  // A note on the word at the cursor, in the file with the play; its
+  // correction is made on the page.
+  await page.locator(".cm-misspelt").dblclick();
+  await page.getByRole("button", { name: /^Notlar/ }).click();
+  const more = async (name: string) => {
+    await page.keyboard.press("Alt");
+    await page.getByPlaceholder("Komut ara").fill(name);
+    await page.keyboard.press("Enter");
+  };
+  await more("Buraya not");
+  await page.keyboard.press("End");
+  await page.keyboard.type("→ “bıraktı”");
+  await page.getByRole("button", { name: "Ekle", exact: true }).click();
+  const note = page.locator("aside.notes article").first();
+  await expect(note).toContainText("bıraktı");
+  await expect(page.locator(".cm-note")).toHaveText("bırakti");
+  await expect(page.locator(".cm-note-dot")).toHaveCount(1);
+  await shot("notes");
+  await expect.poll(() => execFileSync("unzip", ["-l", path]).toString()).toContain("not");
+  // Copies with the notes, while there is one open.
+  await more("Notlu Word");
+  const folder = join(plays(site), "kar-masali");
+  await expect.poll(() => readdirSync(folder).filter((n) => /notlu.*docx$/.test(n)).length, { timeout: 20_000 }).toBe(1);
+  await more("Notlu PDF");
+  await expect.poll(() => readdirSync(folder).filter((n) => /notlu.*pdf$/.test(n)).length, { timeout: 60_000 }).toBe(1);
+  await note.click();
+  await note.getByRole("button", { name: "Uygula" }).click();
+  await expect(sheet(page)).toContainText("Kapıyı kim açık bıraktı?");
+
+  // Two scenes in one place: a colour given to the second is its own.
+  await page.getByRole("button", { name: "Pano", exact: true }).click();
+  await expect(page.locator(".board .card b")).toHaveText(["1. Köprü", "2. Köprü"]);
+  await page.locator(".board .pin").nth(1).click();
+  await page.getByRole("menuitemradio", { name: "Yeşil" }).click();
+  await expect(page.locator(".board .pin").nth(1)).toHaveAttribute("style", /--scene-green/);
+  await expect(page.locator(".board .pin").nth(0)).not.toHaveAttribute("style", /--scene-green/);
+  await shot("board");
+
+  // The people: what each says, one's part by heart, one's name changed.
+  await page.getByRole("button", { name: "Karakterler", exact: true }).click();
+  await expect(page.getByRole("table")).toContainText("BARAN");
+  await shot("people");
+  await page.getByRole("button", { name: "Ezberle" }).first().click();
+  await expect(page.locator(".memo .asked")).toBeVisible();
+  await page.keyboard.press(" ");
+  await page.keyboard.press(" ");
+  await expect(page.locator(".memo .asked")).toContainText("Kapıyı kim açık bıraktı?");
+  await page.getByRole("button", { name: "Kapat" }).first().click();
+  // Another name, before all they say.
+  await page.getByRole("button", { name: "ADA", exact: true }).first().click();
+  await page.getByRole("button", { name: "Değiştir" }).click();
+  await expect(page.getByText("Kısaltma")).toHaveCount(0);
+  await page.getByLabel("Ad (replikte görünen)").fill("Işıl");
+  await shot("form");
+  await page.getByRole("button", { name: "Kaydet", exact: true }).click();
+  await expect(page.getByText("2 replikte değişecek")).toBeVisible();
+  await page.getByRole("button", { name: "Kaydet", exact: true }).click();
+  await page.getByRole("button", { name: "Metin" }).click();
+  await expect(sheet(page)).toContainText("IŞIL — Öğretmen");
+  // The cursor is where it was.
+  await expect(page.locator("footer.status")).toContainText("Sahne 1");
+  await shot("renamed");
+  await more("Word'e aktar");
+  await expect.poll(() => readdirSync(folder).filter((n) => /\.docx$/.test(n)).length, { timeout: 20_000 }).toBe(2);
+  await page.keyboard.press("Control+s");
+  await expect.poll(() => inFile(path)).toContain("## Köprü\nBARAN: Kar yağdı.\n\nIŞIL: Peki.");
 });

@@ -12,6 +12,7 @@ pub mod page;
 pub mod people;
 pub mod play;
 pub mod plays;
+pub mod roll;
 pub mod scenes;
 pub mod shape;
 pub mod spell;

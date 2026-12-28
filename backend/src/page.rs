@@ -7,10 +7,14 @@
 //! And the play as TeX, for what still reads that, with the way back.
 
 use crate::view::{Block, Head, Mark, Person, Units, View, byte_at, unit_at};
-use dactile::dakt::{self, Inline, Kind, Look, Play, disk, plain};
+use dactile::dakt::{self, Inline, Kind, Look, Play, disk, plain, read};
 use dactile::lang;
 use dactile::lex::Section;
+use dactile::notes::{Index, Notes};
 use dactile::outline::roman;
+use dactile::render::Doc;
+use dactile::shelf::{Unit, UnitKind};
+use dactile::sidecar::Sidecar;
 use std::borrow::Cow;
 use std::ops::Range;
 use std::path::Path;
@@ -75,6 +79,25 @@ struct Count {
     acts: usize,
     scenes: usize,
     lines: usize,
+}
+
+impl Count {
+    /// The next act's name.
+    fn act(&mut self) -> String {
+        self.acts += 1;
+        self.scenes = 0;
+        format!("{}. {}", roman(self.acts), lang::l("Perde", "Act"))
+    }
+
+    /// The next scene's, by its own number if it has one.
+    fn scene(&mut self, own: Option<String>, prologue: bool) -> String {
+        if prologue {
+            return lang::l("Ön Sahne", "Prologue").to_string();
+        }
+        self.scenes += 1;
+        let number = own.unwrap_or_else(|| self.scenes.to_string());
+        format!("{} {number}", lang::l("Sahne", "Scene"))
+    }
 }
 
 fn joined(label: String, title: &str) -> String {
@@ -177,10 +200,7 @@ fn block(
             "others"
         }
         Kind::Act { title } => {
-            n.acts += 1;
-            n.scenes = 0;
-            let number = roman(n.acts);
-            let label = format!("{number}. {}", lang::l("Perde", "Act"));
+            let label = n.act();
             out.lead(&span, title);
             out.count(span.start, label.clone());
             out.words(title.clone(), false);
@@ -192,15 +212,7 @@ fn block(
             place,
             prologue,
         } => {
-            let named = if *prologue {
-                lang::l("Ön Sahne", "Prologue").to_string()
-            } else {
-                n.scenes += 1;
-                let number = label
-                    .clone()
-                    .map_or_else(|| n.scenes.to_string(), |l| plain(&text[l]));
-                format!("{} {number}", lang::l("Sahne", "Scene"))
-            };
+            let named = n.scene(label.clone().map(|l| plain(&text[l])), *prologue);
             out.lead(&span, place);
             out.count(span.start, named.clone());
             out.words(place.clone(), false);
@@ -323,6 +335,104 @@ impl AsTex<'_> {
             .sum();
         unit_at(&self.tex, byte)
     }
+}
+
+/// The acts and scenes, each from its heading to its last line.
+pub fn units(text: &str) -> Vec<Unit> {
+    let play = read(text);
+    let mut n = Count::default();
+    // Where a unit ends: at a heading of any kind, an act at the next act or
+    // section.
+    let ends = |i: usize, act: bool| {
+        let next = play.blocks[i + 1..].iter().position(|b| match b.kind {
+            Kind::Act { .. } | Kind::Section { .. } => true,
+            Kind::Scene { .. } => !act,
+            _ => false,
+        });
+        let to = next.map_or(play.blocks.len(), |k| i + 1 + k);
+        let mut body = play.blocks[i..to].iter().rev();
+        body.find(|b| !matches!(b.kind, Kind::Blank))
+            .map_or(i, |b| b.span.end)
+    };
+    let mut out = Vec::new();
+    for (i, b) in play.blocks.iter().enumerate() {
+        let (kind, label, title) = match &b.kind {
+            Kind::Act { title } => (UnitKind::Act, n.act(), title),
+            Kind::Scene {
+                label,
+                place,
+                prologue,
+            } => {
+                let own = label.clone().map(|l| plain(&text[l]));
+                (UnitKind::Scene, n.scene(own, *prologue), place)
+            }
+            _ => continue,
+        };
+        let span = b.span.start..ends(i, kind == UnitKind::Act);
+        let said =
+            |b: &&dakt::Block| span.contains(&b.span.start) && matches!(b.kind, Kind::Line { .. });
+        out.push(Unit {
+            kind,
+            hidden: false,
+            lines: if kind == UnitKind::Act {
+                0
+            } else {
+                play.blocks.iter().filter(said).count()
+            },
+            label,
+            title: plain(text[title.clone()].trim()),
+            span,
+        });
+    }
+    out
+}
+
+/// Who is who: the TeX's alias for each, and the name the page and what is
+/// kept beside the text have. None in an old play, whose aliases are its own.
+pub struct Names(Vec<(String, String)>);
+
+impl Names {
+    pub fn of(tex: &AsTex) -> Names {
+        if tex.back.is_none() {
+            return Names(Vec::new());
+        }
+        let cast = Doc::new(&tex.tex).cast.characters;
+        Names(cast.into_iter().map(|c| (c.alias, c.script)).collect())
+    }
+
+    pub fn alias(&self, name: &str) -> String {
+        let found = self.0.iter().find(|(_, n)| n == name);
+        found.map_or(name, |(a, _)| a).to_string()
+    }
+
+    pub fn name(&self, alias: &str) -> String {
+        let found = self.0.iter().find(|(a, _)| a == alias);
+        found.map_or(alias, |(_, n)| n).to_string()
+    }
+
+    /// What is kept beside the play, by the TeX's aliases.
+    pub fn side(&self, side: &Sidecar) -> Sidecar {
+        let mut side = side.clone();
+        for (alias, name) in &self.0 {
+            side.rename(name, alias);
+        }
+        side
+    }
+}
+
+/// The notes with their places as the play's TeX has them, for the copies
+/// that are made of it.
+pub fn notes_there(text: &str, tex: &AsTex, notes: &Notes) -> Notes {
+    let mut notes = notes.clone();
+    let index = Index::new(text);
+    for n in &mut notes.list {
+        n.line = index.anchor(n).map(|a| {
+            let at = tex.there(unit_at(text, a.range.start));
+            let to = byte_at(&tex.tex, at);
+            tex.tex[..to].matches('\n').count() + 1
+        });
+    }
+    notes
 }
 
 /// Where the line at UTF-16 `at` ends.
@@ -453,5 +563,54 @@ mod tests {
         // An old play is its own TeX.
         assert_eq!(as_tex(OLD, None).unwrap().back(77), 77);
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// The cards, moving one, the notes' places and the people's names.
+    #[test]
+    fn what_reads_tex_reads_it_by_the_page() {
+        lang::set(lang::Lang::Tr);
+        let text = "Kar\n\nKişiler:\nADA\nBARAN\n\n# Bir\n\n## Köprü\nADA: Kapı *açık*.\n\n## Yol\n(Kar.)\nBARAN: Rüzgâr.\n";
+        let cards = crate::play::board(text);
+        let said: Vec<_> = cards
+            .iter()
+            .map(|c| (c.label.as_str(), c.title.as_str(), c.lines))
+            .collect();
+        assert_eq!(
+            said,
+            [
+                ("I. Perde", "Bir", 0),
+                ("Sahne 1", "Köprü", 1),
+                ("Sahne 2", "Yol", 1)
+            ]
+        );
+        let c = crate::play::relocate(text, 2, 1).unwrap();
+        let (from, to) = (byte_at(text, c.from), byte_at(text, c.to));
+        let after = format!("{}{}{}", &text[..from], c.insert, &text[to..]);
+        assert!(
+            after.ends_with(
+                "# Bir\n\n## Yol\n(Kar.)\nBARAN: Rüzgâr.\n\n## Köprü\nADA: Kapı *açık*.\n"
+            ),
+            "{after}"
+        );
+
+        let path = std::env::temp_dir().join(format!("dactile-yok-{}.dakt", std::process::id()));
+        let tex = as_tex(text, Some(&path)).unwrap();
+        let mut notes = Notes::default();
+        crate::notes::add(&mut notes, text, 0, "Ada", "“Rüzgâr” az").unwrap();
+        let line = notes_there(text, &tex, &notes).list[0].line.unwrap();
+        assert!(tex.tex.lines().nth(line - 1).unwrap().ends_with("Rüzgâr."));
+
+        let names = Names::of(&tex);
+        let alias = names.alias("BARAN");
+        assert_ne!(alias, "BARAN");
+        assert_eq!(names.name(&alias), "BARAN");
+        // A correction is words for words, never another shape.
+        crate::notes::paste(
+            &mut notes,
+            "10: “Kapı” → “Kapı 100% (tam)”\n11: “Yol” → “Yol\\n# Son”",
+            "Okur",
+        );
+        let made = crate::notes::fix(&mut notes, text, 1).unwrap();
+        assert_eq!(made[0].insert, " 100% (tam)");
     }
 }

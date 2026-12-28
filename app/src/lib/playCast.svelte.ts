@@ -36,12 +36,26 @@ export class PlayCast {
     if (on) await this.refresh();
   };
 
+  /// Where the cursor is after `c`, a change about it: in its line still,
+  /// as far from the end of it.
+  private stays(c: Made["change"]) {
+    const { doc, selection } = this.d.view.state;
+    const head = selection.main.head;
+    if (head <= c.from || head >= c.to) return undefined;
+    const changes = this.d.view.state.changes({ from: c.from, to: c.to, insert: c.insert });
+    const after = changes.apply(doc);
+    if (after.lines !== doc.lines) return { anchor: changes.mapPos(head) };
+    const was = doc.lineAt(head);
+    const now = after.line(was.number);
+    return { anchor: Math.max(now.from, now.to - (was.to - head)) };
+  }
+
   /// A change from the cast panel or form: one undo step.
   apply = (m: Made) => {
     const c = m.change;
     this.d.view.dispatch({
       changes: { from: c.from, to: c.to, insert: c.insert },
-      selection: m.cursor !== null ? { anchor: m.cursor } : undefined,
+      selection: m.cursor !== null ? { anchor: m.cursor } : this.stays(c),
       effects: m.cursor !== null ? EditorView.scrollIntoView(m.cursor, { y: "center" }) : [],
       userEvent: "input.cast",
     });

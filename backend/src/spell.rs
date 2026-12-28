@@ -8,6 +8,7 @@ use dactile::render::Doc;
 use dactile::spell::{self, Speller};
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
+use std::ops::Range;
 use std::sync::{Arc, OnceLock};
 
 /// The dictionary, loaded once in the background; why not, when it isn't.
@@ -62,19 +63,34 @@ pub fn misspelt(sp: &Shared, known: &mut Known, text: &str, from: usize, to: usi
         Some(Err(why)) => return Checked::Missing { why: why.clone() },
         Some(Ok(s)) => s,
     };
-    let doc = Doc::new(text);
-    let names: HashSet<String> = spell::cast_words(&doc.cast)
-        .into_iter()
-        .map(|w| dcast::lower_tr(&w))
-        .collect();
     let (a, b) = (byte_at(text, from), byte_at(text, to));
+    let sight = |span: &Range<usize>| span.end >= a && span.start <= b;
+    let (names, words): (Vec<String>, Vec<Vec<Range<usize>>>) = if dactile::dakt::is_text(text) {
+        let play = dactile::dakt::read(text);
+        let names = play.people.iter().flat_map(|p| {
+            let full = p.full.as_deref().unwrap_or("");
+            format!("{} {full}", p.name)
+                .split_whitespace()
+                .map(str::to_string)
+                .collect::<Vec<_>>()
+        });
+        let blocks = play.blocks.iter().filter(|b| sight(&b.span));
+        (
+            names.collect(),
+            blocks.map(|b| spell::page_words(text, b)).collect(),
+        )
+    } else {
+        let doc = Doc::new(text);
+        let blocks = doc.body.clone().filter(|i| sight(&doc.blocks[*i].span));
+        (
+            spell::cast_words(&doc.cast).into_iter().collect(),
+            blocks.map(|i| spell::words(text, &doc, i)).collect(),
+        )
+    };
+    let names: HashSet<String> = names.iter().map(|w| dcast::lower_tr(w)).collect();
     let mut ranges = Vec::new();
-    for i in doc.body.clone() {
-        let span = &doc.blocks[i].span;
-        if span.end < a || span.start > b {
-            continue;
-        }
-        for r in spell::words(text, &doc, i) {
+    for words in words {
+        for r in words {
             let w = &text[r.clone()];
             let ok = match known.cache.get(w) {
                 Some(&ok) => ok,

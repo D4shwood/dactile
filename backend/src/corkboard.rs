@@ -5,6 +5,7 @@
 
 use crate::play::Change;
 use crate::view::{byte_at, unit_at};
+use dactile::dakt::disk;
 use dactile::render::Doc;
 use dactile::sidecar::{Corkboard, Note, SCENE_COLORS, Sidecar, Thread};
 use serde::{Deserialize, Serialize};
@@ -253,7 +254,19 @@ pub fn edit(text: &str, e: &Edit, play: &Path) -> anyhow::Result<Vec<Change>> {
         Edit::Thread { a, b, .. } => vec![a, b],
         Edit::Note { .. } | Edit::Unthread { .. } => Vec::new(),
     };
-    let (keys, changes) = keys(text, &ends)?;
+    let (keys, changes) = if disk::is(play) {
+        let keys = ends.iter().map(|end| {
+            if !end.key.is_empty() {
+                return Ok(end.key.clone());
+            }
+            let at = end.at.unwrap_or(usize::MAX);
+            let id = crate::page::id_at(play, text, at, true)?;
+            id.ok_or_else(|| anyhow::anyhow!("no scene there"))
+        });
+        (keys.collect::<anyhow::Result<_>>()?, Vec::new())
+    } else {
+        keys(text, &ends)?
+    };
     let mut side = Sidecar::load(play)?;
     e.apply(&mut side.corkboard, &keys);
     // What hangs by a scene no longer in the text stays kept: an undo

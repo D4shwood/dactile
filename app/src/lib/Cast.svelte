@@ -6,6 +6,7 @@
 
   let {
     tr,
+    byName = false,
     rows,
     others,
     setOthers,
@@ -19,6 +20,8 @@
     close,
   }: {
     tr: boolean;
+    /// The new format: people go by their names, there are no aliases.
+    byName?: boolean;
     rows: CastEntry[];
     /// Those under the list, who have no names.
     others: string;
@@ -46,6 +49,8 @@
     hidden: ["gizli", "hidden"],
   };
 
+  const called = (alias: string) => (byName ? alias : `\\${alias}`);
+
   function pick(r: CastEntry) {
     if (picked !== r.alias) merging = false;
     picked = r.alias;
@@ -67,7 +72,7 @@
 
   <div class="list">
     {#if !rows.length}
-      <p class="empty">{l("Henüz karakter yok. ✚ ile ekle, ya da yazarken \\ ile.", "No characters yet. Add one with ✚, or with \\ while writing.")}</p>
+      <p class="empty">{byName ? l("Henüz karakter yok. ✚ ile ekle, ya da adını Kişiler listesine yaz.", "No characters yet. Add one with ✚, or write the name in the cast list.") : l("Henüz karakter yok. ✚ ile ekle, ya da yazarken \\ ile.", "No characters yet. Add one with ✚, or with \\ while writing.")}</p>
     {/if}
     {#each rows as r (r.alias)}
       {#if r.group}
@@ -92,7 +97,7 @@
         >
           <div class="top">
             <span class="name" title={r.name}>{r.star ? "★ " : ""}{r.name}</span>
-            <code>\{r.alias}</code>
+            {#if !byName}<code>\{r.alias}</code>{/if}
             <span class="grow"></span>
             <span class="nums" title={l(`${r.lines} replik, ${r.words} söz`, `${r.lines} lines, ${r.words} words`)}>
               {r.lines}<small>&nbsp;· {r.words}</small>
@@ -120,7 +125,7 @@
                 onclick={async (e) => {
                   e.stopPropagation();
                   const yes = await ask({
-                    title: l(`\\${r.alias} silinsin mi?`, `Delete \\${r.alias}?`),
+                    title: l(`${called(r.alias)} silinsin mi?`, `Delete ${called(r.alias)}?`),
                     detail: l("Replikleri yerinde kalır; geri almak için Ctrl+Z.", "Their lines stay; Ctrl+Z brings them back."),
                     yes: l("Sil", "Delete"),
                     no: l("Vazgeç", "Cancel"),
@@ -140,11 +145,11 @@
                   merging = false;
                 }}
               >
-                <span>{l(`\\${r.alias} şununla birleşsin:`, `Merge \\${r.alias} into:`)}</span>
+                <span>{l(`${called(r.alias)} şununla birleşsin:`, `Merge ${called(r.alias)} into:`)}</span>
                 <select class="ui-field" bind:value={into} onclick={(e) => e.stopPropagation()}>
                   <option value="" disabled>…</option>
                   {#each people.filter((p) => p.alias !== r.alias) as p}
-                    <option value={p.alias}>{p.name} (\{p.alias})</option>
+                    <option value={p.alias}>{p.name}{byName ? "" : ` (\\${p.alias})`}</option>
                   {/each}
                 </select>
                 <button class="ui-btn small primary" disabled={!into}>{l("Birleştir", "Merge")}</button>

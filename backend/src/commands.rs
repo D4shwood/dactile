@@ -5,10 +5,11 @@
 use crate::notes::NoteCard;
 use crate::play::{BuildResult, Card, Change, Home, Open, Opened, Preview, Saved, Settings};
 use crate::{
-    casting, complete, corkboard, cover, importing, notes, page, people, play, plays, scenes,
+    casting, complete, corkboard, cover, importing, notes, page, people, play, plays, roll, scenes,
     shape, spell, summary, view,
 };
 use dactile::config::Config;
+use dactile::dakt::is_text;
 use dactile::notes::Notes;
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -416,6 +417,9 @@ pub fn verbs(_app: &Shared, text: String) -> Vec<String> {
 }
 
 pub fn cast(_app: &Shared, text: String, by_lines: bool) -> Vec<people::Row> {
+    if is_text(&text) {
+        return roll::list(&text, by_lines);
+    }
     people::list(&text, by_lines)
 }
 
@@ -429,10 +433,16 @@ pub fn character_add(
     form: people::Form,
     at: Option<usize>,
 ) -> Res<people::Made> {
+    if is_text(&text) {
+        return roll::add(&text, &form);
+    }
     people::add(&text, &form, at)
 }
 
 pub fn renames(_app: &Shared, text: String, old: String, new: String) -> usize {
+    if is_text(&text) {
+        return roll::renames(&text, &old);
+    }
     people::renames(&text, &old, &new)
 }
 
@@ -443,19 +453,26 @@ pub fn character_edit(
     old: String,
     form: people::Form,
 ) -> Res<people::Made> {
-    let made = people::edit(&text, &old, &form)?;
-    let alias = form.alias.trim();
+    let (made, alias) = if is_text(&text) {
+        roll::edit(&text, &old, &form)?
+    } else {
+        let made = people::edit(&text, &old, &form)?;
+        (made, form.alias.trim().to_string())
+    };
     if alias != old
         && let Some(open) = app.lock().open.as_ref()
         && let Ok(mut side) = dactile::sidecar::Sidecar::load(&open.path)
     {
-        side.rename(&old, alias);
+        side.rename(&old, &alias);
         side.save(&open.path).map_err(err)?;
     }
     Ok(made)
 }
 
 pub fn character_remove(_app: &Shared, text: String, alias: String) -> Res<people::Made> {
+    if is_text(&text) {
+        return roll::remove(&text, &alias);
+    }
     people::remove(&text, &alias)
 }
 
@@ -465,14 +482,23 @@ pub fn character_merge(
     from: String,
     into: String,
 ) -> Res<people::Made> {
+    if is_text(&text) {
+        return roll::merge(&text, &from, &into);
+    }
     people::merge(&text, &from, &into)
 }
 
 pub fn cast_others(_app: &Shared, text: String) -> String {
+    if is_text(&text) {
+        return roll::others(&text);
+    }
     people::others(&text)
 }
 
 pub fn cast_others_set(_app: &Shared, text: String, words: String) -> Option<people::Made> {
+    if is_text(&text) {
+        return roll::set_others(&text, &words);
+    }
     people::set_others(&text, &words)
 }
 
@@ -482,6 +508,9 @@ pub fn character_shift(
     alias: String,
     up: bool,
 ) -> Option<people::Made> {
+    if is_text(&text) {
+        return roll::shift(&text, &alias, up);
+    }
     people::shift(&text, &alias, up)
 }
 
@@ -558,7 +587,13 @@ pub fn scene_color(app: &Shared, text: String, at: usize, color: String) -> Res<
 }
 
 pub fn corkboard(app: &Shared, text: String) -> Res<corkboard::Wall> {
-    Ok(corkboard::wall(&text, &sidecar(app)?.1))
+    let (path, side) = sidecar(app)?;
+    let tex = page::as_tex(&text, Some(&path)).map_err(err)?;
+    let mut wall = corkboard::wall(&tex.tex, &side);
+    for c in &mut wall.cards {
+        c.at = tex.back(c.at);
+    }
+    Ok(wall)
 }
 
 pub fn corkboard_edit(app: &Shared, text: String, edit: corkboard::Edit) -> Res<Vec<Change>> {
@@ -569,13 +604,17 @@ pub fn corkboard_edit(app: &Shared, text: String, edit: corkboard::Edit) -> Res<
 pub fn scene_split(app: &Shared, text: String, at: usize) -> Res<people::Made> {
     let mut a = app.lock();
     let path = a.open.as_ref().ok_or("no play open")?.path.clone();
+    if is_text(&text) {
+        return roll::split(&text, at);
+    }
     scenes::split(&text, at, &path, &mut a.kept)
 }
 
 /// The play as it stands on the page, as a Word document beside it.
 pub fn docx_export(_app: &Shared, path: String, text: String) -> Res<String> {
-    let out =
-        dactile::word::export(std::path::Path::new(&path), &text).map_err(|e| e.to_string())?;
+    let path = std::path::Path::new(&path);
+    let tex = page::as_tex(&text, Some(path)).map_err(err)?;
+    let out = dactile::word::export(path, &tex.tex).map_err(err)?;
     Ok(out.display().to_string())
 }
 
@@ -596,10 +635,21 @@ fn with_notes(app: &Shared) -> Res<(PathBuf, Notes)> {
     Ok((path, a.notes.clone()))
 }
 
+/// The play as TeX, and its notes with their places there.
+fn noted(path: &std::path::Path, text: &str, notes: Notes) -> Res<(String, Notes)> {
+    let tex = page::as_tex(text, Some(path)).map_err(err)?;
+    if !dactile::dakt::disk::is(path) {
+        return Ok((tex.tex.into_owned(), notes));
+    }
+    let notes = page::notes_there(text, &tex, &notes);
+    Ok((tex.tex.into_owned(), notes))
+}
+
 /// The play with its open notes in the margin and listed at the end, a PDF
 /// of its own beside it: where it is.
 pub fn notes_pdf(app: &Shared, text: String) -> Res<String> {
     let (path, notes) = with_notes(app)?;
+    let (text, notes) = noted(&path, &text, notes)?;
     let doc = dactile::render::Doc::new(&text);
     let tex = dactile::notes::copy_tex(&text, &doc, &notes, false);
     let aux = dactile::build::casts(&doc.outline);
@@ -612,6 +662,7 @@ pub fn notes_pdf(app: &Shared, text: String) -> Res<String> {
 /// The play with its open notes as Word's comments, beside it: where it is.
 pub fn notes_docx(app: &Shared, text: String) -> Res<String> {
     let (path, notes) = with_notes(app)?;
+    let (text, notes) = noted(&path, &text, notes)?;
     dactile::word::export_with_notes(&path, &text, &notes)
         .map(|p| p.display().to_string())
         .map_err(err)
@@ -640,18 +691,62 @@ pub fn scene_align_next(_app: &Shared, text: String) -> Res<people::Made> {
 pub fn scene_join(app: &Shared, text: String, at: usize) -> Res<people::Made> {
     let mut a = app.lock();
     let path = a.open.as_ref().ok_or("no play open")?.path.clone();
+    if is_text(&text) {
+        return roll::join(&text, at, &path);
+    }
     scenes::join(&text, at, &path, &mut a.kept)
 }
 
-/// An error in the window, written where `npm run tauri dev` shows it.
+/// The open play as what is told of its people reads it: as TeX, with what is
+/// kept beside it by the TeX's aliases.
+struct Company<'a> {
+    path: PathBuf,
+    tex: page::AsTex<'a>,
+    names: page::Names,
+    side: dactile::sidecar::Sidecar,
+}
+
+impl Company<'_> {
+    fn of<'a>(app: &Shared, text: &'a str) -> Res<Company<'a>> {
+        let (path, side) = sidecar(app)?;
+        let tex = page::as_tex(text, Some(&path)).map_err(err)?;
+        let names = page::Names::of(&tex);
+        let side = names.side(&side);
+        Ok(Company {
+            path,
+            tex,
+            names,
+            side,
+        })
+    }
+}
+
 pub fn casting_roles(app: &Shared, text: String) -> Res<casting::Roles> {
     let default = app.lock().cfg.wpm;
-    let side = sidecar(app)?.1;
-    Ok(casting::roles(&text, &side, casting::wpm(&side, default)))
+    let c = Company::of(app, &text)?;
+    let mut roles = casting::roles(&c.tex.tex, &c.side, casting::wpm(&c.side, default));
+    for r in &mut roles.roles {
+        r.alias = c.names.name(&r.alias);
+    }
+    for s in &mut roles.scenes {
+        s.at = c.tex.back(s.at);
+    }
+    Ok(roles)
 }
 
 pub fn casting_person(app: &Shared, text: String, alias: String) -> Res<Option<casting::Person>> {
-    Ok(casting::person(&text, &sidecar(app)?.1, &alias))
+    let c = Company::of(app, &text)?;
+    let mut person = casting::person(&c.tex.tex, &c.side, &c.names.alias(&alias));
+    if let Some(p) = &mut person {
+        p.alias = alias;
+        for (who, _) in &mut p.with {
+            *who = c.names.name(who);
+        }
+        for said in p.first.iter_mut().chain(&mut p.last) {
+            said.at = c.tex.back(said.at);
+        }
+    }
+    Ok(person)
 }
 
 pub fn casting_edit(app: &Shared, edit: casting::Edit) -> Res<()> {
@@ -661,25 +756,28 @@ pub fn casting_edit(app: &Shared, edit: casting::Edit) -> Res<()> {
 }
 
 pub fn casting_csv(app: &Shared, text: String) -> Res<String> {
-    let (path, side) = sidecar(app)?;
-    let out = casting::table_csv(&text, &side, &path).map_err(err)?;
+    let c = Company::of(app, &text)?;
+    let out = casting::table_csv(&c.tex.tex, &c.side, &c.path).map_err(err)?;
     Ok(out.display().to_string())
 }
 
 pub fn casting_pdf(app: &Shared, text: String) -> Res<String> {
-    let (path, side) = sidecar(app)?;
-    casting::table_pdf(&text, &side, &path).map(|p| p.display().to_string())
+    let c = Company::of(app, &text)?;
+    casting::table_pdf(&c.tex.tex, &c.side, &c.path).map(|p| p.display().to_string())
 }
 
 pub fn casting_copies(app: &Shared, text: String, kind: casting::Kind) -> Res<(String, usize)> {
     let default = app.lock().cfg.wpm;
-    let (path, side) = sidecar(app)?;
-    let wpm = casting::wpm(&side, default);
-    casting::copies(&text, &side, &path, wpm, kind).map(|(dir, n)| (dir.display().to_string(), n))
+    let c = Company::of(app, &text)?;
+    let wpm = casting::wpm(&c.side, default);
+    casting::copies(&c.tex.tex, &c.side, &c.path, wpm, kind)
+        .map(|(dir, n)| (dir.display().to_string(), n))
 }
 
 pub fn memo(app: &Shared, text: String, role: String, at: usize) -> Res<casting::Memo> {
-    Ok(casting::memo(&text, &role, at, &sidecar(app)?.1))
+    let c = Company::of(app, &text)?;
+    let role = c.names.alias(&role);
+    Ok(casting::memo(&c.tex.tex, &role, c.tex.there(at), &c.side))
 }
 
 pub fn import_stop(_app: &Shared) {

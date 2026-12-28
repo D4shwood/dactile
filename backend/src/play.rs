@@ -2,6 +2,7 @@
 //! lists, opening a play under its lock, saving, building, and moving acts
 //! and scenes on the board. The commands in `lib.rs` only pass these on.
 
+use crate::page;
 use crate::view;
 use dactile::build;
 use dactile::config::{self, Config};
@@ -592,10 +593,16 @@ pub struct Card {
     pub places: Vec<usize>,
 }
 
+fn units(text: &str) -> Vec<shelf::Unit> {
+    if dactile::dakt::is_text(text) {
+        return page::units(text);
+    }
+    shelf::units(text, &Doc::new(text))
+}
+
 /// The acts and scenes, in order, for the board.
 pub fn board(text: &str) -> Vec<Card> {
-    let doc = Doc::new(text);
-    let units = shelf::units(text, &doc);
+    let units = units(text);
     units
         .iter()
         .enumerate()
@@ -624,8 +631,7 @@ pub struct Change {
 
 /// Card `i` moved to place `to`: the one change to make, in UTF-16 units.
 pub fn relocate(text: &str, i: usize, to: usize) -> Option<Change> {
-    let doc = Doc::new(text);
-    let units = shelf::units(text, &doc);
+    let units = units(text);
     let (edit, start) = structure::relocate(text, &units, i, to)?;
     let mut after = text.to_string();
     after.replace_range(edit.range.clone(), &edit.text);

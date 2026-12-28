@@ -50,6 +50,12 @@ use crate::typst::WORDS;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+/// Whether a play's text is in this format, not TeX: where the file's name
+/// isn't at hand.
+pub fn is_text(text: &str) -> bool {
+    !text.contains("\\documentclass") && !text.contains("\\begin{document}")
+}
+
 /// How the play is printed: what a writer sets, not writes. Kept beside the
 /// text in the package.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

@@ -314,7 +314,7 @@
         look.fromPlay(v.play_font, v.play_font_size);
         if (view.state.doc === doc) view.dispatch({ effects: setView.of(v) });
         if (view.state.doc === doc && !dakt) void cover.reread(doc, v.cover?.to ?? 0);
-        if (!dakt && (board || sceneList) && view.state.doc === doc) cards = await api.board(doc.toString());
+        if ((board || sceneList) && view.state.doc === doc) cards = await api.board(doc.toString());
         if (focused && view.state.doc === doc) await refocus();
         if (side === "notes" && view.state.doc === doc) await notes.refresh();
         if (side === "cast" && view.state.doc === doc) await cast.refresh();
@@ -502,11 +502,19 @@
     if (!board) toPage();
   }
 
+  /// In the new format what is kept beside the text (a scene's colour, its
+  /// place on the corkboard) finds the scene in the file: the scene has to
+  /// be there.
+  async function inFile() {
+    if (dakt && dirty && !locked && !live) await save();
+  }
+
   /// What is done on the corkboard. A scene it needs an id for is given one
   /// in the text; when others write meanwhile it is asked again of the play
   /// as it is now.
   async function hang(make: () => Promise<BoardEdit>) {
     try {
+      await inFile();
       for (let n = 0; n < 5; n++) {
         const doc = view.state.doc;
         const changes = await api.corkboardEdit(doc.toString(), await make());
@@ -541,6 +549,7 @@
 
   /// A scene's colour, for everyone who writes the play.
   async function paint(at: number, color: string) {
+    await inFile();
     const doc = view.state.doc;
     try {
       const c = await api.sceneColor(doc.toString(), at, color);
@@ -602,8 +611,8 @@
       .catch((e) => say(String(e), true));
   }
 
-  /// What the new format has yet to learn: these still read the old one's.
-  const LATER = new Set(["cast", "new-character", "board", "casting", "memorize", "cover", "cover-look", "cover-source", "source", "split", "join", "notes", "notes-list", "note-here", "notes-paste", "notes-file", "notes-pdf", "notes-docx", "docx", "xelatex-pdf", "scene-align", "smallcaps", "superscript", "spelling", "save-template", "focus"]);
+  /// What the new format has no way for (yet): these are the old one's.
+  const LATER = new Set(["cover", "cover-look", "cover-source", "source", "xelatex-pdf", "scene-align", "smallcaps", "superscript", "save-template"]);
 
   /// The typewriter: the cursor's line on its band.
   function steady(smooth = look.settings.animations) {
@@ -715,7 +724,7 @@
         if (!locked) {
           const text = view.state.doc.toString();
           const at = view.state.selection.main.head;
-          void cast.call(() => (id === "split" ? api.sceneSplit(text, at) : api.sceneJoin(text, at)));
+          void inFile().then(() => cast.call(() => (id === "split" ? api.sceneSplit(text, at) : api.sceneJoin(text, at))));
         }
         break;
       case "new-character":
@@ -1146,7 +1155,7 @@
           mouse,
           spelling({
             tr: () => tr,
-            on: () => !dakt,
+            on: () => true,
             missing: (why) => say(why, true),
           }),
           ro.of(guard(untrack(() => locked))),
@@ -1180,7 +1189,7 @@
     if (!numbers) view.dispatch({ effects: setNumbers.of(false) });
     // The notes' dots in the margin, from the start (a live play's once
     // the room's text is in).
-    const dots = () => (dakt ? Promise.resolve() : notes.refresh().catch(() => {}));
+    const dots = () => notes.refresh().catch(() => {});
     if (opened.live) void joinRoom().then(() => (toFirst(), dots()));
     else void dots();
     window.addEventListener("beforeunload", unsentWarning);
@@ -1395,6 +1404,7 @@
     {:else if side === "cast"}
       <Cast
         {tr}
+        byName={dakt}
         rows={cast.rows}
         others={cast.others}
         setOthers={(w) => cast.call(() => api.castOthersSet(view.state.doc.toString(), w))}
@@ -1533,6 +1543,7 @@
   {#if cast.form}
     <CharacterFormView
       {tr}
+      byName={dakt}
       text={cast.form.text}
       old={cast.form.old}
       start={cast.form.start}
@@ -1546,7 +1557,7 @@
       {tr}
       title={sums.form.title}
       start={sums.form.text}
-      done={sums.done}
+      done={async (t) => (await inFile(), sums.done(t))}
       cancel={() => ((sums.form = null), view.focus())}
     />
   {/if}

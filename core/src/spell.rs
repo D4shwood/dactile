@@ -214,6 +214,35 @@ pub fn words(text: &str, doc: &Doc, block: usize) -> Vec<Range<usize>> {
     out
 }
 
+/// The words to check in a `.dakt` play, block by block: of what is said and
+/// told, without the names before it.
+pub fn page_words(text: &str, block: &crate::dakt::Block) -> Vec<Range<usize>> {
+    use crate::dakt::{Inline, Kind, inline};
+    let (range, speech) = match &block.kind {
+        Kind::Line { text: t, .. } => (t.clone(), true),
+        Kind::Action { text: t, .. } | Kind::Stage { text: t, .. } | Kind::Prose { text: t } => {
+            (t.clone(), false)
+        }
+        _ => return Vec::new(),
+    };
+    fn collect(text: &str, range: Range<usize>, speech: bool, out: &mut Vec<Range<usize>>) {
+        for p in inline(text, range, speech) {
+            match p.kind {
+                Inline::Text => split_words(text, p.span, out),
+                Inline::Aside { inner }
+                | Inline::Italic { inner }
+                | Inline::Bold { inner }
+                | Inline::Under { inner }
+                | Inline::Note { inner } => collect(text, inner, speech, out),
+                Inline::Letter | Inline::Break => {}
+            }
+        }
+    }
+    let mut out = Vec::new();
+    collect(text, range, speech, &mut out);
+    out
+}
+
 fn collect(
     text: &str,
     range: Range<usize>,

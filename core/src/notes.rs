@@ -825,6 +825,8 @@ pub struct Index {
     ends: Vec<usize>,
     lines: Vec<usize>,
     len: usize,
+    /// It is a play for the class: a correction's `%` is written `\%`.
+    tex: bool,
 }
 
 fn fold_char(c: char) -> char {
@@ -887,6 +889,7 @@ impl Index {
             ends,
             lines,
             len: text.len(),
+            tex: !crate::dakt::is_text(text),
         }
     }
 
@@ -1014,7 +1017,7 @@ impl Index {
             let source = ['\\', '{', '}']
                 .iter()
                 .any(|c| f.from.contains(*c) || f.to.contains(*c));
-            let to = if source {
+            let to = if source || !self.tex {
                 to
             } else {
                 crate::buffer::escape_pasted(&to, true)
@@ -1079,6 +1082,31 @@ pub fn checked_fixes(text: &str, note: &Note) -> Result<Vec<Edit>, Refused> {
         return Err(Refused::NotFound);
     }
     let after = crate::tex::apply(text, &edits);
+    let shape = || {
+        let at = edits.iter().map(|e| e.range.start).min().unwrap_or(0);
+        Err(Refused::Breaks {
+            what: crate::lang::l(
+                "oyunun yapısı değişirdi (bir replik, yönerge ya da başlık)",
+                "the play's shape would change (a speech, a direction or a heading)",
+            )
+            .into(),
+            line: text[..at].matches('\n').count() + 1,
+        })
+    };
+    if crate::dakt::is_text(text) {
+        let kinds = |t: &str| -> Vec<std::mem::Discriminant<crate::dakt::Kind>> {
+            let play = crate::dakt::read(t);
+            play.blocks
+                .iter()
+                .map(|b| std::mem::discriminant(&b.kind))
+                .collect()
+        };
+        return if kinds(text) == kinds(&after) {
+            Ok(edits)
+        } else {
+            shape()
+        };
+    }
     let sound = |t: &str| {
         let doc = crate::render::Doc::new(t);
         let known = crate::check::known(t, &doc);
@@ -1108,15 +1136,7 @@ pub fn checked_fixes(text: &str, note: &Note) -> Result<Vec<Edit>, Refused> {
         });
     }
     if before_k != after_k {
-        let at = edits.iter().map(|e| e.range.start).min().unwrap_or(0);
-        return Err(Refused::Breaks {
-            what: crate::lang::l(
-                "oyunun yapısı değişirdi (bir replik, yönerge ya da başlık)",
-                "the play's shape would change (a speech, a direction or a heading)",
-            )
-            .into(),
-            line: text[..at].matches('\n').count() + 1,
-        });
+        return shape();
     }
     Ok(edits)
 }

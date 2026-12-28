@@ -236,7 +236,7 @@ fn a_copy_with_notes() {
 
 #[test]
 fn a_correction_in_source_stays_source() {
-    let play = "\\la Maria! \\ic{kapıyı çalar.}Mustafa gelir.\n\\mus İyiyim \\ic{gülümser.}. Gel.\n\\ma Yüzde 50 kaldı.\n";
+    let play = "\\begin{document}\n\\la Maria! \\ic{kapıyı çalar.}Mustafa gelir.\n\\mus İyiyim \\ic{gülümser.}. Gel.\n\\ma Yüzde 50 kaldı.\n";
     let ix = Index::new(play);
     let note = |line: usize, t: &str| Note {
         line: Some(line),
@@ -247,11 +247,11 @@ fn a_correction_in_source_stays_source() {
         play,
         &[
             ix.fix_edits(&note(
-                1,
+                2,
                 "“çalar.}Mustafa gelir.” → “çalar.} Mustafa gelir.”",
             )),
-            ix.fix_edits(&note(2, "“\\ic{gülümser.}. Gel” → “\\ic{gülümser.} Gel”")),
-            ix.fix_edits(&note(3, "“Yüzde 50 kaldı” → “yüzde 50% kaldı”")),
+            ix.fix_edits(&note(3, "“\\ic{gülümser.}. Gel” → “\\ic{gülümser.} Gel”")),
+            ix.fix_edits(&note(4, "“Yüzde 50 kaldı” → “yüzde 50% kaldı”")),
         ]
         .concat(),
     );

@@ -55,6 +55,13 @@ fn heading(text: &str, at: usize) -> Option<&str> {
     line.starts_with('#').then_some(line)
 }
 
+/// A heading and all under it, up to the next one.
+fn section(text: &str, at: usize) -> &str {
+    let rest = &text[at..];
+    let end = rest.find("\n#").unwrap_or(rest.len());
+    rest[..end].trim_end()
+}
+
 /// Where the headings of `text` that start within `range` start.
 fn headings(text: &str, range: std::ops::Range<usize>) -> Vec<usize> {
     let mut at = 0;
@@ -99,23 +106,33 @@ pub fn moved(old: &str, new: &str, places: &[usize]) -> Vec<Option<usize>> {
         tail = rest.find('\n').map_or(0, |i| rest.len() - i - 1);
     }
     let (old_end, new_end) = (old.len() - tail, new.len() - tail);
-    let was = headings(old, start..old_end.max(start));
-    let now = headings(new, start..new_end.max(start));
+    // From the heading the change is under: of two that read the same, what
+    // they share is no sign that the first stayed.
+    let head = headings(old, 0..start).pop().unwrap_or(start);
+    let was = headings(old, head..old_end.max(start));
+    let now = headings(new, head..new_end.max(start));
     let mut taken: Vec<usize> = Vec::new();
-    let same_words: Vec<Option<usize>> = was
-        .iter()
-        .map(|w| {
-            let found = now
-                .iter()
-                .find(|n| !taken.contains(n) && heading(new, **n) == heading(old, *w));
-            taken.extend(found);
-            found.copied()
-        })
-        .collect();
+    let mut same_words: Vec<Option<usize>> = vec![None; was.len()];
+    // First by all that is under it, so of two headings that read the same
+    // each is itself; then by its own words.
+    for alike in [
+        (|o, w, n, a| section(o, w) == section(n, a)) as fn(&str, usize, &str, usize) -> bool,
+        |o, w, n, a| heading(o, w) == heading(n, a),
+    ] {
+        for (w, found) in was.iter().zip(&mut same_words) {
+            if found.is_none() {
+                *found = now
+                    .iter()
+                    .copied()
+                    .find(|n| !taken.contains(n) && alike(old, *w, new, *n));
+                taken.extend(*found);
+            }
+        }
+    }
     places
         .iter()
         .map(|&p| {
-            if p < start {
+            if p < start && p != head {
                 return Some(p);
             }
             if p >= old_end {
@@ -210,6 +227,18 @@ mod tests {
         let places: Vec<usize> = what.iter().map(|(w, _)| at(PLAY, w)).collect();
         let want: Vec<Option<usize>> = what.iter().map(|(_, w)| w.map(|w| at(new, w))).collect();
         assert_eq!(moved(PLAY, new, &places), want, "{new}");
+    }
+
+    /// Two scenes in one place: moved, each is still itself.
+    #[test]
+    fn scenes_that_read_the_same_are_told_apart() {
+        let old = "## Köprü\nADA: Bir.\n\n## Köprü\nADA: İki.\n\n## Yol\n";
+        let new = "## Köprü\nADA: İki.\n\n## Köprü\nADA: Bir.\n\n## Yol\n";
+        let second = |s: &str| s.rfind("## Köprü").unwrap();
+        assert_eq!(
+            moved(old, new, &[0, second(old)]),
+            [Some(second(new)), Some(0)]
+        );
     }
 
     #[test]
