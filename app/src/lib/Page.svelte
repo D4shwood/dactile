@@ -734,8 +734,11 @@
     padding-top: 12px;
     background: var(--page);
   }
+  /* Room under the last line: it is written in the middle of the window, and
+     what goes from under it doesn't pull the page down. */
   :global(:root[data-screen="new"]) .page {
     box-shadow: none;
+    padding-bottom: 45vh;
   }
   :global(:root[data-screen="new"] .cm-marker) {
     background: var(--marker);
@@ -757,6 +760,14 @@
     width: calc(8.5em / 0.82);
     /* The space after the command stands in the margin, not before the speech. */
     margin-right: -0.32em;
+  }
+  /* An empty line, and what was typed a moment ago: at the edge where the
+     words will stand, so the cursor doesn't jump there with the first one. */
+  :global(:root[data-screen="new"]) .page:not(.source) :global(:is(.cm-line:not([class*="cm-b-"]), .cm-b-blank, .cm-b-prose)) {
+    padding-left: 8.5em;
+  }
+  :global(:root[data-screen="new"]) .page:not(.source) :global(.cm-line.cm-empty) {
+    text-indent: 0;
   }
   /* A line shown as it is typed keeps to the speech's edge; a name, to the
      margin it will stand in. */
@@ -796,8 +807,11 @@
   .page :global(.cm-c-dir) {
     position: relative;
   }
-  .page :global(.cm-c-dir:has(+ .cm-widgetBuffer + .cm-widgetBuffer + .cm-c-dir)) {
-    margin-right: 0.35em;
+  .page :global(.cm-c-opens) {
+    margin-right: 0.3em;
+  }
+  .page :global(.cm-c-closes) {
+    margin-left: 0.3em;
   }
   /* What the rehearsal asks for, under the line it is asked for on. */
   .page :global(.cm-asked) {
@@ -871,7 +885,7 @@
     :global(:root[data-screen="new"][data-names="top"]) .page:not(.source) :global(.cm-b-line) {
       text-indent: 0;
     }
-    :global(:root[data-screen="new"]) .page:not(.source) :global(:is(.cm-raw, .cm-b-raw, .cm-head)) {
+    :global(:root[data-screen="new"]) .page:not(.source) :global(:is(.cm-raw, .cm-b-raw, .cm-head, .cm-line:not([class*="cm-b-"]), .cm-b-blank, .cm-b-prose)) {
       padding-left: 5em;
     }
     :global(:root[data-screen="new"][data-names="side"]) .page:not(.source) :global(.cm-raw.cm-naming) {

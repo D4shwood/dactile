@@ -4,9 +4,9 @@
   "version": "0.3.0-beta.2",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "dev": "npm run wasm && vite",
+    "build": "npm run wasm && vite build",
+    "check": "npm run wasm && svelte-check --tsconfig ./tsconfig.json",
     "test": "node --test test/*.test.ts",
     "e2e": "cargo build --quiet -p dactile-server --manifest-path ../Cargo.toml && npm run build:web && playwright test",
     "wasm": "sh web/wasm.sh",

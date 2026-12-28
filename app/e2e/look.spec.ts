@@ -512,6 +512,8 @@ test("a character's page opens from the chart and stays beside the play", async 
   await page.getByRole("button", { name: /Kar Masalı.*Yazmaya devam/ }).click();
   await page.getByRole("button", { name: "Karakterler", exact: true }).click();
   const names = page.getByRole("table").getByRole("rowheader");
+  // Counting doesn't wait for the chart to be there.
+  await expect(names.first()).toBeVisible();
   const all = await names.count();
   await page.getByRole("button", { name: "ADA", exact: true }).click();
   await expect(page.getByLabel("Ne istiyor?")).toBeVisible();

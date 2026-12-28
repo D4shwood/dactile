@@ -3,7 +3,8 @@
 // own; what a desktop does with its own dialogs and programs becomes
 // uploads, downloads and the browser's own tabs here.
 
-import init, { call as callHere, names, set_lang } from "../wasm/dactile_wasm.js";
+import { call as callHere, names, set_lang } from "../wasm/dactile_wasm.js";
+import { loaded } from "../../src/lib/reader";
 import { siteCommands, SignedOut } from "../../src/lib/site/commands";
 
 const IMPORT = ".docx,.odt,.pdf,.md,.txt,.tex";
@@ -12,7 +13,7 @@ const IMPORT = ".docx,.odt,.pdf,.md,.txt,.tex";
 // (web-wasm/): the writer waits for no network as they type. Until they have
 // loaded, and if they ever break, the server runs them as it runs the rest.
 let here: Set<string> | null = null;
-void init()
+void loaded
   .then(() => (here = new Set(JSON.parse(names()))))
   .catch((e) => console.warn("the browser's own commands didn't load", e));
 

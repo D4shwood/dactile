@@ -285,3 +285,56 @@ test("a heading's id is neither shown nor written into, and marks come off whole
   await expect(page.locator(".cm-line", { hasText: "Selam." }).locator(".cm-c-name")).toHaveText("ADA");
   await saved(page, path, "\\ad Selam. \\dipnot{Yüzde 5\\% az} Peki.");
 });
+
+// Every frame is watched, as the eye does: what is right at the end may have
+// flickered on the way.
+test("no command flashes by, and the cursor keeps to the words' edge", async ({ site }) => {
+  const { page } = await open(site);
+  const k = page.keyboard;
+  await endOf(page, "Rüzgâr açtı");
+  await k.press("Enter");
+  await k.press("Enter");
+  await settle(page);
+  await page.evaluate(() => {
+    const seen = { raw: new Set<string>(), left: new Set<number>(), head: new Set<number>() };
+    (window as unknown as { seen: typeof seen }).seen = seen;
+    const look = () => {
+      for (const l of document.querySelectorAll(".cm-line")) if (/\\(action|ic|ad|ba)/.test(l.textContent!)) seen.raw.add(l.textContent!);
+      const c = document.querySelector(".cm-cursor-primary");
+      if (c) seen.left.add(Math.round(c.getBoundingClientRect().left));
+      seen.head.add(Math.round(document.querySelector(".cm-c-scene")!.getBoundingClientRect().top));
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  const seen = () =>
+    page.evaluate(() => {
+      const { raw, left, head } = (window as unknown as { seen: Record<string, Set<string | number>> }).seen;
+      return { raw: [...raw], left: Math.min(...([...left] as number[])), head: [...head] };
+    });
+  const edge = (await seen()).left;
+  await k.type("(");
+  await settle(page);
+  await k.press("Backspace");
+  await settle(page);
+  await k.type("#");
+  await settle(page);
+  await k.press("Escape");
+  await k.press("Backspace");
+  await settle(page);
+  // The page stands still under what is typed.
+  expect((await seen()).head).toHaveLength(1);
+  await k.type("(Kapı açılır.", { delay: 40 });
+  await k.press("Enter");
+  await settle(page);
+  await k.type("ADA: Kim (", { delay: 40 });
+  await k.type("(gülerek", { delay: 40 });
+  await settle(page);
+  await k.press("End");
+  await k.press("Enter");
+  await k.type("Benim.", { delay: 40 });
+  await settle(page);
+  const after = await seen();
+  expect(after.raw).toEqual([]);
+  expect(after.left).toBeGreaterThanOrEqual(edge - 1);
+});

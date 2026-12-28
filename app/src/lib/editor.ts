@@ -8,11 +8,12 @@
 
 import { speechAt, type Speech } from "./speech";
 import { touch } from "./pointer";
+import { readNow } from "./reader";
 import { closing, codeIn, headingOf, inMacro } from "./asTyped";
 import { PAIRS, freeLine, leaveDirection, onlyCloses, pairKeys, parenthesis, putDirection, takeEmpty } from "./pairs";
 import { WHO } from "./color";
 import { taken } from "./shortcuts";
-import { type ChangeDesc, EditorState, RangeSet, StateEffect, StateField, type Extension, type Range, type Text } from "@codemirror/state";
+import { type ChangeDesc, EditorState, RangeSet, StateEffect, StateField, type Extension, type Line, type Range, type Text } from "@codemirror/state";
 import {
   Decoration,
   type DecorationSet,
@@ -69,10 +70,14 @@ const page = StateField.define<Page>({
   update(p, tr) {
     let next = p;
     if (tr.docChanged) {
+      // Read at once, in the same frame. Not while a word is being composed
+      // (a phone's keyboard): the marks around it stay until it is done.
+      const now = p.view && !tr.effects.some((e) => e.is(setView)) && !tr.isUserEvent("input.type.compose") ? readNow(tr.newDoc.toString()) : null;
       next = {
         ...next,
-        stale: true,
-        since: p.since ? p.since.composeDesc(tr.changes) : tr.changes.desc,
+        view: now ?? next.view,
+        stale: !now,
+        since: now ? null : p.since ? p.since.composeDesc(tr.changes) : tr.changes.desc,
         raw: next.raw && {
           from: tr.changes.mapPos(next.raw.from, -1),
           to: tr.changes.mapPos(next.raw.to, 1),
@@ -85,7 +90,13 @@ const page = StateField.define<Page>({
       if (e.is(setNumbers)) next = { ...next, numbers: e.value };
       if (e.is(setCoverLook)) next = { ...next, look: e.value };
       if (e.is(openRaw)) {
-        if (typeof e.value === "number") {
+        if (typeof e.value === "number" && !next.stale) {
+          // The block it is in now, on its own line.
+          const head = tr.newSelection.main.head;
+          const line = tr.newDoc.lineAt(head);
+          const b = blockAt(next.view, head);
+          next = { ...next, raw: b && { from: Math.max(b.from, line.from), to: Math.min(b.to, line.to) } };
+        } else if (typeof e.value === "number") {
           // The backslash that opened it is in it too, at the block's end as well.
           // In a line begun since the view, that line: the view still has it
           // in the block above.
@@ -363,7 +374,9 @@ function decorate(state: EditorState): DecorationSet {
   }
   if (v.tail && ok(v.tail.end) && v.tail.start < v.tail.end) {
     const from = doc.lineAt(v.tail.start).from;
-    if (head < from) out.push(Decoration.replace({ block: true }).range(Math.max(from - 1, 0), v.tail.end));
+    // From its own line on: with the line break before it, an empty line at
+    // the play's end would go too, and the cursor stand nowhere.
+    if (head <= from) out.push(Decoration.replace({ block: true }).range(from, v.tail.end));
   }
 
   // Each character's colour, by their place in the cast: a new one leaves
@@ -392,7 +405,11 @@ function decorate(state: EditorState): DecorationSet {
       // Who is in the scene, under its open heading too.
       const cast = raw && b.cls === "scene" ? b.marks[0]?.label?.split("\n")[1] : undefined;
       if (cast) attributes["data-cast"] = cast;
-      out.push(Decoration.line({ class: cls, attributes }).range(line.from));
+      // The empty line at a block's end is nobody's.
+      const empty = pos > b.from && line.text.trim() === "";
+      // A macro begun under what is said, not yet anything of its own.
+      const begun = raw && pos > b.from && /^\s*\\/.test(line.text);
+      out.push(Decoration.line(empty ? { class: "cm-b-blank" } : begun ? { class: "cm-raw" } : { class: cls, attributes }).range(line.from));
       pos = line.to + 1;
     }
     if (raw && HEADS.has(b.cls)) continue;
@@ -403,7 +420,10 @@ function decorate(state: EditorState): DecorationSet {
       } else if (m.cls === "hide" && m.label === "") {
         if (m.from < m.to) out.push(Decoration.replace({}).range(m.from, m.to));
       } else if (m.from < m.to) {
-        out.push(Decoration.replace({ widget: new Chip(m.label, m.cls, m.from) }).range(m.from, m.to));
+        // A direction with nothing in it yet: room for the cursor.
+        const dir = m.cls === "dir";
+        const bare = dir && (b.marks.some((o) => o.cls === "dir" && o.from === m.to) ? " opens" : b.marks.some((o) => o.cls === "dir" && o.to === m.from) ? " closes" : "");
+        out.push(Decoration.replace({ widget: new Chip(m.label, m.cls + (bare || ""), m.from) }).range(m.from, m.to));
       } else {
         out.push(Decoration.widget({ widget: new Chip(m.label, m.cls, m.from), side: 1 }).range(m.from));
       }
@@ -432,6 +452,37 @@ const decorations = StateField.define<DecorationSet>({
   provide: (f) => [EditorView.decorations.from(f), EditorView.atomicRanges.of((v) => v.state.field(f))],
 });
 
+/// What was just put in, before the page is read again: a direction's
+/// parentheses and a speaker's name are there from the first frame, and
+/// their macros are never seen.
+function atOnce(state: EditorState, p: Page, line: Line, out: Range<Decoration>[], hidden: Range<Decoration>[]) {
+  const has = (from: number, to: number) => {
+    let found = false;
+    state.field(decorations).between(from, to, (a, b) => {
+      if (a < b && a < to && b > from) found = true;
+    });
+    return found;
+  };
+  const chip = (label: string, cls: string, from: number, to: number) =>
+    hidden.push(Decoration.replace({ widget: new Chip(label, cls, from) }).range(from, to));
+  for (const m of line.text.matchAll(/\\(ic|action)\{/g)) {
+    const from = line.from + m.index;
+    const to = from + m[0].length;
+    const close = closing(line.text, m.index + m[0].length);
+    if (close < 0 || has(from, to)) continue;
+    const bare = close === m.index + m[0].length;
+    chip("(", bare ? "dir opens" : "dir", from, to);
+    if (!bare) out.push(Decoration.mark({ class: "cm-m-dir" }).range(to, line.from + close));
+    chip(")", bare ? "dir closes" : "dir", line.from + close, line.from + close + 1);
+    if (m[1] === "action" && m.index === 0) out.push(Decoration.line({ class: "cm-b-direction" }).range(line.from));
+  }
+  const name = /^\\(\p{L}+)(?= )/u.exec(line.text);
+  const i = name ? p.view!.cast.findIndex((c) => c.alias === name[1]) : -1;
+  if (!name || i < 0 || has(line.from, line.from + name[0].length)) return;
+  chip(p.view!.cast[i].name, "name", line.from, line.from + name[0].length);
+  out.push(Decoration.line({ class: "cm-b-line", attributes: { style: `--who: var(--who-${i % WHO})` } }).range(line.from));
+}
+
 /// The line being written, from the text as it is: a heading's words, and
 /// what is a macro's.
 function written(state: EditorState): { deco: DecorationSet; hidden: DecorationSet } {
@@ -445,6 +496,13 @@ function written(state: EditorState): { deco: DecorationSet; hidden: DecorationS
   if (raw.from < cover) return none;
   const out: Range<Decoration>[] = [];
   const hidden: Range<Decoration>[] = [];
+  if (p.stale) {
+    const { number } = doc.lineAt(head);
+    // Emptied, or just opened: no longer what it was.
+    const line = doc.line(number);
+    if (line.from > cover && line.text.trim() === "") out.push(Decoration.line({ class: "cm-empty" }).range(line.from));
+    for (let n = Math.max(1, number - 3); n <= number; n++) if (doc.line(n).from > cover) atOnce(state, p, doc.line(n), out, hidden);
+  }
   for (let pos = raw.from; pos <= Math.min(raw.to, doc.length); ) {
     const line = doc.lineAt(pos);
     pos = line.to + 1;
@@ -461,7 +519,7 @@ function written(state: EditorState): { deco: DecorationSet; hidden: DecorationS
       for (const [a, b] of codeIn(line.text)) out.push(Decoration.mark({ class: "cm-code" }).range(line.from + a, line.from + b));
     }
   }
-  return { deco: Decoration.set(out, true), hidden: Decoration.set(hidden) };
+  return { deco: Decoration.set(out, true), hidden: Decoration.set(hidden, true) };
 }
 
 const writing = StateField.define<{ deco: DecorationSet; hidden: DecorationSet }>({
@@ -472,6 +530,16 @@ const writing = StateField.define<{ deco: DecorationSet; hidden: DecorationSet }
     EditorView.decorations.from(f, (v) => v.hidden),
     EditorView.atomicRanges.of((v) => v.state.field(f).hidden),
   ],
+});
+
+/// The cursor stays above the play's hidden end (`\\end{document}`).
+const aboveEnd = EditorState.transactionFilter.of((tr) => {
+  if (!tr.selection || tr.docChanged || !tr.selection.main.empty || !tr.isUserEvent("select")) return tr;
+  const p = tr.startState.field(page);
+  if (!p.view?.tail || p.stale || p.source) return tr;
+  const end = tr.startState.doc.lineAt(Math.min(p.view.tail.start, tr.startState.doc.length)).from;
+  const was = tr.startState.selection.main.head;
+  return end > 0 && was < end && tr.selection.main.head >= end ? [tr, { selection: { anchor: end - 1 }, sequential: true }] : tr;
 });
 
 /// The heading at `pos`, by its line's own places.
@@ -1031,6 +1099,7 @@ export function extensions(hooks: Hooks): Extension {
     decorations,
     writing,
     beforeId,
+    aboveEnd,
     numberMarks,
     numberGutter,
     noteMarks,

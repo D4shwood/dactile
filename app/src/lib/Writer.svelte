@@ -11,6 +11,7 @@
   import { openSearchPanel } from "@codemirror/search";
   import { beforeClose, type Head, api, type BoardEdit, type BuildResult, type Card, type Files, type Memo, type Opened, type ScenePart, type Settings, type View } from "./api";
   import { focus, markLine, neighbours, selectShown, setCards, setDim, setFocus, type Unit } from "./focus";
+  import { readAnew, readIn } from "./reader";
   import { blockAt, currentView, direction, speakerAt, speakerIs, extensions, insertSnippet, typeBackslash, coverClicked, openCover, pasteText, wrapSelection, unwrapSelection, setNumbers, setSource, setView } from "./editor";
   import type { Act } from "./ribbon";
   import { closeMenu, nextWord, recheck, showMenu, spelling } from "./spelling";
@@ -117,6 +118,8 @@
   }
   coverClicked.run = openCoverPanel;
   findLang.tr = untrack(() => tr);
+  readIn(untrack(() => tr));
+  readAnew();
 
   function dragPdf(e: PointerEvent) {
     const body = (e.currentTarget as HTMLElement).parentElement!;

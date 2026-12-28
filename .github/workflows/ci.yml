@@ -86,10 +86,16 @@ jobs:
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
+      # What reads the page in the window (web-wasm): the wasm32 target, and
+      # wasm-bindgen of the version Cargo.lock has.
+      - run: rustup target add wasm32-unknown-unknown
+      - run: cargo install wasm-bindgen-cli --locked --version "$(cargo pkgid wasm-bindgen | sed 's/.*@//')"
+        shell: bash
       - run: npm ci
         working-directory: app
       - run: npm run build
         working-directory: app
+        shell: bash
       - run: cargo clippy -p dactile -p dactile-backend -p dactile-app --all-targets -- -D warnings
       - run: cargo test -p dactile -p dactile-backend -p dactile-app
 
