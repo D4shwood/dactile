@@ -178,6 +178,31 @@ function sheetLength(s: string): string {
   return `calc(100cqw * ${pt / SHEET_PT})`;
 }
 
+/// Text on the cover, to be marked as far as it goes.
+function coverText(text: string): HTMLElement {
+  const s = document.createElement("span");
+  s.className = "cm-cover-text";
+  s.textContent = text;
+  return s;
+}
+
+/// Small capitals, made of the font's capitals as Turkish has them: a font's
+/// own may lack ğ, or take the dot from an i.
+function smallCaps(text: string): HTMLElement {
+  const all = coverText("");
+  for (const run of text.match(/\p{Ll}+|\P{Ll}+/gu) ?? []) {
+    if (!/^\p{Ll}/u.test(run)) {
+      all.append(run);
+      continue;
+    }
+    const s = document.createElement("span");
+    s.className = "cm-cover-small";
+    s.textContent = run.toLocaleUpperCase("tr");
+    all.append(s);
+  }
+  return all;
+}
+
 function coverPart(look: CoverLook | null, name: string, text: string, picked: string | null): HTMLElement {
   const { align, size, style, before, after } = CLASS_LOOK[`coverstyle/${name}`];
   const own = look?.form.parts.find((p) => p.command === "coverstyle" && p.part === name)?.look;
@@ -185,13 +210,13 @@ function coverPart(look: CoverLook | null, name: string, text: string, picked: s
   el.className = "cm-cover-part";
   el.dataset.part = `coverstyle/${name}`;
   if (picked === el.dataset.part) el.classList.add("picked");
-  el.textContent = text;
   const st = own?.style || style;
-  el.style.textAlign = own?.align || align;
+  el.append(st.includes("smallcaps") ? smallCaps(text) : coverText(text));
+  // For the sheet (Page.svelte); the new look's page has one edge for all.
+  el.style.setProperty("--align", own?.align || align);
   el.style.fontSize = `${(PT[own?.size || size] ?? 12) / 12}em`;
   el.style.fontWeight = st.includes("bold") ? "700" : "400";
   el.style.fontStyle = st.includes("italic") ? "italic" : "normal";
-  el.style.fontVariant = st.includes("smallcaps") ? "small-caps" : "normal";
   el.style.marginTop = sheetLength(own?.before || before);
   el.style.marginBottom = sheetLength(own?.after || after);
   return el;
@@ -244,10 +269,24 @@ class CoverCard extends WidgetType {
     list.className = "cm-cover-cast";
     list.dataset.part = "caststyle/names";
     if (picked?.startsWith("caststyle/")) list.classList.add("picked");
+    /// A piece of the list, that is marked and clicked for itself.
+    const piece = (cls: string, part: string, text: string) => {
+      const s = coverText(text);
+      s.classList.add(cls);
+      s.dataset.part = `caststyle/${part}`;
+      if (picked === s.dataset.part) s.classList.add("marked");
+      return s;
+    };
+    const head = document.createElement("div");
+    head.className = "cm-cover-head";
+    head.append(piece("cm-cover-title", "title", look?.form.latin ? "Dramatis Personae" : tr ? "Kişiler" : "Characters"));
     for (const r of this.c.cast) {
       const li = document.createElement("li");
       if (r.kind === "person") {
-        li.textContent = r.name;
+        const [name, desc] = [document.createElement("span"), document.createElement("span")];
+        name.append(piece("cm-cover-name", "names", r.name));
+        if (r.desc) desc.append(piece("cm-cover-desc", "descriptions", r.desc));
+        li.append(name, desc);
       } else {
         // The members, a brace as tall as they are, and the group's name.
         li.className = "cm-cover-group";
@@ -255,7 +294,7 @@ class CoverCard extends WidgetType {
         members.className = "cm-cover-members";
         for (const m of r.members) {
           const n = document.createElement("div");
-          n.textContent = m;
+          n.append(piece("cm-cover-name", "names", m));
           members.append(n);
         }
         const brace = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -268,7 +307,7 @@ class CoverCard extends WidgetType {
         brace.append(path);
         const name = document.createElement("div");
         name.className = "cm-cover-group-name";
-        name.textContent = r.name;
+        name.append(piece("cm-cover-desc", "descriptions", r.name));
         // The brace in a box of no height of its own: it takes the members'.
         const bbox = document.createElement("span");
         bbox.className = "cm-cover-brace-box";
@@ -280,7 +319,9 @@ class CoverCard extends WidgetType {
     const hint = document.createElement("div");
     hint.className = "cm-cover-hint";
     hint.textContent = tr ? "kapak · düzenlemek için bir yerine tıkla" : "cover · click a part to edit it";
-    d.append(box, list, hint);
+    d.append(box);
+    if (this.c.cast.length) d.append(head, list);
+    d.append(hint);
     d.dataset.at = "0";
     return d;
   }

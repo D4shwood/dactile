@@ -325,21 +325,141 @@
   :global(:root[data-screen="new"]) .page :global(.cm-note-picked) {
     background: var(--marker);
   }
+  /* The cover is no sheet here: it is said from the page's edge like a
+     scene, and the cast stands as in the scenes, names in the margin. */
+  :global(:root[data-screen="new"]) .page {
+    --edge: 8.5em;
+  }
+  :global(:root[data-screen="new"]) .page :global(.cm-cover) {
+    padding: 4em 0 1em;
+  }
+  :global(:root[data-screen="new"]) .page :global(.cm-cover)::after,
+  :global(:root[data-screen="new"]) .page :global(.cm-cover-hint) {
+    display: none;
+  }
+  :global(:root[data-screen="new"]) .page :global(.cm-cover-box) {
+    width: auto;
+    margin: 0;
+    padding-left: var(--edge);
+  }
   :global(:root[data-screen="new"]) .page :global(.cm-cover-sheet) {
-    border-color: var(--chrome-line);
+    display: block;
+    aspect-ratio: auto;
+    padding: 0;
+    font-size: 1em;
+    line-height: 1.3;
+    border: 0;
     box-shadow: none;
   }
-  :global(:root[data-screen="new"]) .page :global(:is(.cm-cover-part, .cm-cover-cast)) {
-    border-radius: 0;
+  :global(:root[data-screen="new"]) .page :global(.cm-cover-part) {
+    text-align: left;
+    outline: none;
     scroll-margin: 80px 0;
   }
-  :global(:root[data-screen="new"]) .page :global(:is(.cm-cover-part, .cm-cover-cast).picked) {
+  :global(:root[data-screen="new"]) .page :global(.cm-cover-foot) {
+    margin-top: 1.6em;
+    color: var(--muted);
+  }
+  :global(:root[data-screen="new"]) .page :global(.cm-cover-head) {
+    display: block;
+    margin: 3em 0 0.6em;
+    padding-left: var(--edge);
+    color: var(--muted);
+  }
+  :global(:root[data-screen="new"]) .page :global(.cm-cover-cast) {
+    padding: 0;
+    font-size: 1em;
     outline: none;
+  }
+  :global(:root[data-screen="new"]) .page :global(.cm-cover-cast li) {
+    display: grid;
+    grid-template-columns: var(--edge) minmax(0, 1fr);
+    gap: 0;
+    align-items: baseline;
+    margin: 0;
+  }
+  :global(:root[data-screen="new"]) .page :global(.cm-cover-cast li > span)::before {
+    content: none;
+  }
+  :global(:root[data-screen="new"]) .page :global(.cm-cover-cast li > :first-child) {
+    padding-right: 1.15em;
+    font-weight: 700;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+  :global(:root[data-screen="new"]) .page :global(.cm-cover-name) {
+    font-size: 0.82em;
+  }
+  /* A group: the brace in the gap between its names and what they are. */
+  :global(:root[data-screen="new"]) .page :global(.cm-cover-cast .cm-cover-group) {
+    position: relative;
+    align-items: center;
+  }
+  :global(:root[data-screen="new"]) .page :global(.cm-cover-brace-box) {
+    position: absolute;
+    top: 0.2em;
+    bottom: 0.2em;
+    left: calc(var(--edge) - 0.9em);
+  }
+  :global(:root[data-screen="new"]) .page :global(.cm-cover-group-name) {
+    align-self: center;
+    padding: 0;
+  }
+  :global(:root[data-screen="new"]) .page :global(.cm-cover-text:hover) {
+    text-decoration: underline;
+    text-decoration-color: var(--faint);
+    text-underline-offset: 4px;
+  }
+  /* What is being changed, marked like the line being written. */
+  :global(:root[data-screen="new"]) .page :global(:is(.cm-cover-part.picked .cm-cover-text, .cm-cover-text.marked)) {
     background: var(--marker);
+    box-shadow:
+      0.25em 0 var(--marker),
+      -0.25em 0 var(--marker);
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+  /* A foreword and the like: from the same edge, headed like a scene. */
+  :global(:root[data-screen="new"]) .page:not(.source) :global(:is(.cm-b-section, .cm-b-prose):not(.cm-raw)) {
+    padding-left: var(--edge);
+    text-align: left;
+    text-indent: 0;
+  }
+  :global(:root[data-screen="new"]) .page :global(.cm-c-section) {
+    margin: 1em 0 0.5em;
+    font-size: 1.45em;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: 0;
+    text-align: left;
+  }
+  /* `\maketitle` and `\kisiler`, under the cover that shows both. */
+  :global(:root[data-screen="new"]) .page :global(.cm-c-front:not(:hover)) {
+    opacity: 0;
+  }
+  /* The font's own small capitals have no ğ. */
+  :global(:root[data-screen="new"]) .page :global(:is(.cm-c-ref, .cm-m-sc)) {
+    font-size: 0.86em;
+    font-variant: normal;
+    text-transform: uppercase;
   }
   @media (max-width: 900px) {
-    :global(:root[data-screen="new"]) .page :global(:is(.cm-cover-part, .cm-cover-cast)) {
+    :global(:root[data-screen="new"]) .page :global(.cm-cover-part) {
       scroll-margin-bottom: 60vh;
+    }
+  }
+  @media (max-width: 720px) {
+    :global(:root[data-screen="new"]) .page {
+      --edge: 5em;
+    }
+    :global(:root[data-screen="new"]) .page :global(.cm-cover) {
+      padding-top: 1.5em;
+    }
+    :global(:root[data-screen="new"]) .page :global(.cm-cover-cast li > :first-child) {
+      padding-right: 0.8em;
+    }
+    :global(:root[data-screen="new"]) .page :global(.cm-cover-name) {
+      font-size: 0.7em;
     }
   }
   /* The dot clear of the line's number. */
@@ -513,7 +633,17 @@
   .page :global(.cm-cover-middle) {
     margin: auto 0;
   }
+  .page :global(.cm-cover-small) {
+    font-size: 0.8em;
+  }
+  .page :global(.cm-cover-head) {
+    display: none;
+  }
+  .page :global(li > span:not(:empty) + span:not(:empty))::before {
+    content: " — ";
+  }
   .page :global(.cm-cover-part) {
+    text-align: var(--align);
     border-radius: 2px;
     outline: 1px dashed transparent;
     outline-offset: 2px;

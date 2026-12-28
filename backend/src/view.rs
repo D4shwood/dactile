@@ -62,8 +62,8 @@ pub struct Cover {
 #[ts(export)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum CastRow {
-    /// "SELİN — Ada'nın kızı".
-    Person { name: String },
+    /// SELİN, and "Ada'nın kızı"; empty when nothing is said of them.
+    Person { name: String, desc: String },
     /// A `\karaktergrubu`: its members, bracketed, and its name beside them.
     Group { name: String, members: Vec<String> },
 }
@@ -72,7 +72,8 @@ impl CastRow {
     /// One line of text: "Köylüler (Birinci Kadın, ÇOBAN)" for a group.
     pub fn line(&self) -> String {
         match self {
-            CastRow::Person { name } => name.clone(),
+            CastRow::Person { name, desc } if desc.is_empty() => name.clone(),
+            CastRow::Person { name, desc } => format!("{name} — {desc}"),
             CastRow::Group { name, members } if name.is_empty() => members.join(", "),
             CastRow::Group { name, members } => format!("{name} ({})", members.join(", ")),
         }
@@ -352,10 +353,18 @@ impl Out<'_> {
             Kind::Other => {
                 let cmd = self.text[lead..span.end].trim();
                 if cmd == "\\maketitle" {
-                    self.chip(lead..span.end, "faint", lang::l("· kapak ·", "· cover ·"));
+                    self.chip(
+                        lead..span.end,
+                        "faint front",
+                        lang::l("· kapak ·", "· cover ·"),
+                    );
                     "page"
                 } else if cmd == "\\kisiler" || cmd == "\\kisiler*" {
-                    self.chip(lead..span.end, "faint", lang::l("· kişiler ·", "· cast ·"));
+                    self.chip(
+                        lead..span.end,
+                        "faint front",
+                        lang::l("· kişiler ·", "· cast ·"),
+                    );
                     "page"
                 } else if matches!(cmd, "\\newpage" | "\\clearpage" | "\\pagebreak") {
                     self.chip(
@@ -428,9 +437,13 @@ pub fn view(text: &str) -> View {
             .rows()
             .into_iter()
             .map(|r| match r {
-                cast::Row::Character(i) => CastRow::Person {
-                    name: cast_entry(&doc.cast.characters[i]),
-                },
+                cast::Row::Character(i) => {
+                    let c = &doc.cast.characters[i];
+                    CastRow::Person {
+                        name: c.display_name().to_string(),
+                        desc: c.desc.as_deref().unwrap_or("").trim().to_string(),
+                    }
+                }
                 cast::Row::Group(g) => {
                     let group = &doc.cast.groups[g];
                     CastRow::Group {

@@ -13,6 +13,7 @@
     last,
     readOnly,
     changed,
+    pdf,
     source,
     close,
   }: {
@@ -23,6 +24,7 @@
     last: Record<string, string>;
     readOnly: boolean;
     changed: () => void;
+    pdf: () => void;
     source: () => void;
     close: () => void;
   } = $props();
@@ -137,6 +139,11 @@
           <button type="button" aria-pressed={has(style, v)} onclick={() => dress(p, "style", turnFace(style, v))}>{l(t, e)}</button>
         {/each}
       </span>
+      {#if p.startsWith("caststyle/")}
+        <p>{l("Bunlar kâğıtta, PDF'te görünür.", "These show on paper, in the PDF.")}</p>
+      {:else}
+        <p>{l("Sol, orta, sağ kâğıtta, PDF'te görünür.", "Left, center and right show on paper, in the PDF.")}</p>
+      {/if}
       {#if touched(own)}
         <button type="button" onclick={() => undress(p)}>{l("Eski hâline döndür", "Put it back")}</button>
       {/if}
@@ -183,9 +190,6 @@
       {/if}
     {/each}
 
-    {#if part?.startsWith("caststyle/")}
-      <p>{l("Bu sayfanın görünüşü PDF'te görünür.", "How this page looks shows in the PDF.")}</p>
-    {/if}
 
     <h2>{l("Sahne başlıkları", "Scene headings")}</h2>
     <div class="set">
@@ -195,6 +199,7 @@
     </div>
   </fieldset>
   <footer>
+    <button type="button" onclick={pdf}>{l("PDF'te gör", "See it in the PDF")}</button>
     <button type="button" onclick={source}>{l("Kaynakta aç", "Open in the source")}</button>
   </footer>
 </aside>
@@ -341,8 +346,9 @@
     font: 700 15px var(--sans);
   }
   p {
-    margin: 10px 0 0;
+    margin: 0;
     color: var(--chrome-muted);
+    font-size: 13px;
   }
   .tick + .line {
     margin-top: 10px;

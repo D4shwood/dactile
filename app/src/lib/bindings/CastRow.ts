@@ -3,4 +3,4 @@
 /**
  * A row of the cover's cast list.
  */
-export type CastRow = { "kind": "person", name: string, } | { "kind": "group", name: string, members: Array<string>, };
+export type CastRow = { "kind": "person", name: string, desc: string, } | { "kind": "group", name: string, members: Array<string>, };

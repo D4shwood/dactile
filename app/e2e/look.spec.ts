@@ -547,12 +547,19 @@ test("the cover is written beside its page, a line's look under it", async ({ si
   await page.locator(".cm-cover-part").first().click();
   const panel = page.locator("aside.cover");
   await expect(panel.getByLabel("Başlık", { exact: true })).toBeFocused();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" ğiı");
+  await expect(page.locator(".cm-cover-part.picked")).toHaveText("KAR MASALI ĞİI");
   // A rarer line is asked for, and is ready to be written in.
   await expect(panel.getByLabel("Telif")).toHaveCount(0);
   await panel.getByRole("button", { name: "Telif", exact: true }).click();
   await expect(panel.getByLabel("Telif")).toBeFocused();
   await page.keyboard.type("2026 Örnek Yazar");
   await expect(page.locator(".cm-cover-part.picked")).toHaveText("© 2026 Örnek Yazar");
+  // On the page the cover stands at the scenes' own edge.
+  const left = async (sel: string) => Math.round((await page.locator(sel).first().boundingBox())!.x);
+  expect(await left(".cm-cover-title")).toBe(await left(".cm-cover-part .cm-cover-text"));
+  expect(await left(".cm-cover-desc")).toBe(await left(".cm-cover-part .cm-cover-text"));
   const look = panel.getByRole("group", { name: "Görünüşü" });
   await expect(look.getByRole("button", { name: "Sağ" })).toHaveAttribute("aria-pressed", "true");
   await look.getByRole("button", { name: "Orta" }).click();

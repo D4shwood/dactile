@@ -1275,6 +1275,7 @@
         last={cover.last}
         readOnly={locked}
         changed={cover.changed}
+        pdf={() => void cover.settled().then(() => key("build"))}
         source={() => ((side = ""), openCover(view))}
         close={() => ((side = ""), view.focus())}
       />

@@ -52,7 +52,7 @@ export class PlayCover {
     });
     // The part being changed stays in sight (Page.svelte keeps it clear of
     // a phone's panel).
-    if (this.d.side === "cover") this.d.view?.dom.querySelector(".cm-cover .picked")?.scrollIntoView({ block: "nearest" });
+    if (this.d.side === "cover") this.d.view?.dom.querySelector(".cm-cover-part.picked, .cm-cover .marked")?.scrollIntoView({ block: "nearest" });
   };
 
   /// The play's cover changed (or the play came): its details again, unless
