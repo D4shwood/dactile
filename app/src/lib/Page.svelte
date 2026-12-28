@@ -14,6 +14,7 @@
     zoom,
     onwheel,
     onclick,
+    onmouseup,
     foot,
   }: {
     host?: HTMLDivElement;
@@ -26,6 +27,7 @@
     zoom: number;
     onwheel: (e: WheelEvent) => void;
     onclick: (e: MouseEvent) => void;
+    onmouseup: (e: MouseEvent) => void;
     /// Under the text.
     foot?: Snippet;
   } = $props();
@@ -34,7 +36,7 @@
 <div class={["desk", { gone, plain }]} {onwheel}>
   <div class={["page", { source, nonums: !numbers, typewriter }]} data-scene-align={sceneAlign} style={`--z: ${zoom / 100}`}>
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-    <div bind:this={host} {onclick}></div>
+    <div bind:this={host} {onclick} {onmouseup}></div>
     {@render foot?.()}
   </div>
 </div>
@@ -314,6 +316,19 @@
   }
   .page :global(.cm-note-picked) {
     background: color-mix(in srgb, var(--claret) 18%, transparent);
+  }
+  /* The new look: a quiet line under what a note is about, and the marker
+     on the one picked. */
+  :global(:root[data-screen="new"]) .page :global(.cm-note) {
+    text-decoration: underline 1px var(--muted);
+  }
+  :global(:root[data-screen="new"]) .page :global(.cm-note-picked) {
+    background: var(--marker);
+  }
+  /* The dot clear of the line's number. */
+  :global(:root[data-screen="new"]) .page:not(.nonums) :global(.cm-note-dot)::before {
+    left: -2.7em;
+    background: var(--muted);
   }
   .page :global(.cm-folded) {
     position: relative;

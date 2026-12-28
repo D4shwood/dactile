@@ -82,6 +82,7 @@ export class PlayNotes {
       if (b > a && line.text[a - 1] !== "\\") quote = line.text.slice(a, b);
     }
     this.draft = quote ? `“${quote}” ` : "";
+    this.unpick();
     if (this.d.side !== "notes") await this.open(true);
   };
 
@@ -93,7 +94,8 @@ export class PlayNotes {
     if (c?.from != null) {
       view.dispatch({
         selection: { anchor: c.from, head: c.to ?? c.from },
-        effects: EditorView.scrollIntoView(c.from, { y: "center" }),
+        // On a phone the new look's notes cover the lower half.
+        effects: EditorView.scrollIntoView(c.from, innerWidth > 900 ? { y: "center" } : { y: "start", yMargin: 80 }),
       });
     }
   };
@@ -102,6 +104,18 @@ export class PlayNotes {
   marked = (i: number) => {
     this.picked = i;
     this.d.view.dispatch({ effects: pickNote.of(i) });
+  };
+
+  /// The note whose words are at `pos`: of two, the one that says less of
+  /// the text.
+  at = (pos: number | null) => {
+    const here = this.cards.filter((c) => pos !== null && c.from !== null && c.to !== null && c.from <= pos && pos <= c.to && !c.archived && c.state === "open");
+    return here.sort((a, b) => a.to! - a.from! - (b.to! - b.from!))[0]?.i ?? null;
+  };
+
+  unpick = () => {
+    this.picked = null;
+    this.d.view.dispatch({ effects: pickNote.of(null) });
   };
 
   /// The card `i` as the commands find it.

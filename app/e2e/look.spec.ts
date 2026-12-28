@@ -1,5 +1,6 @@
 // The new look and the old: each wears its own, and goes back to it.
 
+import { writeFileSync } from "node:fs";
 import { type Locator, type Page } from "@playwright/test";
 import { clickIn, expect, onDisk, PLAY, sheet, test } from "./site";
 
@@ -225,6 +226,58 @@ test("one scene shows alone, and what is hidden is safe", async ({ site }) => {
   await expect(near).toHaveCount(0);
   await expect(text).toContainText("Olur.");
   await expect(text).toContainText("Son söz bu.");
+});
+
+test("notes stand beside their lines, and a word on the page picks its own", async ({ site }) => {
+  const path = site.play("ada", "kar-masali");
+  writeFileSync(
+    path.replace(/\.tex$/, ".notlar.md"),
+    `- [ ] 1 · **Atölye** · “Kapıyı kim açık bıraktı?” → “Kapıyı kim açtı?”
+- [ ] 1 · **Deniz** · “Rüzgâr açtı” yalan mı, gerçekten rüzgâr mı?
+- [ ] 1 · **Cem** · “kar getirdi” kalsın.
+`,
+  );
+  const page = await site.enter("ada");
+  await wear(page, { screen: "new", tone: "day" });
+  await page.getByRole("button", { name: /Kar Masalı.*Yazmaya devam/ }).click();
+  await page.getByRole("button", { name: /^Notlar/ }).click();
+  const note = (who: string) => page.locator("aside.notes article", { hasText: who });
+  const level = async (who: string, words: string) => {
+    const a = await note(who).boundingBox();
+    const b = await page.locator(".cm-note", { hasText: words }).boundingBox();
+    return Math.abs(a!.y - b!.y);
+  };
+
+  // A click on the words picks their note, and it comes to their line.
+  await page.locator(".cm-note", { hasText: "kar getirdi" }).click();
+  await expect(note("Cem")).toHaveAttribute("aria-current", "true");
+  await expect.poll(() => level("Cem", "kar getirdi")).toBeLessThan(16);
+  await note("Deniz").click();
+  await expect.poll(() => level("Deniz", "Rüzgâr açtı")).toBeLessThan(16);
+  // None lies over another.
+  const boxes = await Promise.all(["Atölye", "Deniz", "Cem"].map((w) => note(w).boundingBox()));
+  expect(boxes[0]!.y + boxes[0]!.height).toBeLessThan(boxes[1]!.y);
+  expect(boxes[1]!.y + boxes[1]!.height).toBeLessThan(boxes[2]!.y);
+
+  // They go with the page.
+  const before = (await note("Deniz").boundingBox())!.y;
+  await note("Deniz").hover();
+  await page.mouse.wheel(0, 60);
+  await expect.poll(async () => before - (await note("Deniz").boundingBox())!.y).toBeGreaterThan(40);
+  await expect.poll(() => level("Deniz", "Rüzgâr açtı")).toBeLessThan(16);
+
+  await note("Deniz").getByRole("button", { name: "Cevapla" }).click();
+  await page.keyboard.type("Yalan.");
+  await note("Deniz").getByRole("button", { name: "Gönder" }).click();
+  await expect(note("Deniz")).toContainText("Yalan.");
+  await note("Deniz").getByRole("button", { name: "Yapıldı" }).click();
+  await expect(note("Deniz")).toHaveCount(0);
+  await note("Atölye").click();
+  await note("Atölye").getByRole("button", { name: "Uygula" }).click();
+  await expect(sheet(page)).toContainText("Kapıyı kim açtı?");
+  await expect(note("Atölye")).toHaveCount(0);
+  await page.getByRole("button", { name: /^Hepsi/ }).click();
+  await expect(note("Atölye")).toContainText("yapıldı");
 });
 
 test("the corkboard keeps cards, notes and threads where they are hung", async ({ site }) => {

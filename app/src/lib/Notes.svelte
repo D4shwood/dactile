@@ -1,8 +1,10 @@
 <script lang="ts">
   // Notes beside the play, from anyone: kept in `oyun.notlar.md` next to it
-  // (core/src/notes.rs). Each finds its place by what it quotes.
+  // (core/src/notes.rs). Each finds its place by what it quotes. The old
+  // look's; the new one has them in the margin (NoteMargin.svelte).
   import { takesFocus } from "./focusing";
   import { ask } from "./asking.svelte";
+  import { fixable, noteKeys } from "./noteKeys";
   import type { NoteCard } from "./api";
 
   let {
@@ -66,7 +68,6 @@
       show === "archive" ? c.archived : !c.archived && (show === "all" || c.state === "open"),
     ),
   );
-  const fixable = (list: NoteCard[]) => list.filter((c) => c.fixable && c.state === "open");
   const fixableAll = $derived(fixable(shown));
   const inGroup = (g: string) => fixable(shown.filter((c) => c.group === g));
 
@@ -76,45 +77,8 @@
     if (picked === null && shown.length) pick(shown[0].i);
   }
 
-  /// As in Dactile Light: the arrows move, u applies, g its part, U all.
-  function keys(e: KeyboardEvent) {
-    if (e.ctrlKey || e.altKey || e.metaKey) return;
-    const at = shown.findIndex((c) => c.i === picked);
-    const c = shown[at];
-    const step = (d: number) => {
-      const next = shown[Math.max(0, Math.min(shown.length - 1, at + d))];
-      if (next) pick(next.i);
-    };
-    const acts: Record<string, () => void> = {
-      ArrowUp: () => step(-1),
-      ArrowDown: () => step(1),
-      PageUp: () => step(-8),
-      PageDown: () => step(8),
-      Home: () => shown[0] && pick(shown[0].i),
-      End: () => shown.length && pick(shown[shown.length - 1].i),
-      Escape: back,
-      Enter: back,
-      n: () => (draft = draft ?? ""),
-      U: () => !reader && fixableAll.length && fixMany(fixableAll.map((x) => x.i)),
-    };
-    if (c) acts.r = () => ((replying = c.i), (replyText = ""));
-    if (c && !reader) {
-      acts.u = () => c.fixable && c.state === "open" && fix(c.i);
-      acts.g = () => {
-        const part = inGroup(c.group);
-        if (part.length) fixMany(part.map((x) => x.i));
-      };
-      acts.a = () => set(c.i, c.archived ? "unarchive" : "archive");
-      acts.h = () => set(c.i, c.state === "hidden" ? "open" : "hidden");
-      acts[" "] = () => set(c.i, c.state === "done" ? "open" : "done");
-    }
-    const act = acts[e.key];
-    if (act) {
-      e.preventDefault();
-      e.stopPropagation();
-      act();
-    }
-  }
+  const keys = (e: KeyboardEvent) =>
+    noteKeys(e, { shown, picked, reader, pick, set, fix, fixMany, reply: (i) => ((replying = i), (replyText = "")), draft: () => (draft = draft ?? ""), back });
 
   const counts = $derived({
     open: cards.filter((c) => !c.archived && c.state === "open").length,

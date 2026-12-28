@@ -40,6 +40,7 @@
   import Board from "./Board.svelte";
   import Corkboard from "./Corkboard.svelte";
   import Notes from "./Notes.svelte";
+  import NoteMargin from "./NoteMargin.svelte";
   import FileList from "./FileList.svelte";
   import LookForm from "./LookForm.svelte";
   import { installedFonts } from "./look";
@@ -145,6 +146,7 @@
   let side = $state<Side>("");
   let pdf: Pdf | undefined = $state();
   let notesPanel: ReturnType<typeof Notes> | undefined = $state();
+  let notesMargin: ReturnType<typeof NoteMargin> | undefined = $state();
   let files = $state<Files | null>(null);
   /// The temporary folder's warning, put away for this play.
   let tempSeen = $state(false);
@@ -608,7 +610,7 @@
         break;
       case "notes-list":
         // The keys go on in the list, not on the page.
-        return notesPanel?.focusList();
+        return (notesMargin ?? notesPanel)?.focusList();
       case "files":
       case "look":
         side = side === id ? "" : id;
@@ -861,8 +863,19 @@
       notes.pick(Number(dot.dataset.noteDot));
       return;
     }
+    if (side !== "notes" || modern) return;
     const n = (e.target as HTMLElement).closest("[data-note]") as HTMLElement | null;
-    if (n && side === "notes") notes.marked(Number(n.dataset.note));
+    if (n) notes.marked(Number(n.dataset.note));
+  }
+
+  /// The new look's: the marker draws the line anew under the press, and no
+  /// click comes then. The button let go does, and the note is asked by place.
+  function pageUp(e: MouseEvent) {
+    if (!modern || side !== "notes" || e.button || !view.state.selection.main.empty) return;
+    if ((e.target as HTMLElement).closest("[data-note-dot]")) return;
+    const i = notes.at(view.posAtCoords({ x: e.clientX, y: e.clientY }));
+    if (i !== null) notes.marked(i);
+    else notes.unpick();
   }
 
   function onwheel(e: WheelEvent) {
@@ -1123,7 +1136,7 @@
     />
   {/if}
 
-  <main class={["body", { split: side !== "" }]} style={side === "pdf" && pdfShown ? `--pdf-col:${pdfShown}px` : ""}>
+  <main class={["body", { split: side !== "", noted: side === "notes" && modern }]} style={side === "pdf" && pdfShown ? `--pdf-col:${pdfShown}px` : ""}>
     <div class={["left", { listed: listed && sceneList, railed: listed && !sceneList, mapped }]} style:--list-w="{sceneListWidth || 220}px">
       {#if listed}
         <SceneList
@@ -1160,6 +1173,7 @@
         zoom={look.zoom}
         {onwheel}
         onclick={pageClick}
+        onmouseup={pageUp}
       >
         {#snippet foot()}
           {#if near}<SceneNav {tr} {near} go={goUnit} />{/if}
@@ -1259,6 +1273,31 @@
         pdf={() => void cover.settled().then(() => key("build"))}
         source={() => ((side = ""), openCover(view))}
         close={() => ((side = ""), view.focus())}
+      />
+    {:else if side === "notes" && modern}
+      <NoteMargin
+        {tr}
+        play={() => view}
+        cards={notes.cards}
+        picked={notes.picked}
+        authors={notes.authors}
+        bind:draft={notes.draft}
+        bind:pasting={notes.pasting}
+        bind:me={notes.me}
+        signedIn={!!opened.who}
+        reader={opened.reader}
+        pick={notes.pick}
+        unpick={notes.unpick}
+        set={notes.set}
+        add={notes.add}
+        reply={notes.reply}
+        fix={notes.fix}
+        fixMany={notes.fixMany}
+        back={() => view.focus()}
+        bind:this={notesMargin}
+        paste={notes.paste}
+        fromFile={notes.fromFile}
+        close={() => notes.open(false)}
       />
     {:else if side === "notes"}
       <Notes
@@ -1420,6 +1459,20 @@
   }
   .body.split {
     grid-template-columns: minmax(0, 1fr) var(--pdf-col, minmax(320px, 40%));
+  }
+  /* The new look's notes are the page's margin; on a phone they lie over
+     its lower half. */
+  .body.noted {
+    --pdf-col: 320px;
+  }
+  /* Room for the last line's note to be read beside it. */
+  .body.noted :global(.desk) {
+    padding-bottom: 60vh;
+  }
+  @media (max-width: 900px) {
+    .body.noted {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
   .pdf-edge {
     position: absolute;
