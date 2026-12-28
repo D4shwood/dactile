@@ -305,6 +305,19 @@ test("the PDF opens on its words, and is searched on one line", async ({ site })
   await page.keyboard.press("Escape");
   await expect(pdf.getByRole("search")).toHaveCount(0);
 
+  // The magnifier, held down on the page.
+  const glass = pdf.getByRole("button", { name: "Büyüteç" });
+  await glass.click();
+  await expect(glass).toHaveAttribute("aria-pressed", "true");
+  const at = (await pdf.locator(".pages").boundingBox())!;
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  await page.mouse.down();
+  await expect(pdf.locator("div.lens")).toBeVisible();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/lens.png` });
+  await page.mouse.up();
+  await expect(pdf.locator("div.lens")).toHaveCount(0);
+  await glass.click();
+
   await pdf.getByRole("button", { name: "Daha" }).click();
   await pdf.getByRole("menuitemcheckbox", { name: "Gece renkleri" }).click();
   await expect(pdf.locator(".pages")).toHaveClass(/invert/);
@@ -524,4 +537,30 @@ test("a theme is tried by pointing, and day and night keep their own", async ({ 
   await sheet(page).hover();
   await expect.poll(() => style(page, "--page")).toBe(plain);
   expect(onDisk(path)).toContain("Rüzgâr açtı");
+});
+
+test("the cover is written beside its page, a line's look under it", async ({ site }) => {
+  const play = site.play("ada", "kar-masali");
+  const page = await site.enter("ada");
+  await wear(page, { screen: "new", tone: "day" });
+  await page.getByRole("button", { name: /Kar Masalı.*Yazmaya devam/ }).last().click();
+  await page.locator(".cm-cover-part").first().click();
+  const panel = page.locator("aside.cover");
+  await expect(panel.getByLabel("Başlık", { exact: true })).toBeFocused();
+  // A rarer line is asked for, and is ready to be written in.
+  await expect(panel.getByLabel("Telif")).toHaveCount(0);
+  await panel.getByRole("button", { name: "Telif", exact: true }).click();
+  await expect(panel.getByLabel("Telif")).toBeFocused();
+  await page.keyboard.type("2026 Örnek Yazar");
+  await expect(page.locator(".cm-cover-part.picked")).toHaveText("© 2026 Örnek Yazar");
+  const look = panel.getByRole("group", { name: "Görünüşü" });
+  await expect(look.getByRole("button", { name: "Sağ" })).toHaveAttribute("aria-pressed", "true");
+  await look.getByRole("button", { name: "Orta" }).click();
+  await look.getByRole("button", { name: "Büyüt" }).click();
+  await look.getByRole("button", { name: "Kalın" }).click();
+  await expect.poll(() => onDisk(play)).toContain("\\coverstyle{copyright}{align=center, size=normal, style=bold}");
+  expect(onDisk(play)).toContain("\\copyrightnotice{2026 Örnek Yazar}");
+  // Back to the class's own, nothing of it is left in the play.
+  await look.getByRole("button", { name: "Eski hâline döndür" }).click();
+  await expect.poll(() => onDisk(play)).not.toContain("\\coverstyle");
 });

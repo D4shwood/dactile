@@ -850,7 +850,6 @@
       {@render choice(l("Pencereyi kapla", "Fill the window"), wide, () => (wide = !wide), true)}
       {@render choice(l("Gece renkleri", "Night colours"), v.invert, () => choose({ invert: !v.invert, gray: false }))}
       {@render choice(l("Yazdığım yeri izle", "Follow where I write"), v.follow_cursor, () => choose({ follow_cursor: !v.follow_cursor }))}
-      {@render choice(l("Büyüteç", "Magnifier"), mode === "magnify", () => (mode = mode === "magnify" ? "select" : "magnify"))}
     </div>
   {/if}
 {/snippet}
@@ -860,7 +859,7 @@
   {#if present}
     <!-- No bars in a presentation. -->
   {:else if modern && o}
-    <Line {tr} bind:menu bind:box {page} {pages} label={labels?.[page - 1] ?? ""} {zoom} disabled={!pages} {building} finding={o.right === "search"} go={goPage} step={(up) => setZoom(stepZoom(zoom, up))} fit={() => fit("text")} find={() => (o?.right === "search" ? choose({ right: "" }) : openSearch())} {rebuild} {close} more={rest} />
+    <Line {tr} bind:menu bind:box {page} {pages} label={labels?.[page - 1] ?? ""} {zoom} disabled={!pages} {building} finding={o.right === "search"} lens={mode === "magnify"} magnify={() => (mode = mode === "magnify" ? "select" : "magnify")} go={goPage} step={(up) => setZoom(stepZoom(zoom, up))} fit={() => fit("text")} find={() => (o?.right === "search" ? choose({ right: "" }) : openSearch())} {rebuild} {close} more={rest} />
     {#if o.right === "search" && sheets}
       <Search bind:this={search} line {tr} {doc} {page} {sheets} {say} close={() => (choose({ right: "" }), host?.focus())} />
     {/if}
@@ -1182,6 +1181,9 @@
   }
   .lens.border {
     outline: 2px solid var(--accent-ink);
+  }
+  .modern .lens.shadow {
+    box-shadow: none;
   }
   .lens canvas {
     display: block;

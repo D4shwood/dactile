@@ -19,6 +19,7 @@
   import { caretAt, mouse } from "./mouse";
   import HeadingForm from "./HeadingForm.svelte";
   import CoverPanel from "./CoverPanel.svelte";
+  import CoverSide from "./CoverSide.svelte";
   import { findLang } from "./find";
   import Cast from "./Cast.svelte";
   import Casting from "./Casting.svelte";
@@ -1140,7 +1141,7 @@
     />
   {/if}
 
-  <main class={["body", { split: side !== "", noted: side === "notes" && modern }]} style={side === "pdf" && pdfShown ? `--pdf-col:${pdfShown}px` : ""}>
+  <main class={["body", { split: side !== "", noted: modern && (side === "notes" || side === "cover") }]} style={side === "pdf" && pdfShown ? `--pdf-col:${pdfShown}px` : ""}>
     <div class={["left", { listed: listed && sceneList, railed: listed && !sceneList, mapped }]} style:--list-w="{sceneListWidth || 220}px">
       {#if listed}
         <SceneList
@@ -1265,6 +1266,17 @@
         shift={(a, up) => cast.call(() => api.characterShift(view.state.doc.toString(), a, up))}
         find={cast.firstLine}
         close={() => cast.open(false)}
+      />
+    {:else if side === "cover" && cover.info && modern}
+      <CoverSide
+        {tr}
+        bind:form={cover.info}
+        bind:part={cover.part}
+        last={cover.last}
+        readOnly={locked}
+        changed={cover.changed}
+        source={() => ((side = ""), openCover(view))}
+        close={() => ((side = ""), view.focus())}
       />
     {:else if side === "cover" && cover.info}
       <CoverPanel
@@ -1464,8 +1476,8 @@
   .body.split {
     grid-template-columns: minmax(0, 1fr) var(--pdf-col, minmax(320px, 40%));
   }
-  /* The new look's notes are the page's margin; on a phone they lie over
-     its lower half. */
+  /* The new look's notes and cover are the page's margin; on a phone they
+     lie over its lower half. */
   .body.noted {
     --pdf-col: 320px;
   }

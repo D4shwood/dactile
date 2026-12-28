@@ -24,6 +24,7 @@ import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirro
 import { highlightSelectionMatches, search, searchKeymap } from "@codemirror/search";
 import { findPanel } from "./find";
 import type { Block, Cover, CoverForm, View } from "./api";
+import { CLASS_LOOK } from "./coverLooks";
 
 // ------------------------------------------------------------------ state
 
@@ -165,16 +166,6 @@ class Chip extends WidgetType {
 // The class's cover (tiyatro-theme.sty's \maketitle): A4 at 12pt, each
 // part as \coverstyle sets it, else as the class does.
 const PT: Record<string, number> = { tiny: 6, small: 10.95, normal: 12, large: 14.4, Large: 17.28, LARGE: 20.74, huge: 24.88, Huge: 24.88 };
-const CLASS_LOOK: Record<string, [align: string, size: string, style: string, before: string, after: string]> = {
-  title: ["center", "Huge", "smallcaps", "", "0.5cm"],
-  author: ["center", "Large", "", "", ""],
-  editedby: ["center", "normal", "", "0.3cm", ""],
-  draft: ["center", "small", "", "0.5cm", ""],
-  copyright: ["right", "small", "", "", ""],
-  address: ["right", "small", "", "", ""],
-  telephone: ["right", "small", "", "", ""],
-  email: ["right", "small", "", "", ""],
-};
 /// A4's width in points: lengths on the sheet are parts of it.
 const SHEET_PT = 595.3;
 const UNIT_PT: Record<string, number> = { pt: 1, bp: 1.00375, mm: 2.84528, cm: 28.4528, in: 72.27, em: 12, ex: 5.5 };
@@ -188,7 +179,7 @@ function sheetLength(s: string): string {
 }
 
 function coverPart(look: CoverLook | null, name: string, text: string, picked: string | null): HTMLElement {
-  const [align, size, style, before, after] = CLASS_LOOK[name];
+  const { align, size, style, before, after } = CLASS_LOOK[`coverstyle/${name}`];
   const own = look?.form.parts.find((p) => p.command === "coverstyle" && p.part === name)?.look;
   const el = document.createElement("div");
   el.className = "cm-cover-part";

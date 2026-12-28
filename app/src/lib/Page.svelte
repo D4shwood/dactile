@@ -325,6 +325,23 @@
   :global(:root[data-screen="new"]) .page :global(.cm-note-picked) {
     background: var(--marker);
   }
+  :global(:root[data-screen="new"]) .page :global(.cm-cover-sheet) {
+    border-color: var(--chrome-line);
+    box-shadow: none;
+  }
+  :global(:root[data-screen="new"]) .page :global(:is(.cm-cover-part, .cm-cover-cast)) {
+    border-radius: 0;
+    scroll-margin: 80px 0;
+  }
+  :global(:root[data-screen="new"]) .page :global(:is(.cm-cover-part, .cm-cover-cast).picked) {
+    outline: none;
+    background: var(--marker);
+  }
+  @media (max-width: 900px) {
+    :global(:root[data-screen="new"]) .page :global(:is(.cm-cover-part, .cm-cover-cast)) {
+      scroll-margin-bottom: 60vh;
+    }
+  }
   /* The dot clear of the line's number. */
   :global(:root[data-screen="new"]) .page:not(.nonums) :global(.cm-note-dot)::before {
     left: -2.7em;

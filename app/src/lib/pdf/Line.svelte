@@ -3,6 +3,7 @@
   // zoom, the search, and the rest under More. The old look has TopBar and
   // BottomBar.
   import type { Snippet } from "svelte";
+  import Icon from "./Icon.svelte";
 
   let {
     tr,
@@ -13,6 +14,8 @@
     disabled,
     building,
     finding,
+    lens,
+    magnify,
     menu = $bindable(),
     box = $bindable(),
     go,
@@ -32,6 +35,9 @@
     disabled: boolean;
     building: boolean;
     finding: boolean;
+    /// The magnifier is in hand: held down on the page, it opens.
+    lens: boolean;
+    magnify: () => void;
     menu: boolean;
     box?: HTMLInputElement;
     go: (to: string) => void;
@@ -79,6 +85,7 @@
     <button class="percent" title={l("Metne sığdır (Ctrl+4)", "Fit the text (Ctrl+4)")} {disabled} onclick={fit}>{tr ? `%${Math.round(zoom)}` : `${Math.round(zoom)}%`}</button>
     <button title="Ctrl++" aria-label={l("Büyüt", "Zoom in")} {disabled} onclick={() => step(true)}>+</button>
   </span>
+  <button class="lens" title={l("Büyüteç: sayfada basılı tut", "Magnifier: hold it down on the page")} aria-label={l("Büyüteç", "Magnifier")} aria-pressed={lens} {disabled} onclick={magnify}><Icon name="lens" /></button>
   <button class="build" title="F5" disabled={building} onclick={rebuild}>{building ? l("Hazırlanıyor…", "Making it…") : l("Yenile", "Refresh")}</button>
   <button title="Ctrl+F" aria-pressed={finding} {disabled} onclick={find}>{l("Ara", "Search")}</button>
   <span class="rest" bind:this={rest}>
@@ -156,6 +163,11 @@
   .zoom .percent {
     min-width: 3.4em;
     font-variant-numeric: tabular-nums;
+  }
+  .lens {
+    display: flex;
+    align-items: center;
+    padding: 0 4px;
   }
   .build {
     margin-left: auto;
