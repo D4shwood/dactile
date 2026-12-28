@@ -35,6 +35,13 @@
     return () => dark.removeEventListener("change", read);
   });
 
+  /// The one a hand rests on: passing over the others shows none of them.
+  let resting: { seed: Seed; timer: ReturnType<typeof setTimeout> } | null = null;
+  function rest(seed: Seed | null) {
+    if (resting?.seed === seed) return;
+    clearTimeout(resting?.timer);
+    resting = seed && { seed, timer: setTimeout(() => ((resting = null), wear(seed)), 180) };
+  }
   /// Shown on the app without being chosen.
   let trying: Seed | null = null;
   function wear(seed: Seed | null) {
@@ -42,11 +49,15 @@
     trying = seed;
     tryOn(seed);
   }
-  onDestroy(() => wear(null));
+  function leave() {
+    rest(null);
+    wear(null);
+  }
+  onDestroy(leave);
   /// Only a hand on the mouse tries a theme: one that scrolls under a still
   /// pointer doesn't.
   function pointed(e: PointerEvent, seed: Seed) {
-    if (e.pointerType === "mouse" && trying !== seed && (e.movementX || e.movementY)) wear(seed);
+    if (e.pointerType === "mouse" && trying !== seed && (e.movementX || e.movementY)) rest(seed);
   }
 
   function pick(side: Side, id: string) {
@@ -74,7 +85,7 @@
     {/each}
   </div>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div onpointerleave={() => wear(null)} onfocusout={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && wear(null)}>
+  <div onpointerleave={leave} onfocusout={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && leave()}>
     {#each SIDES as side (side.mode)}
       <h3>
         {l(side.tr, side.en)}

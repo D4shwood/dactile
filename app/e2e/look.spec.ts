@@ -5,7 +5,7 @@ import { type Locator, type Page } from "@playwright/test";
 import { clickIn, expect, onDisk, PLAY, sheet, test } from "./site";
 
 /// Settings changed as the interface does it, then the page opened again.
-async function wear(page: Page, settings: Record<string, string>) {
+async function wear(page: Page, settings: Record<string, string | boolean>) {
   for (const [key, value] of Object.entries(settings)) {
     const status = await page.evaluate(
       ([key, value]) =>
@@ -512,17 +512,19 @@ test("a theme is tried by pointing, and day and night keep their own", async ({ 
   await expect(html).toHaveAttribute("data-mode", "dark");
   await sheet(page).hover();
   await expect(html).toHaveAttribute("data-mode", "light");
-  expect(await style(page, "--page")).toBe(plain);
+  await expect.poll(() => style(page, "--page")).toBe(plain);
 
   // Each side keeps the one pressed; the top line's word goes between them.
   await theme("Gece", "Yüksek kontrast").click();
   await theme("Gündüz", "Yüksek kontrast").click();
   await sheet(page).hover();
-  const bright = await style(page, "--page");
+  const bright = "#ffffff";
   expect(bright).not.toBe(plain);
+  await expect.poll(() => style(page, "--page")).toBe(bright);
   await page.getByRole("button", { name: "Gece", exact: true }).click();
   await expect(html).toHaveAttribute("data-mode", "dark");
-  const black = await style(page, "--page");
+  const black = "#010101";
+  await expect.poll(() => style(page, "--page")).toBe(black);
   await page.getByRole("button", { name: "Gündüz", exact: true }).click();
   await expect.poll(() => style(page, "--page")).toBe(bright);
 
@@ -537,6 +539,32 @@ test("a theme is tried by pointing, and day and night keep their own", async ({ 
   await sheet(page).hover();
   await expect.poll(() => style(page, "--page")).toBe(plain);
   expect(onDisk(path)).toContain("Rüzgâr açtı");
+});
+
+test("the screen goes from white to black slowly, but at once without animations", async ({ site }) => {
+  const page = await site.enter("ada");
+  await wear(page, { screen: "new", tone: "day" });
+  /// The page's brightness, frame by frame, once the night is pressed.
+  const steps = (press: string) =>
+    page.evaluate(async (press) => {
+      const read = () => parseInt(getComputedStyle(document.documentElement).getPropertyValue("--page").trim().slice(1, 3), 16);
+      const seen = [read()];
+      [...document.querySelectorAll("button")].find((b) => b.textContent === press)!.click();
+      for (const end = performance.now() + 1200; performance.now() < end; ) {
+        await new Promise(requestAnimationFrame);
+        seen.push(read());
+      }
+      return seen;
+    }, press);
+  const slow = await steps("Gece");
+  expect(slow.at(-1)).toBeLessThan(60);
+  // Down all the way, and never a leap.
+  expect(slow.every((v, i) => !i || v <= slow[i - 1])).toBe(true);
+  expect(new Set(slow).size).toBeGreaterThan(8);
+  expect(Math.max(...slow.slice(1).map((v, i) => slow[i] - v))).toBeLessThan(70);
+
+  await wear(page, { animations: false });
+  expect(new Set(await steps("Gündüz")).size).toBe(2);
 });
 
 test("the cover is written beside its page, a line's look under it", async ({ site }) => {

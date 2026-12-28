@@ -70,16 +70,62 @@ export function pickLook(s: Look): Look {
   return { theme, surprise, saved_surprises, accent, page_font, page_size, line_spacing, page_width, page_zoom, animations, character_colors, screen, tone, day_theme, night_theme, app_font, page_face, names, board };
 }
 
-function paint(mode: Seed["mode"], colours: Record<string, string>) {
+/// The colours on the screen now, and the ones they are on their way to.
+let shown: Record<string, string> = {};
+let going = "";
+let frame = 0;
+
+function wear(colours: Record<string, string>) {
+  shown = colours;
   const root = document.documentElement;
-  root.dataset.mode = mode;
   for (const [key, value] of Object.entries(colours)) root.style.setProperty(key, value);
+}
+
+/// One `#rrggbb` part of the way to another.
+function between(a: string, b: string, part: number): string {
+  const at = (s: string, i: number) => parseInt(s.slice(i, i + 2), 16);
+  const mid = (i: number) => Math.round(at(a, i) + (at(b, i) - at(a, i)) * part);
+  return "#" + [1, 3, 5].map((i) => mid(i).toString(16).padStart(2, "0")).join("");
+}
+
+/// A theme put on: slowly, for a white screen gone black at once hurts the
+/// eyes. From wherever the colours are, so one can be changed midway; at once
+/// when the window opens, or with the animations off.
+function paint(mode: Seed["mode"], colours: Record<string, string>, still: boolean) {
+  const to = JSON.stringify(colours);
+  if (to === going && !still) return;
+  going = to;
+  cancelAnimationFrame(frame);
+  const root = document.documentElement;
+  const from = shown;
+  if (still || !from["--page"]) {
+    root.dataset.mode = mode;
+    return wear(colours);
+  }
+  const long = root.dataset.mode === mode ? 300 : 900;
+  const hex = /^#[0-9a-f]{6}$/i;
+  let began = 0;
+  const step = (now: number) => {
+    began ||= now;
+    const part = Math.min(1, (now - began) / long);
+    if (part >= 0.5) root.dataset.mode = mode;
+    if (part === 1) return wear(colours);
+    // Gently off and gently in.
+    const eased = part * part * (3 - 2 * part);
+    const mixed = Object.entries(colours).map(([key, end]) => {
+      const start = from[key] ?? end;
+      return [key, hex.test(start) && hex.test(end) ? between(start, end, eased) : part < 0.5 ? start : end];
+    });
+    wear(Object.fromEntries(mixed));
+    frame = requestAnimationFrame(step);
+  };
+  frame = requestAnimationFrame(step);
 }
 
 /// The new look in a theme that isn't chosen yet; null puts back the one
 /// that is.
 export function tryOn(seed: Seed | null) {
-  if (seed) paint(seed.mode, inked(seed));
+  if (seed) paint(seed.mode, inked(seed), worn?.animations === false);
   else if (worn) applyLook(worn);
 }
 
@@ -88,7 +134,7 @@ export function applyLook(s: Look) {
   const root = document.documentElement;
   const seed = lookSeed(s);
   root.dataset.theme = s.theme || "paper";
-  paint(seed.mode, s.screen === "new" ? inked(seed) : palette(seed));
+  paint(seed.mode, s.screen === "new" ? inked(seed) : palette(seed), !s.animations);
   root.dataset.animations = s.animations ? "on" : "off";
   root.dataset.who = s.character_colors === false ? "off" : "on";
   root.dataset.screen = s.screen;
