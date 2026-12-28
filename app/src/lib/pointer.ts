@@ -34,3 +34,6 @@ export function keepOnScreen(box: HTMLElement) {
 export function onScreen(box: HTMLElement) {
   keepOnScreen(box);
 }
+
+/// Fingers, not a mouse: no Tab, no F5, and small things are hard to hit.
+export const touch = () => matchMedia("(pointer: coarse)").matches;

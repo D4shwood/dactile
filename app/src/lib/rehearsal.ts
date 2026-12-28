@@ -6,9 +6,6 @@ import type { View } from "./api";
 /// The first line of the rehearsal's file (core's `templates.rs`).
 export const isRehearsal = (text: string) => text.startsWith("% dactile: rehearsal");
 
-/// Its keys are said otherwise, and Tab left out, where there is no keyboard.
-export const onPhone = () => matchMedia("(pointer: coarse)").matches;
-
 /// How many scenes it comes with.
 const SCENES = 3;
 

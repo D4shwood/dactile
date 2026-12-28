@@ -80,6 +80,9 @@ genişliği vardır.
 
 ## Tuşlar
 
+Tablette Tab yoktur: konuşanın adına dokun, bir daha dokununca konuşan değişir.
+Gerisi **Daha**'dadır.
+
 | Tuş | |
 |---|---|
 | Ctrl+S | Kaydet (kendiliğinden de kaydeder) |

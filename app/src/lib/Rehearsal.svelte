@@ -1,7 +1,8 @@
 <script lang="ts">
   // The line under the rehearsal's page: what to do now, and that it was
   // done. A way out always at its end.
-  import { onPhone, says } from "./rehearsal";
+  import { touch } from "./pointer";
+  import { says } from "./rehearsal";
 
   let {
     tr,
@@ -35,7 +36,7 @@
     const t = setTimeout(() => (next = true), READ);
     return () => clearTimeout(t);
   });
-  const words = $derived(says(tr, onPhone(), shown));
+  const words = $derived(says(tr, touch(), shown));
   const text = $derived((next && words[1]) || words[0]);
 </script>
 

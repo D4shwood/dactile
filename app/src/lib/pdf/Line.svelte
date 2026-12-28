@@ -180,7 +180,9 @@
       gap: 12px;
       padding: 0 14px;
     }
-    /* Two fingers do it there. */
+  }
+  /* Two fingers do it there. */
+  @media (max-width: 900px), (pointer: coarse) {
     .zoom {
       display: none;
     }

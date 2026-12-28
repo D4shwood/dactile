@@ -769,3 +769,37 @@ test("someone with no plays learns it inside the rehearsal", async ({ site }) =>
   await told.getByRole("button", { name: "Bitir" }).click();
   await expect(told).toHaveCount(0);
 });
+
+// A tablet held upright, with fingers: no Tab, no F5, no wheel.
+test("a play is written on a tablet", async ({ site, browser }) => {
+  site.play("ada", "kar-masali");
+  const signedIn = await (await site.enter("ada")).context().storageState();
+  const tablet = await browser.newContext({ locale: "tr-TR", viewport: { width: 920, height: 1400 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, storageState: signedIn });
+  const page = await tablet.newPage();
+  await page.goto(site.url);
+  await page.getByRole("button", { name: /Yazmaya devam/ }).tap();
+
+  const line = page.locator(".cm-line", { hasText: "Rüzgâr açtı" });
+  const name = line.locator(".cm-c-name");
+  await expect(name).toHaveText("BARAN");
+  // Touched once the name brings the cursor, twice it changes who speaks.
+  await name.tap();
+  await expect(name).toHaveText("BARAN");
+  await name.tap();
+  await expect(name).toHaveText("ADA");
+  await name.tap();
+  await expect(name).toHaveText("BARAN");
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.insertText("Tabletten yazdım.");
+  await expect(page.locator(".cm-line", { hasText: "Tabletten yazdım." }).locator(".cm-c-name")).toHaveText("ADA");
+
+  // The PDF's line keeps its way out on the screen.
+  await page.getByRole("button", { name: "PDF", exact: true }).tap();
+  const out = page.getByRole("toolbar", { name: "PDF araçları" }).getByRole("button", { name: "Kapat" });
+  await expect(out).toBeInViewport({ ratio: 1 });
+  await out.tap();
+  await expect(out).toHaveCount(0);
+  await page.getByRole("button", { name: "Notlar", exact: true }).tap();
+  await expect(page.getByText("Yeni not'a dokun")).toBeVisible();
+});

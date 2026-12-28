@@ -7,6 +7,7 @@
 // (core/src/buffer.rs), so a % prints as a %.
 
 import { speechAt, type Speech } from "./speech";
+import { touch } from "./pointer";
 import { WHO } from "./color";
 import { taken } from "./shortcuts";
 import { type ChangeDesc, EditorState, RangeSet, StateEffect, StateField, type Extension, type Range, type Text } from "@codemirror/state";
@@ -671,8 +672,12 @@ const pasting = EditorView.domEventHandlers({
       // The name: to the start of what they say, where Tab changes them.
       const { doc } = view.state;
       const name = /^\s*\\\p{L}+ ?/u.exec(doc.lineAt(at).text)?.[0].length ?? 0;
-      view.dispatch({ selection: { anchor: doc.lineAt(at).from + name } });
+      const start = doc.lineAt(at).from + name;
+      const there = view.state.selection.main.empty && view.state.selection.main.head === start;
+      view.dispatch({ selection: { anchor: start } });
       view.focus();
+      // A screen's keyboard has no Tab: the name touched once more is it.
+      if (there && !view.state.readOnly && touch()) nextSpeaker(view);
     } else {
       view.dispatch({ effects: openRaw.of(at), selection: { anchor: at } });
     }

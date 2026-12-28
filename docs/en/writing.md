@@ -78,6 +78,9 @@ tries it), Noto Sans or Literata, and the text's size, spacing and width.
 
 ## Keys
 
+On a tablet there is no Tab: tap a speaker's name, then tap it again to change who
+speaks. Everything else is under **More**.
+
 | Key | |
 |---|---|
 | Ctrl+S | Save (it saves by itself anyway) |

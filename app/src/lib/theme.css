@@ -483,3 +483,23 @@ body {
   color: var(--warn);
   border-color: var(--warn);
 }
+
+/* Under a finger: small words keep their look and take a touch around them. */
+@media (pointer: coarse) {
+  :root[data-screen="new"]
+    :is(.beside :is(.set, header, footer), .notes footer, .scene-list, .chart, .out, main .more, .settings, .keylist)
+    button:not(.go) {
+    position: relative;
+  }
+  :root[data-screen="new"]
+    :is(.beside :is(.set, header, footer), .notes footer, .scene-list, .chart, .out, main .more, .settings, .keylist)
+    button:not(.go)::before {
+    content: "";
+    position: absolute;
+    inset: -10px -7px;
+  }
+  :root[data-screen="new"] .all section button {
+    align-items: center;
+    min-height: 40px;
+  }
+}

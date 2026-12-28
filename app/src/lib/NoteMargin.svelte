@@ -6,6 +6,7 @@
   import { untrack } from "svelte";
   import type { EditorView } from "@codemirror/view";
   import { takesFocus } from "./focusing";
+  import { touch } from "./pointer";
   import { focus } from "./focus";
   import { ask } from "./asking.svelte";
   import { fixable, noteKeys } from "./noteKeys";
@@ -335,7 +336,7 @@
   <section class={["list", { beside }]} aria-label={l("Not listesi", "The list of notes")} tabindex="0" bind:this={list} onkeydown={keys} onwheel={(e) => beside && wheel(e)}>
     {#if beside}
       {#if !open.length && draft === null}
-        <p class="empty">{l("Açık not yok. Metinde bir yeri seçip Alt+N'ye bas.", "No open notes. Select some of the text and press Alt+N.")}</p>
+        <p class="empty">{touch() ? l("Açık not yok. Metinde bir yeri seçip Yeni not'a dokun.", "No open notes. Select some of the text and tap New note.") : l("Açık not yok. Metinde bir yeri seçip Alt+N'ye bas.", "No open notes. Select some of the text and press Alt+N.")}</p>
       {/if}
       <div class="column" bind:this={column}>
         <div class="sheet" style:transform="translateY({scrolled}px)">
