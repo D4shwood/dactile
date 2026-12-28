@@ -496,6 +496,37 @@ test("the characters stand against the scenes, as long as those run", async ({ s
   await expect(page.locator(".row.scene").nth(1)).toHaveClass(/ on/);
 });
 
+test("a character's page opens from the chart and stays beside the play", async ({ site }) => {
+  const path = site.play("ada", "kar-masali", PLAY.slice(0, PLAY.indexOf("\\begin{document}")) + SCENES);
+  const before = onDisk(path);
+  const page = await site.enter("ada");
+  await wear(page, { screen: "new", tone: "day" });
+  await page.getByRole("button", { name: /Kar Masalı.*Yazmaya devam/ }).click();
+  await page.getByRole("button", { name: "Kişiler", exact: true }).click();
+  const names = page.getByRole("table").getByRole("rowheader");
+  const all = await names.count();
+  await page.getByRole("button", { name: "ADA", exact: true }).click();
+  await expect(page.getByLabel("Ne istiyor?")).toBeVisible();
+  await expect(names).toHaveCount(1);
+  await page.getByLabel("Ne istiyor?").fill("Kar durmadan gitmek.");
+
+  // What was just written is kept on the way out; Esc goes back to the chart.
+  await page.keyboard.press("Escape");
+  await expect(names).toHaveCount(all);
+  await expect(page.getByLabel("Ne istiyor?")).toHaveCount(0);
+  await expect.poll(() => onDisk(path.replace(/\.tex$/, ".dactile.toml"))).toContain("Kar durmadan gitmek.");
+  expect(onDisk(path)).toBe(before);
+  await page.getByRole("button", { name: "ADA", exact: true }).click();
+  await expect(page.getByLabel("Ne istiyor?")).toHaveValue("Kar durmadan gitmek.");
+
+  // What they are is changed in the play, and read again.
+  await page.getByRole("button", { name: "Değiştir" }).click();
+  await page.getByLabel("Açıklama").fill("Köyün postacısı");
+  await page.getByRole("button", { name: "Kaydet" }).click();
+  await expect(page.locator(".person")).toContainText("Köyün postacısı");
+  await expect(page.getByLabel("Ne istiyor?")).toHaveValue("Kar durmadan gitmek.");
+});
+
 test("a theme is tried by pointing, and day and night keep their own", async ({ site }) => {
   const path = site.play("ada", "kar-masali");
   const page = await site.enter("ada");

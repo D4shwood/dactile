@@ -21,6 +21,8 @@ import type { Saved } from "./bindings/Saved";
 import type { Mark } from "./bindings/Mark";
 import type { Block } from "./bindings/Block";
 import type { CastRow } from "./bindings/CastRow";
+import type { PersonPage } from "./bindings/PersonPage";
+import type { SaidLine } from "./bindings/SaidLine";
 import type { Cover } from "./bindings/Cover";
 import type { Head } from "./bindings/Head";
 import type { View } from "./bindings/View";
@@ -48,7 +50,7 @@ import type { Checked } from "./bindings/Checked";
 import type { Wall } from "./bindings/Wall";
 import type { RoleRow } from "./bindings/RoleRow";
 import type { SceneRow } from "./bindings/SceneRow";
-export type { PlayCard, TemplateCard, PartLook, CoverForm, Settings, Viewer, Folder, Spot, Files, Preview, Opened, Saved, Mark, Block, CastRow, Cover, Head, View, Card, Change, Merged, NoteCard, BuildResult, KeyView, KeysView, GuideGroup, Roles, Cue, Memo, Shown, PlayLine, Written, PlaySettings, Summary, ScenePart, LeftOff, Made, Item, Checked, RoleRow, SceneRow, Wall };
+export type { PersonPage, SaidLine, PlayCard, TemplateCard, PartLook, CoverForm, Settings, Viewer, Folder, Spot, Files, Preview, Opened, Saved, Mark, Block, CastRow, Cover, Head, View, Card, Change, Merged, NoteCard, BuildResult, KeyView, KeysView, GuideGroup, Roles, Cue, Memo, Shown, PlayLine, Written, PlaySettings, Summary, ScenePart, LeftOff, Made, Item, Checked, RoleRow, SceneRow, Wall };
 
 /// A card or a note on the corkboard: its key, or a scene's heading while it
 /// has none.
@@ -390,6 +392,7 @@ export const api = {
   sceneJoin: (text: string, at: number) => invoke<Made>("scene_join", { text, at }),
   fields: (text: string) => invoke<{ places: string[]; times: string[] }>("fields", { text }),
   castingRoles: (text: string) => invoke<Roles>("casting_roles", { text }),
+  castingPerson: (text: string, alias: string) => invoke<PersonPage | null>("casting_person", { text, alias }),
   castingEdit: (edit: CastingEdit) => invoke<void>("casting_edit", { edit }),
   castingCsv: (text: string) => invoke<string>("casting_csv", { text }),
   castingPdf: (text: string) => invoke<string>("casting_pdf", { text }),
@@ -437,7 +440,11 @@ export type CastingEdit =
   | { kind: "rename"; name: string }
   | { kind: "delete" }
   | { kind: "pick"; casting: number }
-  | { kind: "wpm"; wpm: number };
+  | { kind: "wpm"; wpm: number }
+  | { kind: "card"; alias: string; card: PersonCard };
+
+/// What is kept about a character, beside the play.
+export type PersonCard = Pick<PersonPage, "wants" | "against" | "notes" | "age" | "relations">;
 
 
 

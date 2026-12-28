@@ -63,7 +63,7 @@
       }
     }}
   >
-    <h3>{old === null ? l("Yeni karakter", "New character") : `\\${old} ${l("düzenle", "edit")}`}</h3>
+    <h3>{old === null ? l("Yeni karakter", "New character") : start.name}</h3>
     <div class="two">
       <label class="ui-label">
         {l("Ad (replikte görünen)", "Name (before a line)")}

@@ -166,6 +166,7 @@ pub const READS: &[&str] = &[
     "corkboard",
     "summary_here",
     "casting_roles",
+    "casting_person",
     "import_stop",
     "import_edit",
     "import_doc",

@@ -168,6 +168,7 @@
   let near = $state<{ prev: Unit | null; next: Unit | null } | null>(null);
   /// F9.
   let casting = $state(false);
+  let people = $state<Casting>();
   let memo = $state<Memo | null>(null);
   let dimmed = $state(false);
   let cards = $state<Card[]>([]);
@@ -806,7 +807,7 @@
     if (backstage) return (backstage = false), true;
     if (board) return (board = false), true;
     if (memo) return (memo = null), casting || view.focus(), true;
-    if (casting) return (casting = false), view.focus(), true;
+    if (casting) return people?.back() || ((casting = false), view.focus()), true;
     if (notes.draft !== null || notes.pasting !== null) return (notes.draft = null), (notes.pasting = null), true;
     return false;
   }
@@ -1214,6 +1215,10 @@
           go={at}
           memorize={(alias) => openMemo(alias)}
           {say}
+          bind:this={people}
+          add={() => cast.add()}
+          redo={(alias) => void cast.redo(alias)}
+          asking={!!cast.form}
           close={() => ((casting = false), view.focus())}
         />
       {/if}

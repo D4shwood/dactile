@@ -1,7 +1,9 @@
 <script lang="ts">
   // The new look's characters: who is on in which scene, every scene as
   // wide as it is long. A full bar speaks, a thin one is on without a word;
-  // where each comes on first is marked.
+  // where each comes on first is marked. A name pressed opens their page: the
+  // others go, their line glides to the top, and the page unfolds under it.
+  import { tick, type Snippet } from "svelte";
   import type { RoleRow, Roles, SceneRow } from "./api";
   import { sayTime } from "./scenes";
 
@@ -13,6 +15,9 @@
     go,
     memorize,
     actor,
+    ready,
+    sheet,
+    rest,
   }: {
     tr: boolean;
     r: Roles;
@@ -22,7 +27,112 @@
     go: (at: number) => void;
     memorize: (alias: string) => void;
     actor: (alias: string, actor: string) => void;
+    /// Reads a character's page, to be there when it opens; false if none.
+    ready: (alias: string) => Promise<boolean>;
+    sheet: Snippet;
+    /// What stands under the chart while no page is open.
+    rest: Snippet;
   } = $props();
+
+  /// Whose page is open.
+  let open = $state<string | null>(null);
+  let root: HTMLElement;
+  let frame: HTMLElement;
+  let page = $state<HTMLElement>();
+  let foot = $state<HTMLElement>();
+  let moving = false;
+  /// Where the chart was scrolled to, to come back to.
+  let was = 0;
+  const EASE = "cubic-bezier(0.22, 0.8, 0.24, 1)";
+
+  const cells = (alias: string) => [...root.querySelectorAll<HTMLElement>(`[data-alias="${CSS.escape(alias)}"] > *`)];
+  const topOf = (alias: string) => cells(alias)[0]?.getBoundingClientRect().top ?? 0;
+  const still = () => document.documentElement.dataset.animations === "off" || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const fade = (els: Element[], to: "in" | "out", delay = 0) =>
+    els.map((e) => e.animate({ opacity: to === "in" ? [0, 1] : [1, 0] }, { duration: to === "in" ? 260 : 150, delay, fill: "both", easing: "ease-out" }));
+  /// The line taken from where it stood to where it stands now.
+  const glide = (alias: string, from: number) => {
+    const by = from - topOf(alias);
+    // From below the chart, which would cut it off.
+    frame.style.overflow = "visible";
+    const all = cells(alias).map((e) => e.animate({ transform: [`translateY(${by}px)`, "none"] }, { duration: 420, easing: EASE }));
+    void done(all).then(() => (frame.style.overflow = ""));
+  };
+  /// The page's pieces come up one after another.
+  const unfold = () =>
+    [...(page?.querySelectorAll("[data-part]") ?? [])].map((e, i) =>
+      e.animate(
+        { opacity: [0, 1], transform: ["translateY(16px)", "none"] },
+        { duration: 340, delay: 140 + i * 45, fill: "backwards", easing: EASE },
+      ),
+    );
+  /// The other lines, the nearest first.
+  const others = (alias: string, to: "in" | "out") => {
+    const at = r.roles.findIndex((x) => x.alias === alias);
+    return r.roles.flatMap((x, i) => (x.alias === alias ? [] : fade(cells(x.alias), to, Math.min(Math.abs(i - at) * 25, 150))));
+  };
+  const done = (all: Animation[]) => Promise.all(all.map((a) => a.finished.catch(() => {})));
+
+  export async function show(alias: string | null) {
+    if (moving || alias === open) return;
+    moving = true;
+    try {
+      const scroller = root.closest<HTMLElement>("[data-scrolls]");
+      const quiet = still();
+      const old = open;
+      if (alias !== null) {
+        const read = ready(alias);
+        if (old === null) {
+          was = scroller?.scrollTop ?? 0;
+          if (!quiet) await done([...others(alias, "out"), ...(foot ? fade([foot], "out") : [])]);
+        } else if (!quiet) await done(fade([...cells(old), ...(page ? [page] : [])], "out"));
+        if (!(await read)) {
+          for (const a of root.getAnimations({ subtree: true })) a.cancel();
+          return;
+        }
+        const from = topOf(alias);
+        open = alias;
+        await tick();
+        page?.getAnimations().forEach((a) => a.cancel());
+        if (scroller) scroller.scrollTop = 0;
+        if (!quiet) {
+          if (old === null) glide(alias, from);
+          else fade(cells(alias), "in");
+          unfold();
+        }
+        root.querySelector<HTMLElement>("button.back")?.focus({ preventScroll: true });
+      } else if (old !== null) {
+        if (!quiet && page) await done(fade([page], "out"));
+        const from = topOf(old);
+        open = null;
+        await tick();
+        if (scroller) scroller.scrollTop = was;
+        if (!quiet) {
+          glide(old, from);
+          others(old, "in");
+          if (foot) fade([foot], "in", 120);
+        }
+        root.querySelector<HTMLElement>(`[data-alias="${CSS.escape(old)}"] .name button`)?.focus({ preventScroll: true });
+      }
+    } finally {
+      moving = false;
+    }
+  }
+  /// Out of a page, if one is open.
+  export function back(): boolean {
+    if (open === null) return false;
+    void show(null);
+    return true;
+  }
+  // Renamed or gone while their page is open: the one now in their place, or
+  // the chart.
+  let place = 0;
+  $effect(() => {
+    const at = r.roles.findIndex((x) => x.alias === open);
+    if (open === null) return;
+    if (at >= 0) place = at;
+    else open = r.roles[place]?.alias ?? null;
+  });
 
   const l = (t: string, e: string) => (tr ? t : e);
   const said = (s: SceneRow) => s.name + (s.place ? `. ${s.place}` : "");
@@ -43,7 +153,8 @@
     `${role.name}, ${said(s)}: ` + (s.here[j] === 2 ? l("konuşur", "speaks") : l("sahnede, konuşmaz", "on stage, silent")) + (first[j] === i ? l(", ilk kez", ", for the first time") : "");
 </script>
 
-<div class="scroll">
+<div class="whole" bind:this={root}>
+<div class="scroll" bind:this={frame}>
   <div class="chart" role="table" aria-label={l("Kim hangi sahnede", "Who is in which scene")} style:--cols={cols}>
     {#if acts.length}
       <div class="line acts" role="presentation">
@@ -53,7 +164,13 @@
       </div>
     {/if}
     <div class="line" role="row">
-      <div class="name" role="columnheader"><span class="unseen">{l("Kişi", "Character")}</span></div>
+      <div class="name head" role="columnheader">
+        {#if open !== null}
+          <button type="button" class="back" onclick={() => show(null)}>{l("Bütün kişiler", "All characters")}</button>
+        {:else}
+          <span class="unseen">{l("Kişi", "Character")}</span>
+        {/if}
+      </div>
       {#each r.scenes as s, i (i)}
         <div class="scene" role="columnheader">
           <button title={`${said(s)}, ${sayTime(s.secs, tr)}`} onclick={() => go(s.at)}>
@@ -65,9 +182,10 @@
       <div class="sum" role="columnheader"><span class="unseen">{l("Toplam", "Total")}</span></div>
     </div>
     {#each r.roles as role, j (role.alias)}
-      <div class="line" role="row" style:--who={whoOf.get(role.alias)}>
+      {#if open === null || open === role.alias}
+      <div class="line" role="row" data-alias={role.alias} style:--who={whoOf.get(role.alias)}>
         <div class="name" role="rowheader">
-          <b title={role.name}>{role.name}</b>
+          <button type="button" title={role.name} aria-expanded={open === role.alias} onclick={() => show(open === null ? role.alias : null)}><b>{role.name}</b></button>
           <input
             list="dactile-actors"
             value={role.actor ?? ""}
@@ -94,11 +212,49 @@
           <button onclick={() => memorize(role.alias)}>{l("Ezberle", "Memorize")}</button>
         </div>
       </div>
+      {/if}
     {/each}
   </div>
 </div>
+{#if open !== null}
+  <div class="page" bind:this={page}>{@render sheet()}</div>
+{:else}
+  <div bind:this={foot}>{@render rest()}</div>
+{/if}
+</div>
 
 <style>
+  .name.head {
+    justify-content: flex-end;
+    padding: 0 8px 8px 0;
+  }
+  .name .back {
+    color: var(--chrome-muted);
+    font-size: 14px;
+  }
+  .name .back:hover {
+    color: var(--chrome-fg);
+  }
+  .name button {
+    min-width: 0;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+  .name button:hover b {
+    text-decoration: underline;
+    text-decoration-color: var(--mark);
+    text-decoration-thickness: 3px;
+    text-underline-offset: 4px;
+  }
+  .name button:focus-visible {
+    outline: 2px solid var(--chrome-fg);
+    outline-offset: 2px;
+  }
   .scroll {
     overflow-x: auto;
   }
@@ -125,6 +281,7 @@
     background: var(--page);
   }
   .name b {
+    display: block;
     overflow: hidden;
     font-size: 17px;
     text-overflow: ellipsis;

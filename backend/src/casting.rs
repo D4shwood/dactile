@@ -4,8 +4,9 @@
 
 use crate::view::{byte_at, unit_at};
 use dactile::casting::{self, CopyKind, Presence};
+use dactile::lex::Kind as Block;
 use dactile::render::Doc;
-use dactile::sidecar::{Casting, Sidecar};
+use dactile::sidecar::{Card, Casting, Sidecar};
 use dactile::{build, lang, memorize, outline, timing};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -160,6 +161,100 @@ pub fn roles(text: &str, side: &Sidecar, wpm: u32) -> Roles {
     }
 }
 
+/// Something a character says, and where.
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
+#[ts(rename = "SaidLine")]
+pub struct Said {
+    pub text: String,
+    /// "I-2. Değirmen"; empty before any scene.
+    pub scene: String,
+    /// Where it starts, in UTF-16 units.
+    pub at: usize,
+}
+
+/// A character's own page: what the writer keeps about them, and what the
+/// play itself tells.
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
+#[ts(export, rename = "PersonPage")]
+pub struct Person {
+    pub alias: String,
+    /// As the cast table has them.
+    pub full: String,
+    pub desc: String,
+    pub wants: String,
+    pub against: String,
+    pub notes: String,
+    /// The terminal app's own two: shown where they were written.
+    pub age: String,
+    pub relations: String,
+    pub first: Option<Said>,
+    /// None when they speak only once.
+    pub last: Option<Said>,
+    /// Whom they talk with, by alias, and how many times one answers the
+    /// other; the most first.
+    pub with: Vec<(String, usize)>,
+}
+
+pub fn person(text: &str, side: &Sidecar, alias: &str) -> Option<Person> {
+    let doc = Doc::new(text);
+    let c = doc.cast.get(alias)?;
+    let card = side.cards.get(alias).cloned().unwrap_or_default();
+    let mut lines = Vec::new();
+    let mut with: Vec<(String, usize)> = Vec::new();
+    // Who spoke last in this scene.
+    let mut before: Option<&str> = None;
+    for b in doc.body.clone() {
+        match &doc.blocks[b].kind {
+            Block::Scene { .. } | Block::Act { .. } => before = None,
+            Block::Line { alias: a, text: t } => {
+                if a == alias {
+                    lines.push((b, t.clone()));
+                }
+                let other = match before {
+                    Some(p) if a == alias && p != alias => Some(p),
+                    Some(p) if p == alias && a != alias => Some(a.as_str()),
+                    _ => None,
+                };
+                if let Some(o) = other.filter(|o| doc.cast.get(o).is_some()) {
+                    match with.iter_mut().find(|(w, _)| w == o) {
+                        Some((_, n)) => *n += 1,
+                        None => with.push((o.to_string(), 1)),
+                    }
+                }
+                before = Some(a);
+            }
+            _ => {}
+        }
+    }
+    with.sort_by_key(|(_, n)| std::cmp::Reverse(*n));
+    let said = |(b, t): &(usize, std::ops::Range<usize>)| Said {
+        text: memorize::plain(text, t.clone(), &doc.cast),
+        scene: doc.scene_of(*b).map_or(String::new(), |s| {
+            let place = doc.outline.scenes[s].place.trim();
+            let name = casting::scene_name(&doc, s);
+            if place.is_empty() {
+                name
+            } else {
+                format!("{name}. {place}")
+            }
+        }),
+        at: unit_at(text, doc.blocks[*b].span.start),
+    };
+    Some(Person {
+        alias: alias.to_string(),
+        full: c.display_name().to_string(),
+        desc: c.desc.as_deref().unwrap_or("").trim().to_string(),
+        wants: card.wants,
+        against: card.against,
+        notes: card.notes,
+        age: card.age,
+        relations: card.relations,
+        first: lines.first().map(said),
+        last: lines.last().filter(|_| lines.len() > 1).map(said),
+        with,
+    })
+}
+
 /// A change to the castings, kept beside the play.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
@@ -182,6 +277,11 @@ pub enum Edit {
     },
     Wpm {
         wpm: u32,
+    },
+    /// What is kept about a character.
+    Card {
+        alias: String,
+        card: Card,
     },
 }
 
@@ -236,6 +336,13 @@ pub fn edit(side: &mut Sidecar, e: Edit) -> Result<(), String> {
         }
         Edit::Delete => {}
         Edit::Pick { casting } => side.casting = casting.min(n.saturating_sub(1)),
+        Edit::Card { alias, card } => {
+            if card.is_empty() {
+                side.cards.remove(&alias);
+            } else {
+                side.cards.insert(alias, card);
+            }
+        }
         Edit::Wpm { wpm } if (30..=400).contains(&wpm) => side.wpm = Some(wpm),
         Edit::Wpm { .. } => {
             return Err(lang::l("30 ile 400 arası bir sayı.", "A number from 30 to 400.").into());
@@ -406,6 +513,35 @@ mod tests {
         assert!(edit(&mut side, Edit::Wpm { wpm: 5 }).is_err());
         edit(&mut side, Edit::Wpm { wpm: 150 }).unwrap();
         assert_eq!(wpm(&side, 130), 150);
+    }
+
+    #[test]
+    fn a_characters_page_says_what_the_play_tells() {
+        let play = "\\karakter[Ada][Köy öğretmeni]{ADA}{ad}\n\\karakter{BARAN}{ba}\n\\karakter{CEM}{ce}\n\\begin{document}\n#sahne Oda\n\n\\ad Kim \\ic{sessizce} geldi?\n\n\\ba Kar.\n\n\\ad Yine mi?\n\n#sahne Bahçe\n\n\\ce Üşüdüm.\n\n\\ad Gel.\n\\end{document}\n";
+        let mut side = Sidecar::default();
+        let card = Card {
+            wants: "Gitmek".into(),
+            ..Card::default()
+        };
+        let set = |card| Edit::Card {
+            alias: "ad".into(),
+            card,
+        };
+        edit(&mut side, set(card)).unwrap();
+        let p = person(play, &side, "ad").unwrap();
+        assert_eq!((p.full.as_str(), p.desc.as_str()), ("Ada", "Köy öğretmeni"));
+        assert_eq!(p.wants, "Gitmek");
+        // Baran twice; Cem's line is answered in a scene of its own.
+        assert_eq!(p.with, [("ba".to_string(), 2), ("ce".to_string(), 1)]);
+        let (first, last) = (p.first.unwrap(), p.last.unwrap());
+        assert_eq!(first.text, "Kim (sessizce) geldi?");
+        assert!(first.scene.ends_with("Oda") && last.scene.ends_with("Bahçe"));
+        assert_eq!(last.text, "Gel.");
+        assert!(person(play, &side, "ba").unwrap().last.is_none());
+        assert!(person(play, &side, "yok").is_none());
+        // Emptied, nothing of it is kept.
+        edit(&mut side, set(Card::default())).unwrap();
+        assert_eq!(side, Sidecar::default());
     }
 
     #[test]

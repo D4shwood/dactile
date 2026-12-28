@@ -432,3 +432,27 @@ body {
   gap: 8px;
   justify-content: flex-end;
 }
+
+/* The new look's small windows: flat, square, in the page's own colours. */
+:root[data-screen="new"] .ui-dialog {
+  gap: 16px;
+  padding: 22px 24px 20px;
+  font: 14px/1.45 var(--sans);
+  background: var(--page);
+  border-color: var(--chrome-fg);
+}
+:root[data-screen="new"] .ui-dialog h3 {
+  color: var(--chrome-fg);
+  font: 700 20px/1.25 var(--sans);
+}
+:root[data-screen="new"] .ui-dialog :is(.ui-label, .ui-tick, .hint, .error) {
+  font-size: 14px;
+}
+:root[data-screen="new"] .ui-dialog .ui-field {
+  font-size: 15px;
+  background: none;
+}
+:root[data-screen="new"] .ui-dialog .ui-field:focus {
+  border-color: var(--chrome-fg);
+  box-shadow: none;
+}

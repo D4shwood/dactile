@@ -4,11 +4,12 @@
   // role, the scene/role table, and the numbers. Kept beside the play,
   // never printed; out of it come the table and each actor's copy.
   import { takesFocus } from "./focusing";
-  import { onMount } from "svelte";
-  import { api, type CastingEdit, type CopyKind, type Roles } from "./api";
+  import { untrack } from "svelte";
+  import { api, type CastingEdit, type CopyKind, type PersonPage, type Roles } from "./api";
   import { WHO } from "./color";
   import { ask } from "./asking.svelte";
   import Chart from "./Chart.svelte";
+  import PersonSheet from "./PersonSheet.svelte";
 
   let {
     tr,
@@ -18,6 +19,9 @@
     go,
     memorize,
     say,
+    add,
+    redo,
+    asking,
     close,
   }: {
     tr: boolean;
@@ -30,6 +34,11 @@
     go: (at: number) => void;
     memorize: (alias: string) => void;
     say: (text: string, warn?: boolean) => void;
+    /// A new character's form, and one's own.
+    add: () => void;
+    redo: (alias: string) => void;
+    /// One of them is open: what it did is read once it closes.
+    asking: boolean;
     close: () => void;
   } = $props();
 
@@ -43,8 +52,23 @@
   let out = $state<string | null>(null);
   let busy = $state("");
 
+  let chart = $state<Chart>();
+  /// The page that is open, or about to be.
+  let person = $state.raw<PersonPage | null>(null);
+  async function read(alias: string) {
+    const p = await api.castingPerson(text(), alias).catch((e) => (say(String(e), true), null));
+    if (p) person = p;
+    return !!p;
+  }
+  /// Out of a character's page, if one is open.
+  export const back = () => chart?.back() ?? false;
+
   async function load() {
-    r = await api.castingRoles(text());
+    const before = r?.roles.findIndex((x) => x.alias === person?.alias) ?? -1;
+    const now = await api.castingRoles(text());
+    // Their own form may have given them another alias.
+    if (person) await read(now.roles.some((x) => x.alias === person!.alias) ? person.alias : (now.roles[before]?.alias ?? ""));
+    r = now;
   }
 
   async function deleteCasting(e: MouseEvent) {
@@ -111,7 +135,9 @@
   const whoOf = $derived(new Map((r?.roles ?? []).map((x, i) => [x.alias, `var(--who-${i % WHO})`])));
   const most = $derived(r ? Math.max(1, ...r.roles.map((x) => x.words)) : 1);
   const byWords = $derived(r ? [...r.roles].sort((a, b) => b.words - a.words) : []);
-  onMount(load);
+  $effect(() => {
+    if (!asking) untrack(() => void load());
+  });
 </script>
 
 {#snippet opened()}
@@ -184,20 +210,42 @@
 
 {#if modern}
   <div class="casting plain">
-    <div class="sheet">
+    <div class="sheet" data-scrolls>
       {#if !r}
         <p class="muted">…</p>
       {:else if r.roles.length === 0}
-        <p class="muted">{l("Henüz karakter yok: Ctrl+O ile ekle.", "No characters yet: Ctrl+O adds one.")}</p>
+        <p class="muted">{l("Henüz kimse yok.", "Nobody here yet.")}</p>
+        {#if !readOnly}<button onclick={add}>{l("Yeni kişi", "New character")}</button>{/if}
       {:else}
-        <Chart {tr} {r} {whoOf} {readOnly} {go} {memorize} actor={(alias, actor) => edit({ kind: "actor", alias, actor })} />
+        <Chart
+          bind:this={chart}
+          {tr}
+          {r}
+          {whoOf}
+          {readOnly}
+          {go}
+          {memorize}
+          actor={(alias, actor) => edit({ kind: "actor", alias, actor })}
+          ready={read}
+        >
+          {#snippet sheet()}
+            {#if person}
+              {#key person}
+                <PersonSheet {tr} p={person} roles={r!.roles} {whoOf} {readOnly} {go} {say} meet={(a) => void chart?.show(a)} redo={() => redo(person!.alias)} />
+              {/key}
+            {/if}
+          {/snippet}
+          {#snippet rest()}
         <p class="muted">
           {l(
             "Sahneler uzunluklarınca geniş. Dolu çubuk konuşur, ince çizgi sahnededir ama konuşmaz.",
             "Each scene is as wide as it is long. A full bar speaks; a thin line is on stage, silent.",
           )}
-          {r.play}
+          {r!.play}
         </p>
+        {#if !readOnly}
+          <div class="out"><button onclick={add}>{l("Yeni kişi", "New character")}</button></div>
+        {/if}
         <div class="out">
           <span>{l("Dağıtım", "Casting")}:</span>
           {@render castings()}
@@ -209,6 +257,8 @@
           <button onclick={csv}>CSV</button>
         </div>
         <div class="out">{@render pace()}</div>
+          {/snippet}
+        </Chart>
         {#if busy}<div class="busy" role="status">{busy}</div>{/if}
       {/if}
     </div>

@@ -585,6 +585,10 @@ pub fn casting_roles(app: &Shared, text: String) -> Res<casting::Roles> {
     Ok(casting::roles(&text, &side, casting::wpm(&side, default)))
 }
 
+pub fn casting_person(app: &Shared, text: String, alias: String) -> Res<Option<casting::Person>> {
+    Ok(casting::person(&text, &sidecar(app)?.1, &alias))
+}
+
 pub fn casting_edit(app: &Shared, edit: casting::Edit) -> Res<()> {
     let (path, mut side) = sidecar(app)?;
     casting::edit(&mut side, edit)?;
@@ -1051,6 +1055,7 @@ commands! {
         notes_docx(text: String);
         scene_join(text: String, at: usize);
         casting_roles(text: String);
+        casting_person(text: String, alias: String);
         casting_edit(edit: casting::Edit);
         casting_csv(text: String);
         casting_pdf(text: String);

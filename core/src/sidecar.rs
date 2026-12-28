@@ -7,8 +7,15 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+/// What the writer keeps about a character.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Card {
+    /// What they want.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub wants: String,
+    /// What stands in their way.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub against: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub age: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -19,7 +26,7 @@ pub struct Card {
 
 impl Card {
     pub fn is_empty(&self) -> bool {
-        self.age.is_empty() && self.relations.is_empty() && self.notes.is_empty()
+        *self == Card::default()
     }
 }
 

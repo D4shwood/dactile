@@ -104,6 +104,13 @@ export class PlayCast {
     };
   };
 
+  /// The form of one known only by alias.
+  redo = async (alias: string) => {
+    await this.refresh();
+    const r = this.rows.find((x) => x.alias === alias);
+    if (r) this.edit(r);
+  };
+
   /// The form's answer: null when done, else why not.
   done = async (f: CharacterForm): Promise<string | null> => {
     const cf = this.form!;
