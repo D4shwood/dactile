@@ -45,16 +45,16 @@ Bu, `setup.sh`'ı makineye gönderip `sudo` ile bir kez çalıştırır: paketle
 - **İki site:** Gerçek site (`DOMAIN`) ve deneme sitesi (`PBE_DOMAIN`, PBE). Birbirinden ayrılar: her birinin kendi klasörü, hesapları, oyunları ve servisi var. Deneme sitesi `~/pbe` içinde, 1431'de çalışır, yedeği ayrı alınır, her sayfasında "DENEME SİTESİ" yazar.
 - `bash deploy/deploy.sh pbe` ya da `live`: arayüzü burada, sunucuyu orada derler, servisi yeniden başlatır. Commit'lenmemiş değişiklik varsa durur; önceki sürüm `bin/*.before` olarak yanında kalır. `live`, deneme sitesinde çalışan commit'ten başkasını kurmaz: yeni bir şey önce denemeye gider. Aynı commit'in masaüstü AppImage'ı da derlenip imzalanır ve sitenin `/indir/` yoluna konur; bağlı masaüstleri oradan güncellenir. İmza anahtarı yoksa durur; `--no-desktop` bu adımı atlar. Windows kurulumu da burada derlenir; bunun için bir kez `sudo pacman -S lld llvm`, `paru -S nsis`, `bash deploy/nsis-x86.sh`, `rustup target add x86_64-pc-windows-msvc` ve `cargo install --locked cargo-xwin` gerekir. Arch'ın NSIS'i yalnızca 64 bit kurulum yapar; Tauri'nin kurulumu ise 32 bittir. `nsis-x86.sh` bu yüzden Tauri'nin dağıttığı NSIS 3.11'i (sağlaması denetlenerek) indirir ve `~/.cache/dactile-nsis` içinde onu kullanan bir `makensis` kurar. cargo-xwin de ilk derlemede Microsoft'un CRT ve SDK dosyalarını indirir. `--no-windows` yalnızca bunu atlar.
 - **Kişiler:** Herkesin kendi hesabı var: kullanıcı adı ve parola, ya da adresinin Google hesabı. İlk hesap (sahip) buradan açılır: `bash deploy/people.sh live add ada "Ada Yıldız" --owner --mail ada@example.com`, sonra `bash deploy/people.sh live reset ada` parola belirleme bağlantısını yazar (bir kez çalışır, yedi gün geçerli). Sonrası sitede: sahip Ayarlar → Kişiler'den e-postayla davet eder, davet edilen kullanıcı adını ve parolasını kendisi seçer. `people` listeyi gösterir, `remove ada` kişiyi çıkarır (oyunları kalır). Deneme sitesinin hesapları için `live` yerine `pbe`.
-- **Posta:** Davet, "parolamı unuttum" ve adres doğrulama postaları bir posta servisiyle gider (ör. Brevo, ücretsiz). Servisin SMTP bilgileri `deploy/site.env`'e yazılır (git'e girmez), sonra iki siteye de kurulur:
+- **Posta:** Davet, "parolamı unuttum" ve adres doğrulama postaları bir posta servisiyle gider (Resend; ya da SMTP'si olan bir başkası). Servisin SMTP bilgileri `deploy/site.env`'e yazılır (git'e girmez), sonra iki siteye de kurulur:
 
 ```
-MAIL_URL=smtps://smtp-relay.brevo.com:465
-MAIL_USER=...
-MAIL_PASS=...
-MAIL_FROM=Dactile <dactile@ALAN-ADI>
+MAIL_URL="smtps://smtp.resend.com:465"
+MAIL_USER="resend"
+MAIL_PASS="..."
+MAIL_FROM="Dactile <dactile@ALAN-ADI>"
 ```
 
-  Resend ile: `MAIL_URL=smtps://smtp.resend.com:465`, `MAIL_USER=resend`, `MAIL_PASS` onun API anahtarı; alan adı önce Resend'de doğrulanır (DNS kayıtları).
+  `MAIL_PASS` Resend'in API anahtarıdır; boşken posta kapalıdır. Alan adı önce Resend'de doğrulanır (DNS kayıtları). Tırnaklar gerekli. Kurmadan önce buradan denenir: `bash deploy/posta.sh ada@example.com`.
 - **Herkese açık kayıt:** `site.env`'e `OPEN=100` yazılınca gerçek sitede herkes, yüz kişi olana kadar, e-postasıyla hesap açar. Yazılmazsa yalnızca davetle. Açmadan önce sitede gizlilik ve kullanım metni olmalı.
 - Posta yokken de site çalışır: davet ve parola bağlantılarını sahip üretir ve kendisi iletir.
 - Yedek: makinede her saat, iki sitenin de klasöründe bir git kaydı (`backup.timer`, `backup-pbe.timer`). Makinenin dışına çıkanı aşağıda, "Yedek"te.

@@ -196,8 +196,9 @@ if [ -n "${GOOGLE_ID:-}" ] && [ -n "${GOOGLE_SECRET:-}" ]; then
 fi
 # Mail for invitations and new passwords, once site.env has the service's
 # SMTP: MAIL_URL (smtps://host:465), MAIL_USER, MAIL_PASS, MAIL_FROM.
+# Try it first, from here: bash deploy/posta.sh <address>
 mail=
-if [ -n "${MAIL_URL:-}" ]; then
+if [ -n "${MAIL_URL:-}" ] && [ -n "${MAIL_PASS:-}" ]; then
   mail="DACTILE_MAIL_URL=$MAIL_URL\nDACTILE_MAIL_USER=${MAIL_USER:-}\nDACTILE_MAIL_PASS=${MAIL_PASS:-}\nDACTILE_MAIL_FROM=${MAIL_FROM:-Dactile <dactile@$domain>}\n"
 fi
 # Accounts anyone may open, on the real site alone: OPEN=100 lets people sign

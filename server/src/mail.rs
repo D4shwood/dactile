@@ -177,6 +177,14 @@ pub mod say {
         )
     }
 
+    /// The owner's, to see that mail goes out.
+    pub fn trying() -> (String, String) {
+        (
+            "Dactile: deneme postası".to_string(),
+            "Merhaba,\n\nBu postayı görüyorsan Dactile posta gönderebiliyor: davetler ve parola bağlantıları bu yoldan gidecek.\n\nDactile".to_string(),
+        )
+    }
+
     /// To someone who asked for an account. No word of theirs is in it: it
     /// goes to an address anyone may have typed.
     pub fn join(link: &str) -> (String, String) {

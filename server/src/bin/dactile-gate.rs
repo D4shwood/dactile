@@ -32,6 +32,8 @@
 //!                                         (DACTILE_STAGE=pbe)
 //!     dactile-gate invite-mail ada@example.com ["Ada Yıldız"]
 //!                                         a link to make an account
+//!     dactile-gate try-mail ada@example.com
+//!                                         a mail to see that mail is sent
 //!     dactile-gate people
 //!     dactile-gate remove ada             off the list; their plays stay
 
@@ -104,6 +106,15 @@ fn main() -> anyhow::Result<()> {
             eprintln!("Good once, for 7 days: whoever opens it makes an account.");
             Ok(())
         }
+        ["try-mail", to] => {
+            let mail = dactile_server::mail::Mail::from_env()
+                .ok_or_else(|| anyhow::anyhow!("DACTILE_MAIL_URL is not set"))?;
+            let to = people::address(to).map_err(|e| anyhow::anyhow!(e))?;
+            let (subject, text) = dactile_server::mail::say::trying();
+            said(mail.send(&to, &subject, &text))?;
+            println!("The mail service took it. See that it came, and not as spam.");
+            Ok(())
+        }
         ["people"] => {
             for p in people::list(&home()?) {
                 let how = if people::has_password(&home()?, &p.id) {
@@ -121,7 +132,7 @@ fn main() -> anyhow::Result<()> {
             Ok(())
         }
         _ => anyhow::bail!(
-            "dactile-gate [add <id> <name> [--owner] [--mail <address>] | reset <id> [days] | key <id> | invite-mail <address> [name] | people | remove <id>]"
+            "dactile-gate [add <id> <name> [--owner] [--mail <address>] | reset <id> [days] | key <id> | invite-mail <address> [name] | try-mail <address> | people | remove <id>]"
         ),
     }
 }
