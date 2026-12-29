@@ -229,8 +229,21 @@ impl Page {
         self.text.get_string(&self.doc.transact())
     }
 
+    /// The room's own code (`epoch`) is left out: 64 random letters of a-f
+    /// and digits, which now and then have "ada" in them.
     fn told(&self, what: &str) -> bool {
-        self.raw.windows(what.len()).any(|w| w == what.as_bytes())
+        self.raw
+            .split(|b| !b.is_ascii_hexdigit())
+            .filter(|run| run.len() == 64)
+            .fold(self.raw.clone(), |raw, code| {
+                let mut raw = raw;
+                while let Some(at) = raw.windows(64).position(|w| w == code) {
+                    raw.splice(at..at + 64, *b"-");
+                }
+                raw
+            })
+            .windows(what.len())
+            .any(|w| w == what.as_bytes())
     }
 }
 

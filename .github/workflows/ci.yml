@@ -17,6 +17,13 @@ jobs:
       # The core, Dactile Light, the backend and the web server; the app has
       # a job of its own.
       - run: cargo clippy --all-targets -- -D warnings
+      # A box in a box (server/tests/boxed.rs): Ubuntu's own profile for
+      # bwrap keeps the inner one from opening, as deploy/setup.sh's doesn't.
+      - run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          for p in bwrap bwrap-userns-restrict; do
+            [ ! -e /etc/apparmor.d/$p ] || sudo apparmor_parser -R /etc/apparmor.d/$p || true
+          done
       - run: cargo test
       # `cargo test` writes the types the screen gets (ts-rs): what is in the
       # repository must be what Rust says.
