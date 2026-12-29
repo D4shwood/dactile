@@ -61,7 +61,7 @@
   import WriteBar from "./WriteBar.svelte";
   import { isRehearsal } from "./rehearsal";
   import { rehearsal, Rehearsing } from "./rehearsing.svelte";
-  import { touch } from "./pointer";
+  import { backTo, touch } from "./pointer";
   import StatusBar from "./StatusBar.svelte";
 
   let {
@@ -441,7 +441,7 @@
     const pos = view.state.doc.line(n).from;
     board = false;
     view.dispatch({ selection: { anchor: pos }, effects: EditorView.scrollIntoView(pos, { y: "center" }) });
-    if (!quiet) view.focus();
+    if (!quiet) backTo(view);
   }
 
   /// The place of a line in the PDF, shown there.
@@ -550,7 +550,7 @@
   /// A heading of the list beside the page: its top comes to the window's.
   function goHead(at: number) {
     view.dispatch({ selection: { anchor: at }, effects: EditorView.scrollIntoView(at, { y: "start", yMargin: 60 }) });
-    view.focus();
+    backTo(view);
   }
 
   /// The cursor's line back in the middle, what was above it having gone or
@@ -564,7 +564,7 @@
   function goUnit(u: Unit) {
     const at = u.card && !u.card.act ? u.card.at : (heads.find((h) => h.from >= u.from && h.from <= u.to)?.from ?? u.to);
     view.dispatch({ selection: { anchor: at }, effects: EditorView.scrollIntoView(u.from, { y: "start", yMargin: 60 }) });
-    view.focus();
+    backTo(view);
   }
 
   // ------------------------------------------------------------ actions
@@ -767,7 +767,7 @@
         board = false;
         memo = null;
         casting = !casting;
-        if (!casting) view.focus();
+        if (!casting) backTo(view);
         break;
       case "cover":
         if (side === "cover") side = "";
@@ -853,8 +853,8 @@
 
   /// The keyboard to the page: once it shows, if a board is closing over it.
   function toPage() {
-    view.focus();
-    if (!view.hasFocus) void tick().then(() => view?.focus());
+    backTo(view);
+    if (!view.hasFocus) void tick().then(() => view && backTo(view));
   }
 
   /// Closes what is open over the play, the topmost; false if nothing was.
@@ -1119,7 +1119,7 @@
     const left = placeIn(opened.path);
     if (left !== null && left <= text.length) {
       view.dispatch({ selection: { anchor: left } });
-      view.focus();
+      backTo(view);
       void bring(left, "center");
       return;
     }
@@ -1131,7 +1131,7 @@
       if (first && view.state.doc.eq(text)) view.dispatch({ selection: { anchor: first.to }, scrollIntoView: true });
       if (first) void bring(first.from, "start");
       else arrived();
-      view.focus();
+      backTo(view);
     });
   }
 
@@ -1366,7 +1366,7 @@
       {/if}
     </div>
     {#if backstage}
-      <Backstage {tr} readOnly={locked} {opened} bind:page text={() => view.state.doc.toString()} {say} recheck={() => recheck(view)} close={() => ((backstage = false), view.focus())} />
+      <Backstage {tr} readOnly={locked} {opened} bind:page text={() => view.state.doc.toString()} {say} recheck={() => recheck(view)} close={() => ((backstage = false), backTo(view))} />
     {:else if side === "pdf"}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div
@@ -1380,7 +1380,7 @@
           requestAnimationFrame(() => view.requestMeasure());
         }}
       ></div>
-      <Pdf bind:this={pdf} {tr} rebuild={() => key("build")} result={built} {preview} {spots} {building} close={() => ((side = ""), view.focus())} {goto} {say} />
+      <Pdf bind:this={pdf} {tr} rebuild={() => key("build")} result={built} {preview} {spots} {building} close={() => ((side = ""), backTo(view))} {goto} {say} />
     {:else if side === "files"}
       <aside class="files">
         <div class="head">
@@ -1429,7 +1429,7 @@
         changed={cover.changed}
         pdf={() => void cover.settled().then(() => key("build"))}
         source={() => ((side = ""), openCover(view))}
-        close={() => ((side = ""), view.focus())}
+        close={() => ((side = ""), backTo(view))}
       />
     {:else if side === "notes"}
       <NoteMargin
@@ -1451,7 +1451,7 @@
         reply={notes.reply}
         fix={notes.fix}
         fixMany={notes.fixMany}
-        back={() => view.focus()}
+        back={() => backTo(view)}
         bind:this={notesMargin}
         paste={notes.paste}
         fromFile={notes.fromFile}
@@ -1511,7 +1511,7 @@
       old={cast.form.old}
       start={cast.form.start}
       done={cast.done}
-      cancel={() => ((cast.form = null), view.focus())}
+      cancel={() => ((cast.form = null), backTo(view))}
     />
   {/if}
 
@@ -1521,7 +1521,7 @@
       title={sums.form.title}
       start={sums.form.text}
       done={async (t) => (await inFile(), sums.done(t))}
-      cancel={() => ((sums.form = null), view.focus())}
+      cancel={() => ((sums.form = null), backTo(view))}
     />
   {/if}
 

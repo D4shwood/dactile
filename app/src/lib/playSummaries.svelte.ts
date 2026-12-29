@@ -3,6 +3,7 @@
 import { api, type Summary } from "./api";
 import { setSummaries } from "./summaries";
 import type { Desk } from "./desk";
+import { backTo } from "./pointer";
 
 export class PlaySummaries {
   all = $state<Summary[]>([]);
@@ -50,6 +51,6 @@ export class PlaySummaries {
     } catch (e) {
       this.d.say(String(e), true);
     }
-    view.focus();
+    backTo(view);
   };
 }

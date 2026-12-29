@@ -5,6 +5,7 @@
   // search; Alt alone opens it, as Ctrl+P does.
   import { api } from "./api";
   import { COMMANDS, type Act, type Command } from "./commands";
+  import { touch } from "./pointer";
 
   let {
     tr,
@@ -65,11 +66,11 @@
       .filter((t) => t.commands.length),
   );
 
-  export function focusSearch() {
+  export function focusSearch(type = true) {
     open = true;
     query = "";
     // The box is there once the panel is drawn.
-    requestAnimationFrame(() => box?.focus());
+    if (type) requestAnimationFrame(() => box?.focus());
   }
   function press(b: Command) {
     open = false;
@@ -124,7 +125,7 @@
     <button title="F6" onclick={() => key("theme")}>{dark ? l("Gündüz", "Day") : l("Gece", "Night")}</button>
   </div>
   <div class="more" bind:this={more}>
-    <button aria-expanded={open} title="Alt" onclick={() => (open ? (open = false) : focusSearch())}>{l("Daha", "More")}</button>
+    <button aria-expanded={open} title="Alt" onclick={() => (open ? (open = false) : focusSearch(!touch()))}>{l("Daha", "More")}</button>
     {#if open}
       <div class="all" role="dialog" aria-label={l("Bütün komutlar", "Every command")}>
         <input

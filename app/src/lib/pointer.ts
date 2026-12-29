@@ -37,3 +37,11 @@ export function onScreen(box: HTMLElement) {
 
 /// Fingers, not a mouse: no Tab, no F5, and small things are hard to hit.
 export const touch = () => matchMedia("(pointer: coarse)").matches;
+
+/// The cursor back in the play, after going somewhere in it or closing
+/// what was over it. Not under a finger: a page with the cursor in it
+/// brings the screen's keyboard up over half of what was to be read. There
+/// it comes when the text itself is touched, or a button that writes.
+export function backTo(view: { focus(): void }) {
+  if (!touch()) view.focus();
+}

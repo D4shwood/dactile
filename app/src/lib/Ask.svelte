@@ -3,6 +3,7 @@
   // pressed or what has focus, kept on the screen.
   import { tick } from "svelte";
   import { shown } from "./asking.svelte";
+  import { touch } from "./pointer";
 
   const q = $derived(shown.question);
   const n = $derived(shown.notice);
@@ -29,7 +30,7 @@
     back = document.activeElement;
     void tick().then(() => first?.focus());
     return () => {
-      if (back instanceof HTMLElement && document.contains(back)) back.focus();
+      if (back instanceof HTMLElement && document.contains(back) && !(touch() && back.isContentEditable)) back.focus();
     };
   });
 

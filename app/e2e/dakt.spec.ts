@@ -321,3 +321,43 @@ test("the line being written stays in sight as a tablet's keyboard opens", async
     })
     .toBe(true);
 });
+
+test("reading on a tablet, no touch but one on the text brings the keyboard", async ({ site, browser }) => {
+  const signedIn = await (await site.enter("ada")).context().storageState();
+  const tablet = await browser.newContext({ locale: "tr-TR", viewport: { width: 1400, height: 860 }, hasTouch: true, isMobile: true, storageState: signedIn });
+  const page = await tablet.newPage();
+  await page.goto(site.url);
+  await page.getByRole("button", { name: "Yeni oyun", exact: true }).tap();
+  await expect(sheet(page)).toBeFocused();
+  await page.keyboard.insertText("Kar\nYazan: Ada Yıldız\n\nKişiler:\nADA\nBARAN\n\n## Köy\n\nADA: Kar.\n\n## Yol\n\nBARAN: Rüzgâr.");
+  const typing = () => page.evaluate(() => !!document.activeElement?.closest("input, textarea, [contenteditable=true]"));
+  const top = (name: string) => page.locator("header").getByRole("button", { name, exact: true });
+  const scene = (name: string) => page.getByRole("navigation", { name: "Sahneler" }).getByRole("button", { name }).first();
+
+  await scene("Köy").tap();
+  await expect(sheet(page)).not.toBeFocused();
+  // Touched to write, and left for another scene.
+  await page.locator(".cm-d-line").first().tap();
+  await expect(sheet(page)).toBeFocused();
+  await scene("Yol").tap();
+  await expect.poll(typing).toBe(false);
+  for (const name of ["Notlar", "Görünüm", "Tek sahne", "Tek sahne", "Ad üstte", "Gece", "Pano", "Metin", "Karakterler", "Metin", "Daha"]) {
+    const b = top(name).or(top("Gündüz").filter({ hasText: name === "Gece" ? "Gündüz" : "-" }));
+    await b.first().tap();
+    await page.waitForTimeout(250);
+    expect(await typing(), name).toBe(false);
+  }
+  await expect(page.getByPlaceholder("Komut ara")).toBeVisible();
+  await page.getByRole("button", { name: /^Bilgi/ }).first().tap();
+  await page.waitForTimeout(250);
+  expect(await typing(), "Bilgi").toBe(false);
+
+  // Come back to, the play opens to be read.
+  await page.goto(site.url);
+  await page.getByRole("button", { name: /Kar/ }).first().dblclick();
+  await expect(page.locator(".cm-d-line").first()).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(await typing(), "opened").toBe(false);
+  await page.locator(".cm-d-line").first().tap();
+  await expect(sheet(page)).toBeFocused();
+});

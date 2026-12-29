@@ -1,6 +1,6 @@
 <script lang="ts">
   import { takesFocus } from "./focusing";
-  import { drag as dragPointer } from "./pointer";
+  import { backTo, drag as dragPointer } from "./pointer";
   import {
     closeSearchPanel,
     findNext,
@@ -73,7 +73,7 @@
   }
   function close() {
     closeSearchPanel(view);
-    view.focus();
+    backTo(view);
   }
   function keys(e: KeyboardEvent) {
     e.stopPropagation();

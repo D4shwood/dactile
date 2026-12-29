@@ -6,6 +6,7 @@
 import { StateEffect, StateField, type EditorState, type Extension } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import { api } from "./api";
+import { backTo } from "./pointer";
 
 const setWords = StateEffect.define<[number, number][]>();
 
@@ -148,7 +149,7 @@ export async function showMenu(
     b.onclick = () => {
       closeMenu();
       act();
-      view.focus();
+      backTo(view);
     };
     box.append(b);
     return b;

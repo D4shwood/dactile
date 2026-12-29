@@ -5,6 +5,7 @@ import { EditorView } from "@codemirror/view";
 import { api, type CastEntry, type CharacterForm, type Made } from "./api";
 import { currentView } from "./pageView";
 import type { Desk } from "./desk";
+import { backTo } from "./pointer";
 
 export class PlayCast {
   rows = $state<CastEntry[]>([]);
@@ -133,7 +134,7 @@ export class PlayCast {
       const m = cf.old === null ? await api.characterAdd(text, f, cf.at) : await api.characterEdit(text, cf.old, f);
       this.form = null;
       this.apply(m);
-      this.d.view.focus();
+      backTo(this.d.view);
       return null;
     } catch (e) {
       return String(e);
@@ -146,6 +147,6 @@ export class PlayCast {
     const b = currentView(view.state)?.blocks.find((b) => b.cls === "line" && b.alias === alias);
     if (!b) return this.d.say(this.l(`${alias} henüz konuşmuyor.`, `${alias} hasn't spoken yet.`));
     view.dispatch({ selection: { anchor: b.to }, effects: EditorView.scrollIntoView(b.from, { y: "center" }) });
-    view.focus();
+    backTo(view);
   };
 }
