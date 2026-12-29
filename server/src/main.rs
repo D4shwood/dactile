@@ -49,7 +49,7 @@ fn main() -> anyhow::Result<()> {
         }
         .with_projects(projects()),
     );
-    dactile_backend::spell::load(server.ctx.spell.clone());
+    dactile_backend::spell::load(server.ctx.spell.clone(), None);
     tokio::runtime::Runtime::new()?.block_on(async {
         let listener = tokio::net::TcpListener::bind(&addr).await?;
         eprintln!("dactile-server on http://{addr}");

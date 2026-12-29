@@ -211,6 +211,9 @@ fn dev_eval(app: tauri::AppHandle) {
     });
 }
 
+/// The Turkish dictionary, for a computer that has none (`dict/README.md`).
+const WORDS: &[u8] = include_bytes!("../dict/tr_TR.zip");
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // Wayland desktops match a window to its menu entry by this name alone:
@@ -224,7 +227,7 @@ pub fn run() {
         .manage(sync::Sync::default())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
-            dactile_backend::spell::load(app.state::<Ctx>().spell.clone());
+            dactile_backend::spell::load(app.state::<Ctx>().spell.clone(), Some(WORDS));
             dev_eval(app.handle().clone());
             site::tidy();
             sync::start(app.handle().clone());
@@ -278,4 +281,20 @@ pub fn run() {
                 sync::last(app);
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    #[ignore] // loads the dictionary: seconds
+    fn the_dictionary_carried_along_reads_turkish() {
+        let words = dactile::spell::Speller::unpack(WORDS).unwrap();
+        for good in ["kapıyı", "İstanbul", "yağıyor", "Rüzgâr"] {
+            assert!(words.check(good), "{good}");
+        }
+        assert!(!words.check("dzrdu"));
+        assert!(!words.suggest("kapiyi").is_empty());
+    }
 }

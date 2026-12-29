@@ -49,6 +49,21 @@ impl Speller {
             std::fs::read_to_string(aff).with_context(|| format!("reading {}", aff.display()))?;
         let dic =
             std::fs::read_to_string(dic).with_context(|| format!("reading {}", dic.display()))?;
+        Speller::of(aff, dic)
+    }
+
+    /// The same, from a zip with the two files in it.
+    pub fn unpack(zip: &[u8]) -> Result<Speller> {
+        let mut zip = zip::ZipArchive::new(std::io::Cursor::new(zip))?;
+        let mut read = |name: &str| -> Result<String> {
+            let mut text = String::new();
+            std::io::Read::read_to_string(&mut zip.by_name(name)?, &mut text)?;
+            Ok(text)
+        };
+        Speller::of(read("tr_TR.aff")?, read("tr_TR.dic")?)
+    }
+
+    fn of(aff: String, dic: String) -> Result<Speller> {
         let (aff, dic) = without_zero_flag(aff, dic);
         let dict = spellbook::Dictionary::new(&aff, &dic)
             .map_err(|e| anyhow::anyhow!("dictionary: {e}"))?;

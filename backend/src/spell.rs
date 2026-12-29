@@ -14,16 +14,14 @@ use std::sync::{Arc, OnceLock};
 /// The dictionary, loaded once in the background; why not, when it isn't.
 pub type Shared = Arc<OnceLock<Result<Speller, String>>>;
 
-pub fn load(into: Shared) {
+/// The computer's own dictionary, or else `carried`: the zip the desktop has
+/// in it.
+pub fn load(into: Shared, carried: Option<&'static [u8]>) {
     std::thread::spawn(move || {
-        let r = match spell::find() {
-            Some((aff, dic)) => Speller::load(&aff, &dic).map_err(|e| format!("{e:#}")),
-            None if cfg!(windows) => Err(dactile::lang::l(
-                "Türkçe sözlük bulunamadı (tr_TR.aff/.dic).",
-                "No Turkish dictionary (tr_TR.aff/.dic).",
-            )
-            .to_string()),
-            None => Err(dactile::lang::l(
+        let r = match (spell::find(), carried) {
+            (Some((aff, dic)), _) => Speller::load(&aff, &dic).map_err(|e| format!("{e:#}")),
+            (None, Some(zip)) => Speller::unpack(zip).map_err(|e| format!("{e:#}")),
+            (None, None) => Err(dactile::lang::l(
                 "Türkçe sözlük bulunamadı (tr_TR.aff/.dic): paru -S hunspell-tr ile kurulabilir.",
                 "No Turkish dictionary (tr_TR.aff/.dic): install hunspell-tr.",
             )
