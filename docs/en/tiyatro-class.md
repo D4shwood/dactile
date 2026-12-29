@@ -37,7 +37,7 @@ Options go in the brackets of `\documentclass[…]{tiyatro}`, separated by comma
 
 | Option | What it does |
 |---|---|
-| `draft` | The same serif as final, 1.15× spacing, line numbers in the margin, "TASLAK" on the cover. The default |
+| `draft` | The same serif as final, 1.15× spacing, line numbers in the margin, its number on the cover ("#0.1"; "TASLAK" without one). The default |
 | `final` | Serif, single spacing, no numbers, the starred characters on the cover |
 | `nohash` | Turns `#` lines off; `#` is an ordinary character |
 | `nonotes` | Leaves the director's notes out of this build |

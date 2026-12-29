@@ -1354,10 +1354,12 @@ impl Builder<'_> {
                 rows.push((text(&s, Style::NameStar), Align::Center, 0));
             }
         } else {
-            let mut d = lang::l("TASLAK", "DRAFT").to_string();
-            if let Some(n) = get("draft") {
-                d = format!("{d} {n}");
-            }
+            let word = lang::l("TASLAK", "DRAFT");
+            let d = match get("draft") {
+                Some(n) if crate::info::draft_numbered(&n) => format!("#{}", n.trim()),
+                Some(n) => format!("{word} {n}"),
+                None => word.to_string(),
+            };
             rows.push((text(&d, Style::SceneCast), Align::Center, 0));
         }
         let small: Vec<String> = [
@@ -1601,7 +1603,7 @@ mod tests {
         let title = find_row(&l, "K A R   M A S A L I");
         assert!(row_text(&l, title - 1).is_empty());
         assert!(row_text(&l, title + 2).contains("Örnek Yazar"));
-        assert!(row_text(&l, title + 4).contains("TASLAK 0.1"));
+        assert!(row_text(&l, title + 4).contains("#0.1"));
         // Each contact line on its own row.
         assert!(row_text(&l, find_row(&l, "© 2026")).ends_with("© 2026 Örnek Yazar"));
         find_row(&l, "ornek@example.com");

@@ -7,7 +7,7 @@
 % Foundation, either version 3 of the License, or (at your option) any later
 % version. See LICENSE.
 %
-%   \documentclass[draft]{tiyatro}   line numbers, 1.15 spacing, "TASLAK" on the cover
+%   \documentclass[draft]{tiyatro}   line numbers, 1.15 spacing, "#0.1" on the cover
 %   \documentclass[final]{tiyatro}   clean copy for print
 %   nohash     # at a line's start is not a heading (#sahne, #perde, #önsöz, #notlar)
 %   nonotes    leaves the director's notes (\notlar) out of this copy

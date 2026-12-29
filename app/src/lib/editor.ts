@@ -27,6 +27,7 @@ import {
 } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { highlightSelectionMatches, search, searchKeymap } from "@codemirror/search";
+import { draftName } from "./draftName";
 import { findPanel } from "./find";
 import type { Block, Cover, CoverForm, View, Mark } from "./api";
 import { CLASS_LOOK } from "./coverLooks";
@@ -262,7 +263,7 @@ class CoverCard extends WidgetType {
     if (author) middle.append(coverPart(look, "author", author, picked));
     if (field("editedby")) middle.append(coverPart(look, "editedby", `${tr ? "Düzenleyen" : "Edited by"}: ${field("editedby")}`, picked));
     if (look && !look.form.final_copy) {
-      middle.append(coverPart(look, "draft", [tr ? "TASLAK" : "DRAFT", field("draft")].filter(Boolean).join(" "), picked));
+      middle.append(coverPart(look, "draft", draftName(field("draft"), tr, tr ? "TASLAK" : "DRAFT"), picked));
     }
     const foot = document.createElement("div");
     foot.className = "cm-cover-foot";

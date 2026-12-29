@@ -589,8 +589,14 @@ impl Writer<'_> {
             .filter(|c| c.star && matches!(c.kind, cast::Kind::Cast | cast::Kind::Member))
             .collect();
         if !info::is_final(text) {
-            let word = quoted(&format!("{} ", self.word("draftlocalizedtext")));
-            let draft = self.value(&get("draft").unwrap_or_default(), line("draft"));
+            // "#0.2"; one with no number says it is a draft.
+            let draft = get("draft").unwrap_or_default();
+            let word = if info::draft_numbered(&draft) {
+                quoted("#")
+            } else {
+                quoted(&format!("{} ", self.word("draftlocalizedtext")))
+            };
+            let draft = self.value(&draft, line("draft"));
             let own = ["center", "small", "normal", "0.5cm", "0pt"];
             parts.push(self.part("coverstyle", "draft", own, &format!("{{{word}; {draft}}}")));
         } else if !stars.is_empty() {
@@ -1149,6 +1155,15 @@ mod tests {
             "{b}"
         );
         assert!(m.left.is_empty());
+    }
+
+    /// "#0.1" on the cover, as the class has it; a word without a number.
+    #[test]
+    fn the_cover_calls_a_draft_by_its_number() {
+        assert!(source(PLAY).source.contains("{\"#\"; "));
+        let named = PLAY.replacen("\\draft{0.1}", "\\draft{ilk}", 1);
+        let made = source(&named).source;
+        assert!(made.contains("{\"TASLAK \"; ") && !made.contains("{\"#\"; "));
     }
 
     #[test]

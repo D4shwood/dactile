@@ -37,7 +37,7 @@ kopyaları, notlu kopyalar ve kitaplar için kullanır. Kendi başına kullanmak
 
 | Seçenek | Ne yapar |
 |---|---|
-| `draft` | Taslak: final ile aynı serif yazı, 1,15 satır aralığı, kenarda satır numarası, kapakta "TASLAK". Varsayılan budur |
+| `draft` | Taslak: final ile aynı serif yazı, 1,15 satır aralığı, kenarda satır numarası, kapakta numarası ("#0.1"; numara yoksa "TASLAK"). Varsayılan budur |
 | `final` | Son hâl: serif yazı, tek aralık, numara yok, kapakta yıldızlı kişiler |
 | `nohash` | `#` satırlarını kapatır, `#` sıradan karakter olur |
 | `nonotes` | Yönetmene notları bu derlemeden çıkarır |

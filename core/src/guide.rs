@@ -252,8 +252,8 @@ pub const ENTRIES: &[Entry] = &[
     e(
         Cover,
         "\\draft",
-        "Taslak numarası; kapakta TASLAK olarak görünür.",
-        "The draft number, shown on the cover.",
+        "Taslak numarası; kapakta #0.1 diye görünür.",
+        "The draft number, shown on the cover as #0.1.",
         "\\draft{0.1}",
     ),
     e(

@@ -2,6 +2,7 @@
   // What belongs to a play, each a click from opening: on the start screen
   // and in the writer's "My files" panel.
   import { api, type Files, type Spot } from "./api";
+  import { draftName } from "./draftName";
 
   let {
     tr,
@@ -67,7 +68,7 @@
   {/if}
   {#each files.drafts as d (d.path)}
     <button class="item" title={d.path} onclick={() => openDraft(d.path)}>
-      <span class="name">{l("Taslak", "Draft")}{d.draft ? ` ${d.draft}` : ""}</span>
+      <span class="name">{draftName(d.draft, tr)}</span>
       <span class="where">{d.title}</span>
       <span class="note">{date(d.modified)}</span>
     </button>

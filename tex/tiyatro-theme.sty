@@ -3,7 +3,7 @@
 % Copyright (C) 2026 D4shwood. GPL-3.0-or-later; see tiyatro.cls and LICENSE.
 %
 % Draft: a sans font for reading on screen, 1.5 spacing, numbered lines, and
-% "TASLAK 0.1" on the cover. Final: a serif font, single spacing, the starred
+% its number ("#0.1") on the cover. Final: a serif font, single spacing, the starred
 % characters on the cover.
 
 \NeedsTeXFormat{LaTeX2e}
@@ -155,6 +155,8 @@
 
 % ------------------------------------------------------------------ cover
 
+% The cover says "#0.2"; "TASLAK" where the draft has no number.
+\prg_generate_conditional_variant:Nnn \regex_match:nn { nV } { TF }
 \NewDocumentCommand \draft { m } { \tl_gset:Nn \g__tiy_draft_tl {#1} }
 \NewDocumentCommand \editedby { m } { \tl_gset:Nn \g__tiy_editedby_tl {#1} }
 \NewDocumentCommand \copyrightnotice { m } { \tl_gset:Nn \g__tiy_copyright_tl {#1} }
@@ -340,7 +342,12 @@
       }
     \iftiyatrodraft
       \__tiy_part:nn { cover_draft }
-        { \draftlocalizedtext \tl_if_empty:NF \g__tiy_draft_tl { \space \g__tiy_draft_tl } }
+        {
+          \regex_match:nVTF { \A \s* \d } \g__tiy_draft_tl
+            { \# }
+            { \draftlocalizedtext \tl_if_empty:NF \g__tiy_draft_tl { \space } }
+          \g__tiy_draft_tl
+        }
     \else
       \tiy@ifstarred { \vfill \__tiy_part:nn { cover_starred } { \tiy@starred } }
     \fi

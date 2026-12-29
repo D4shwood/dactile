@@ -262,6 +262,12 @@ pub fn set_part_look(text: &str, command: &str, part: &str, look: &PartLook) -> 
     }
 }
 
+/// Whether a draft is called by its number: the cover then says "#0.2",
+/// not "TASLAK 0.2". The class asks the same.
+pub fn draft_numbered(draft: &str) -> bool {
+    draft.trim_start().starts_with(|c: char| c.is_ascii_digit())
+}
+
 /// Whether the class is in final mode.
 pub fn is_final(text: &str) -> bool {
     has_option(text, "final")
