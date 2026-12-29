@@ -665,6 +665,23 @@ fn goes_by(path: &Path, title: &str) -> bool {
     names.iter().any(|n| number_of(&stem, n).is_some())
 }
 
+/// The drafts of `play` in its folder.
+pub fn drafts_beside(play: &Path) -> Vec<PathBuf> {
+    let dir = play.parent().unwrap_or(play);
+    let of_it = |p: &PathBuf| {
+        let side = crate::sidecar::Sidecar::load(p).ok();
+        side.and_then(|s| s.parent)
+            .is_some_and(|name| play.file_name().is_some_and(|n| *n == *name))
+    };
+    std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p != play && is_play_file(p) && of_it(p))
+        .collect()
+}
+
 /// A `.dakt` play whose title was `was` takes the name of its title now,
 /// and so does the folder it has to itself. One that was named by hand
 /// keeps its name. Where it is now, if it moved.

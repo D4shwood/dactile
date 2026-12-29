@@ -93,6 +93,8 @@ struct Conn {
     guest: Option<Guest>,
     /// Their editors' ids in Yjs, for their cursors.
     clients: HashSet<ClientID>,
+    /// They said they are going.
+    out: bool,
 }
 
 /// What a link shows someone who came by it.
@@ -143,6 +145,8 @@ struct Inner {
     written: String,
     /// The play is gone from the disk.
     gone: bool,
+    /// Someone was cut off and may come back to where the play is.
+    cut_off: bool,
 }
 
 pub struct Room {
@@ -159,6 +163,8 @@ pub struct Room {
 pub struct Rooms {
     home: PathBuf,
     all: Mutex<HashMap<PathBuf, Arc<Room>>>,
+    /// Where a play begun with no name is, now that it has one.
+    named: Mutex<HashMap<PathBuf, PathBuf>>,
     next: std::sync::atomic::AtomicU64,
 }
 
@@ -311,6 +317,7 @@ impl Inner {
             changed: None,
             written: text,
             gone: false,
+            cut_off: false,
         })
     }
 
@@ -664,6 +671,13 @@ impl Room {
                     i.alone = Some((conn, Instant::now()));
                 }
             }
+            // Back to the start, or on to another play.
+            "out" => {
+                if let Some(c) = i.conns.get_mut(&conn) {
+                    c.out = true;
+                }
+                return vec![];
+            }
             // Out for good, with no one else here: a play begun in the
             // project and left with nothing written goes.
             "leaving" => {
@@ -697,6 +711,7 @@ impl Room {
         if i.alone.is_some_and(|(by, _)| by == conn) {
             i.alone = None;
         }
+        i.cut_off |= !c.out && c.guest.is_none();
         let mut out = HashMap::new();
         for id in c.clients {
             if let Some((clock, _, _)) = i.cursors.remove(&id) {
@@ -754,6 +769,33 @@ impl Room {
             self.tell(Out::Info);
         }
         done
+    }
+
+    /// A play begun with no name takes its title's once everyone is out of
+    /// it. Not from under someone cut off, nor from under its link.
+    fn follow_title(&self, home: &Path) -> Option<PathBuf> {
+        let i = self.inner();
+        if i.gone || i.cut_off || self.single || !disk::is(&self.path) {
+            return None;
+        }
+        let project = projects::find(home, &self.project)?;
+        if crate::links::of(home, &project, &self.path).is_some() {
+            return None;
+        }
+        let title = dactile::dakt::title(&i.written);
+        let drafts = dactile::library::drafts_beside(&self.path);
+        match dactile::library::follow_title(&self.path, "", &title, &drafts) {
+            Ok(to) => {
+                let to = to?;
+                let left = to.with_file_name(state_file(&self.path).file_name()?);
+                let _ = std::fs::rename(left, state_file(&to));
+                Some(to)
+            }
+            Err(e) => {
+                eprintln!("{}: {e:#}", self.path.display());
+                None
+            }
+        }
     }
 
     /// The project's members, roles or way of writing changed.
@@ -904,6 +946,7 @@ impl Rooms {
         Arc::new(Rooms {
             home,
             all: Mutex::new(HashMap::new()),
+            named: Mutex::new(HashMap::new()),
             next: std::sync::atomic::AtomicU64::new(1),
         })
     }
@@ -917,7 +960,10 @@ impl Rooms {
                 "This play isn't in a project of yours.",
             )
         };
-        let play = Path::new(path).canonicalize().map_err(|_| not())?;
+        let at = Path::new(path);
+        let named = (!at.exists()).then(|| lock(&self.named).get(at).cloned());
+        let at = named.flatten().unwrap_or_else(|| at.to_path_buf());
+        let play = at.canonicalize().map_err(|_| not())?;
         if dactile::archive::is_in(&play)
             || !disk::is(&play) && play.extension().is_none_or(|e| e != "tex")
         {
@@ -1030,6 +1076,9 @@ impl Rooms {
                         if r.tick() {
                             if all.get(&r.path).is_some_and(|x| Arc::ptr_eq(x, &r)) {
                                 all.remove(&r.path);
+                                if let Some(to) = r.follow_title(&rooms.home) {
+                                    lock(&rooms.named).insert(r.path.clone(), to);
+                                }
                             }
                             break;
                         }
@@ -1052,6 +1101,7 @@ impl Rooms {
                     role,
                     guest,
                     clients: HashSet::new(),
+                    out: false,
                 },
             );
             if i.pen.as_ref().is_some_and(|p| p.id == who.id) {

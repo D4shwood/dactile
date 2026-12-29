@@ -667,3 +667,57 @@ async fn a_new_play_is_written_live_with_all_its_file_holds() {
     drop((app, g));
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// Begun with no name, a project's play takes its title's once both are out
+/// of it; one who was cut off keeps it where it is, and finds it again after.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_play_begun_in_a_project_takes_its_title_for_a_name() {
+    let dir = std::env::temp_dir().join(format!("dactile-rooms-name-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let home = dir.canonicalize().unwrap();
+    for (id, name) in [("ada", "Ada Yıldız"), ("baran", "Baran Deniz")] {
+        people::add(&home, id, name, id == "ada", None).unwrap();
+        people::set_password(&home, id, &format!("{id} için parola")).unwrap();
+    }
+    let p = projects::create(&home, "Kış", "ada").unwrap();
+    projects::set_member(&home, &p.id, "ada", "baran", Some(projects::Role::Writer)).unwrap();
+    projects::set_mode(&home, &p.id, "ada", projects::Mode::Together).unwrap();
+    let plays = projects::folder(&home, &p.id);
+    let begun = plays.join("adsiz-oyun/adsiz-oyun.dakt");
+    std::fs::create_dir_all(begun.parent().unwrap()).unwrap();
+    dactile::file::write_play(&begun, "\nYazan: Ada\n").unwrap();
+    let path = begun.display().to_string();
+
+    let server = env!("CARGO_BIN_EXE_dactile-server").into();
+    let g = Arc::new(gate::Gate::new(home.clone(), server, false));
+    let app = gate::router(g.clone(), None);
+    let addr = serve(g.clone()).await;
+    let (ada, baran) = (sign_in(&app, "ada").await, sign_in(&app, "baran").await);
+
+    let mut a = Page::open(&addr, &ada, &path, None).await;
+    let b = Page::open(&addr, &baran, &path, None).await;
+    a.write(0, "Kar Masalı").await;
+    a.listen(SHORT).await;
+    a.ask("out").await;
+    drop(a);
+    tokio::time::sleep(SHORT * 5).await;
+    assert!(begun.exists(), "Baran is still in it");
+    // Cut off, not gone.
+    let kept = b.doc;
+    drop(b.ws);
+    tokio::time::sleep(SHORT * 8).await;
+    assert!(begun.exists());
+
+    let mut a = Page::open(&addr, &ada, &path, None).await;
+    a.ask("out").await;
+    a.listen(SHORT).await;
+    drop(a);
+    tokio::time::sleep(SHORT * 5).await;
+    let named = plays.join("kar-masali/kar-masali.dakt");
+    assert!(named.exists() && !begun.exists());
+    let b = Page::open(&addr, &baran, &path, Some(kept)).await;
+    assert_eq!(b.bye, None);
+    assert_eq!(b.now(), "Kar Masalı\nYazan: Ada\n");
+    std::fs::remove_dir_all(&dir).unwrap();
+}

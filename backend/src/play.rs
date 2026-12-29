@@ -432,7 +432,7 @@ fn open_at(
         lock,
         history,
         disk_time: file::modified(path),
-        title: title(&text),
+        title: dakt::title(&text),
         last: text,
     };
     Ok((open, opened))
@@ -457,18 +457,11 @@ pub enum Saved {
     },
 }
 
-/// What a `.dakt` play calls itself.
-fn title(text: &str) -> String {
-    let play = dakt::read(text);
-    let title = play.field(text, "title").unwrap_or_default();
-    dakt::plain(title.lines().next().unwrap_or_default())
-}
-
 impl Open {
     /// The file takes the title's name (`library::follow_title`), once it is
     /// saved with it.
     pub fn follow_title(&mut self, drafts: &[PathBuf]) -> anyhow::Result<bool> {
-        let now = title(&self.last);
+        let now = dakt::title(&self.last);
         if self.lock.is_none() || !disk::is(&self.path) || now == self.title {
             return Ok(false);
         }

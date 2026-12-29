@@ -980,7 +980,10 @@
   /// Back to the start, or on to the play `next`.
   /// The play as it stands, in the new format; the old file stays.
   async function intoNewFormat() {
-    if (dakt || locked || opened.live) return;
+    if (dakt || locked) return;
+    // The others would stay in the old one.
+    if ((room?.people.length ?? 0) > 1)
+      return say(l("Başkaları da bu oyunda. Herkes çıkınca yeni biçime çevrilir.", "Others have the play open. It goes into the new format once they are out."), true);
     await cover.settled();
     if (!(await settled())) return;
     try {
@@ -1003,6 +1006,7 @@
   /// Nothing was written since it was opened: if it was only begun, it goes.
   async function out() {
     const same = dakt && !locked && !opened.read_only && view.state.doc.toString() === opened.text;
+    live?.going();
     if (!same) return api.close();
     live?.leaving();
     await api.leave();
@@ -1358,7 +1362,7 @@
       {side}
       {run}
       file={() => openBackstage("info")}
-      old={!dakt && !locked && !opened.live}
+      old={!dakt && !locked}
       later={dakt ? LATER : null}
       share={shares ? () => (shareOpen = !shareOpen) : null}
       sharing={shareOpen}

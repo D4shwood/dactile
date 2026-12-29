@@ -52,6 +52,13 @@ use crate::typst::WORDS;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+/// What a play calls itself: the first line of its title.
+pub fn title(text: &str) -> String {
+    let play = read(text);
+    let title = play.field(text, "title").unwrap_or_default();
+    plain(title.lines().next().unwrap_or_default())
+}
+
 /// Whether a play's text is in this format, not TeX: where the file's name
 /// isn't at hand.
 pub fn is_text(text: &str) -> bool {

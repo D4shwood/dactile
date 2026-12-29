@@ -273,6 +273,11 @@ export class Live {
     this.ask("leaving");
   }
 
+  /// Going, and not cut off.
+  going() {
+    this.ask("out");
+  }
+
   /// The play onto the disk now.
   save(): Promise<{ ok: boolean; error?: string }> {
     if (this.ws?.readyState !== WebSocket.OPEN) return Promise.resolve({ ok: false, error: "offline" });

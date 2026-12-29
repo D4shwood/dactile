@@ -58,6 +58,30 @@ test("a live play opens at its first scene, past the cover", async ({ site }) =>
   await expect.poll(at).toContain("Değirmen");
 });
 
+test("a project's old play goes into the new format once the others are out", async ({ site }) => {
+  const { ada, baran, path } = await together(site, "Birlikte");
+  const convert = async () => {
+    await clickIn(ada, "Kapıyı kim açık bıraktı?");
+    await ada.keyboard.press("Control+p");
+    await ada.keyboard.type("yeni biçime");
+    await ada.keyboard.press("Enter");
+  };
+  await convert();
+  await expect(ada.getByText(/Herkes çıkınca/)).toBeVisible();
+  const made = path.replace(/\.tex$/, ".dakt");
+  expect(existsSync(made)).toBe(false);
+
+  await writeUnder(ada, "Kapıyı kim açık bıraktı?", "Üşüdüm.");
+  await baran.getByTitle("Bütün oyunlar").click();
+  await expect(ada.locator("footer.status")).not.toContainText("Baran Deniz");
+  await convert();
+  await expect(ada.getByText(/Oyun yeni biçimde/)).toBeVisible();
+  await expect(ada.locator("footer.status")).toContainText("canlı");
+  await expect(sheet(ada)).toContainText("Üşüdüm.");
+  expect(execFileSync("unzip", ["-p", made, "play.txt"]).toString()).toContain("Üşüdüm.");
+  expect(onDisk(path)).toContain("\\ba Üşüdüm.\n");
+});
+
 test("together: each sees what the other writes, and it is saved", async ({ site }) => {
   const { ada, baran, path } = await together(site, "Birlikte");
   await writeUnder(ada, "Kapıyı kim açık bıraktı?", "Üşüdüm.");
