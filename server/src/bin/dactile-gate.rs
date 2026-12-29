@@ -36,6 +36,10 @@
 //!                                         a mail to see that mail is sent
 //!     dactile-gate people
 //!     dactile-gate remove ada             off the list; their plays stay
+//!     dactile-gate move-in /other/data [--look]
+//!                                         another site's people and plays
+//!                                         into this one, neither running;
+//!                                         `--look` only says what would come
 
 use dactile_server::{gate, people};
 use std::path::PathBuf;
@@ -131,8 +135,22 @@ fn main() -> anyhow::Result<()> {
             println!("{id} is off the list. Their plays stay in people/{id}.");
             Ok(())
         }
+        ["move-in", from] | ["move-in", from, "--look"] => {
+            let look = words.len() == 3;
+            let m = dactile_server::move_in::move_in(&home()?, std::path::Path::new(from), look)?;
+            println!("people: {}", m.people.join(" "));
+            println!("projects: {}", m.projects.join(" "));
+            println!("plays: {}", m.plays);
+            if look {
+                println!("Nothing was moved.");
+            } else {
+                println!("plays with their earlier versions: {}", m.histories);
+                println!("earlier versions of plays no longer there: {}", m.left);
+            }
+            Ok(())
+        }
         _ => anyhow::bail!(
-            "dactile-gate [add <id> <name> [--owner] [--mail <address>] | reset <id> [days] | key <id> | invite-mail <address> [name] | try-mail <address> | people | remove <id>]"
+            "dactile-gate [add <id> <name> [--owner] [--mail <address>] | reset <id> [days] | key <id> | invite-mail <address> [name] | try-mail <address> | people | remove <id> | move-in <folder> [--look]]"
         ),
     }
 }

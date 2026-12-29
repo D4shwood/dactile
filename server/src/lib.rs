@@ -12,6 +12,7 @@ pub mod gate;
 pub mod google;
 pub mod links;
 pub mod mail;
+pub mod move_in;
 pub mod people;
 pub mod projects;
 pub mod room;

@@ -386,7 +386,9 @@ pub fn history_under(data: &Path, play: &Path) -> PathBuf {
     data.join("dactile/history").join(history_name(play))
 }
 
-fn history_name(play: &Path) -> String {
+/// The name of the folder its earlier versions are in: it goes by where the
+/// play is, so a play that is moved needs its history renamed.
+pub fn history_name(play: &Path) -> String {
     let full = play.canonicalize().unwrap_or_else(|_| play.to_path_buf());
     let stem = play
         .file_stem()

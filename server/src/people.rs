@@ -388,6 +388,31 @@ fn forget_password(home: &Path, id: &str) -> Result<(), String> {
     keep_hashes(home, &all)
 }
 
+/// Everyone on the list of `from`, another site's folder, with the password
+/// they had there. Who is here already keeps their name, role and password.
+pub fn take_in(home: &Path, from: &Path) -> Result<(), String> {
+    let mut people = list(home);
+    let mut all = hashes(home);
+    let theirs = hashes(from);
+    for p in list(from) {
+        if let Some((id, hash)) = theirs.iter().find(|(id, _)| *id == p.id)
+            && !all.iter().any(|(id, _)| *id == p.id)
+        {
+            all.push((id.clone(), hash.clone()));
+        }
+        match people.iter_mut().find(|h| h.id == p.id) {
+            Some(h) if h.mail.is_empty() => {
+                h.mail = p.mail;
+                h.checked = p.checked;
+            }
+            Some(_) => {}
+            None => people.push(p),
+        }
+    }
+    keep(home, &people)?;
+    keep_hashes(home, &all)
+}
+
 /// Whose account `who` (a user name or an address) is, if `password` is
 /// theirs. Takes as long for a name no one has: how long it takes says
 /// nothing of who is here.

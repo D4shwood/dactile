@@ -157,6 +157,18 @@ pub fn set(
     Ok(Some(link))
 }
 
+/// The links of `from`, another site's folder, whose projects came here:
+/// the same links go on working.
+pub fn take_in(home: &Path, from: &Path) -> Result<(), String> {
+    let theirs = list(from);
+    if theirs.is_empty() {
+        return Ok(());
+    }
+    let mut all = list(home);
+    all.extend(theirs);
+    keep(home, &all)
+}
+
 /// The links of a project that is no more.
 pub fn forget(home: &Path, project: &str) -> Result<(), String> {
     let mut all = list(home);
