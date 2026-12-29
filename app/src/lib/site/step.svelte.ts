@@ -69,7 +69,7 @@ export async function askStep(tr: boolean, at?: Event) {
   const yes = await ask({
     title: l("Oyunların siteye de kaydedilsin mi?", "Keep your plays on the site too?"),
     detail: l(
-      "Bu siteye bağlanınca bütün oyunların oraya da kaydedilir. Siteyi yöneten kişi onları okuyabilir. Dışarıda kalsın istediğin oyun varsa önce «Şimdi değil» de, oyuna sağ tıklayıp «Yalnızca bu bilgisayarda» seç.",
+      "Bu siteye bağlanınca bütün oyunların oraya da kaydedilir. Siteyi yöneten kişi onları okuyabilir. Dışarıda tutmak istediğin bir oyun varsa önce «Şimdi değil» de, oyuna sağ tıklayıp «Yalnızca bu bilgisayarda» seç.",
       "Linked to this site, all your plays are kept there too. Whoever runs the site can read them. To keep one out, say “Not now” first, then right click it and choose “On this computer alone”.",
     ),
     yes: l("Kaydedilsin", "Keep them there too"),

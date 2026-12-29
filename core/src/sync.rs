@@ -210,6 +210,17 @@ impl Near {
         file::write_atomic(&self.here, &text)
     }
 
+    /// Kept here alone until now, it goes to the site from here on. One that
+    /// was erased there doesn't come back as itself: it is a new play.
+    pub fn send(&self, play: &Path, far: &dyn Far) -> Result<()> {
+        let id = disk::id(play)?;
+        let gone = far.list().is_ok_and(|l| l.erased.contains(&id));
+        if gone {
+            disk::new_play(play)?;
+        }
+        self.set_here(&id, false)
+    }
+
     fn base_file(&self, id: &str) -> PathBuf {
         self.dir.join(format!("{id}.dakt"))
     }

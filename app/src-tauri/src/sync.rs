@@ -16,8 +16,10 @@ use std::sync::{Condvar, Mutex, MutexGuard};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
 
-/// With nothing written here, the site is asked this often.
+/// With nothing written here, the site is asked this often while the window
+/// is in use, and this often behind others.
 const EVERY: Duration = Duration::from_secs(45);
+const SELDOM: Duration = Duration::from_secs(300);
 /// Several things written one after the other go together.
 const SOON: Duration = Duration::from_secs(2);
 /// As the window closes, what was just written is given this long to go.
@@ -51,9 +53,9 @@ impl Sync {
         self.wake.notify_all();
     }
 
-    fn wait(&self) {
+    fn wait(&self, long: Duration) {
         let i = self.lock();
-        let waited = self.wake.wait_timeout_while(i, EVERY, |i| !i.woken);
+        let waited = self.wake.wait_timeout_while(i, long, |i| !i.woken);
         let (mut i, _) = waited.unwrap_or_else(|e| e.into_inner());
         if i.woken {
             i.woken = false;
@@ -202,7 +204,11 @@ pub fn start(app: AppHandle) {
                 Some(r) if r.again => app.state::<Sync>().wake(),
                 _ => {}
             }
-            app.state::<Sync>().wait();
+            let used = app
+                .webview_windows()
+                .values()
+                .any(|w| w.is_focused().unwrap_or(true));
+            app.state::<Sync>().wait(if used { EVERY } else { SELDOM });
         }
     });
 }
@@ -339,8 +345,14 @@ pub fn sync_now(app: AppHandle) {
 #[tauri::command]
 pub async fn sync_here(app: AppHandle, path: PathBuf, on: bool) -> Res<()> {
     off(move || {
-        let id = disk::id(&path).map_err(err)?;
-        both(&app)?.set_here(&id, on).map_err(err)?;
+        let link = site::read().ok_or("signed out")?;
+        let near = near(&app, &link);
+        if on {
+            let id = disk::id(&path).map_err(err)?;
+            near.set_here(&id, true).map_err(err)?;
+        } else {
+            near.send(&path, &link).map_err(err)?;
+        }
         app.state::<Sync>().wake();
         Ok(())
     })

@@ -311,6 +311,12 @@ fn erased_everywhere_it_does_not_come_back() {
         w.wire.site.put(&id, "", "kar.dakt", &bytes).unwrap(),
         Put::Erased
     );
+    // Asked for by its writer, it goes there again, as a new play.
+    w.b.send(&other, &w.wire).unwrap();
+    w.settle();
+    assert_eq!(w.b.words(), [(other.clone(), Word::Online)]);
+    assert_ne!(disk::id(&other).unwrap(), id);
+    assert_eq!(w.wire.site.list().plays.len(), 1);
     w.done();
 }
 
@@ -401,8 +407,11 @@ fn a_play_shared_there_is_left_to_its_room() {
     write(&kar, &PLAY.replace("Kar.", "Buz."));
     w.settle();
     assert_eq!(text(&project.join("kar.dakt")), PLAY);
-    let at = project.join("kar.dakt").display().to_string();
-    assert_eq!(w.a.words(), [(kar, Word::Shared(at))]);
+    let words = w.a.words();
+    let [(path, Word::Shared(at))] = &words[..] else {
+        panic!("{words:?}");
+    };
+    assert_eq!((path, Path::new(at)), (&kar, &*project.join("kar.dakt")));
     w.done();
 }
 

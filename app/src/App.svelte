@@ -10,7 +10,7 @@
   import { openFrom } from "./lib/opening";
   import { ask, notify } from "./lib/asking.svelte";
   import { converted } from "./lib/converted";
-  import { askStep, lookAtStep, step, wordOf } from "./lib/site/step.svelte";
+  import { askStep, lookAtStep, step, stepNow, wordOf } from "./lib/site/step.svelte";
 
   let home = $state<Home | null>(null);
   let opened = $state<Opened | null>(null);
@@ -123,6 +123,9 @@
     if (step.now?.can && !step.now.asked && !opened) await askStep(tr);
   });
 </script>
+
+<!-- Back at the window: what was written elsewhere comes in now. -->
+<svelte:window onfocus={() => step.now?.agreed && void stepNow().catch(() => {})} />
 
 {#if opened && home}
   {#key session}
