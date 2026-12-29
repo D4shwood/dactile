@@ -756,7 +756,6 @@ mod tests {
             }),
             ..Config::default()
         };
-        lang::set(Lang::En);
         let told = notice(&c).unwrap();
         assert!(told.contains("page_size") && told.contains("config.toml.bad"));
         // The viewer saving its layout is no one's choice: still nothing written.
