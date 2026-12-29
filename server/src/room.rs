@@ -148,6 +148,8 @@ struct Inner {
 pub struct Room {
     pub path: PathBuf,
     pub project: String,
+    /// The project is this one play, shared.
+    single: bool,
     inner: Mutex<Inner>,
     tx: broadcast::Sender<Out>,
     seen: Mutex<Seen>,
@@ -662,6 +664,18 @@ impl Room {
                     i.alone = Some((conn, Instant::now()));
                 }
             }
+            // Out for good, with no one else here: a play begun in the
+            // project and left with nothing written goes.
+            "leaving" => {
+                let only = i.conns.len() == 1 && i.writes(conn) && !i.gone;
+                if only && !self.single && i.current() == i.written {
+                    match dactile::library::drop_blank(&self.path) {
+                        Ok(went) => i.gone = went,
+                        Err(e) => eprintln!("{}: {e:#}", self.path.display()),
+                    }
+                }
+                return vec![];
+            }
             "done" => {
                 if i.alone.is_some_and(|(by, _)| by == conn) {
                     i.alone = None;
@@ -992,7 +1006,9 @@ impl Rooms {
         guest: Option<Guest>,
     ) -> Result<(Arc<Room>, u64, broadcast::Receiver<Out>), String> {
         let mut all = lock(&self.all);
-        let room = match all.get(&play) {
+        // A play may be begun where one just went: its room is another.
+        let known = all.get(&play).filter(|r| !r.inner().gone || !play.exists());
+        let room = match known {
             Some(r) => r.clone(),
             None => {
                 let mut inner = Inner::load(&play)?;
@@ -1000,6 +1016,7 @@ impl Rooms {
                 let room = Arc::new(Room {
                     path: play.clone(),
                     project: project.id.clone(),
+                    single: project.single,
                     inner: Mutex::new(inner),
                     tx: broadcast::channel(1024).0,
                     seen: Mutex::new(Seen::of(&play)),

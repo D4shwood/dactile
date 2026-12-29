@@ -352,6 +352,8 @@ pub struct Open {
 pub struct Opened {
     pub path: String,
     pub name: String,
+    /// What it is called while its page has no title.
+    pub called: String,
     pub text: String,
     pub read_only: bool,
     /// Who holds the play when it is read only.
@@ -412,6 +414,7 @@ fn open_at(
             .file_name()
             .map(|n| n.to_string_lossy().to_string())
             .unwrap_or_default(),
+        called: library::title_of("", path),
         read_only: how == Opening::Read || (how == Opening::Own && lock.is_none()),
         holder,
         writer,
@@ -476,6 +479,17 @@ impl Open {
         }
         self.title = now;
         Ok(moved?.is_some())
+    }
+
+    /// Closed for good; a play begun here and left with nothing written
+    /// goes. One written by its room is the room's to take away.
+    pub fn leave(self) {
+        if self.lock.is_some()
+            && !self.live
+            && let Err(e) = library::drop_blank(&self.path)
+        {
+            eprintln!("{}: {e:#}", self.path.display());
+        }
     }
 
     pub fn save(&mut self, text: &str, force: bool) -> anyhow::Result<Saved> {
@@ -811,7 +825,7 @@ mod tests {
             ..Config::default()
         };
         let path = begin(&cfg, None).unwrap();
-        assert!(path.ends_with("adsizproje/adsizproje.dakt"), "{path:?}");
+        assert!(path.ends_with("adsiz-oyun/adsiz-oyun.dakt"), "{path:?}");
         let (mut open, opened) = open_at(&path, "tr", dir.join("h"), Opening::Own).unwrap();
         assert!(!open.follow_title(&[]).unwrap());
         let mut write = |text: &str| {
@@ -840,6 +854,64 @@ mod tests {
             .unwrap();
         assert!(!open.follow_title(&[]).unwrap());
         drop(open);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_play_left_unwritten_goes() {
+        lang::set(Lang::Tr);
+        let dir = std::env::temp_dir().join(format!("dactile-blank-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let cfg = Config {
+            plays_dir: dir.display().to_string(),
+            author: "Ada Yıldız".into(),
+            ..Config::default()
+        };
+        let begun = || begin(&cfg, None).unwrap();
+        let open = |path: &Path| {
+            open_at(path, "tr", file::history_dir(path), Opening::Own)
+                .unwrap()
+                .0
+        };
+        let first = begun();
+        let second = begun();
+        assert_eq!(library::title_of("", &first), "Adsız oyun");
+        assert_eq!(library::title_of("", &second), "Adsız oyun 2");
+        open(&second).leave();
+        assert!(!second.parent().unwrap().exists());
+        assert!(!file::history_dir(&second).exists());
+
+        // Someone else has it open: it stays.
+        let held = open(&first);
+        let mut other = open(&first);
+        other.lock = None;
+        other.leave();
+        assert!(first.exists());
+        // A letter, or only a note, and it stays.
+        let mut o = held;
+        let text = o.last.clone();
+        o.save(&format!("K{text}"), false).unwrap();
+        o.leave();
+        assert!(first.exists());
+        let noted = begun();
+        let o = open(&noted);
+        dactile::notes::Notes::change(&noted, |n| {
+            crate::notes::add(n, "", 0, "Ada", "Karla başlasın.")
+        })
+        .unwrap();
+        o.leave();
+        assert!(noted.exists());
+        // With another's name typed on it.
+        let named = begun();
+        let mut o = open(&named);
+        o.save(&text.replace("Ada Yıldız", "Baran"), false).unwrap();
+        o.leave();
+        assert!(named.exists());
+        // A PDF was made of it.
+        let printed = begun();
+        std::fs::write(printed.with_extension("pdf"), "%PDF").unwrap();
+        open(&printed).leave();
+        assert!(printed.exists());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

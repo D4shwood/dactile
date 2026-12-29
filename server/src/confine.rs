@@ -158,6 +158,7 @@ pub const WRITES: &[&str] = &[
     "save",
     "begin",
     "follow_title",
+    "leave",
     "build",
     "note_add",
     "note_set",

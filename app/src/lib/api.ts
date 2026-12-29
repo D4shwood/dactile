@@ -340,6 +340,9 @@ export const api = {
   rehearsal: () => invoke<string>("rehearsal"),
   open: (path: string) => invoke<Opened>("open", { path }),
   close: () => invoke<void>("close"),
+  /// `close`, with nothing written: a play only begun goes. A site older
+  /// than this closes it.
+  leave: () => invoke<void>("leave").catch(() => invoke<void>("close")),
   save: (text: string, force = false) => invoke<Saved>("save", { text, force }),
   saveTemplate: (text: string, name: string) => invoke<string>("save_template", { text, name }),
   view: (text: string) => invoke<View>("view", { text }),

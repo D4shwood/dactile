@@ -69,7 +69,7 @@ export function siteCommands(send: Send) {
       v = await once();
     }
     if (name === "open") openPath = (v as { path: string }).path;
-    if (name === "close") openPath = null;
+    if (name === "close" || name === "leave") openPath = null;
     return v;
   }
 

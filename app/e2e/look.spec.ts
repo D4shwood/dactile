@@ -793,7 +793,9 @@ test("someone with no plays learns it inside the rehearsal", async ({ site }) =>
 
   // Behind them: opened again, nothing is asked; from the settings a new one is.
   await page.locator("header .play").click();
-  await expect(page.getByRole("button", { name: /adsizproje.*Yazmaya devam/ })).toBeVisible();
+  // Nothing was written in it: it isn't kept.
+  await expect(page.getByRole("button", { name: /Prova/ }).first()).toBeVisible();
+  await expect(page.getByText("Adsız oyun")).toHaveCount(0);
   await page.getByRole("button", { name: /Prova/ }).first().click();
   await expect(sheet(page)).toContainText("Buradayım, geç kaldım.");
   await expect(asked).toHaveCount(0);

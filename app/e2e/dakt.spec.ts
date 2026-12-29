@@ -275,6 +275,25 @@ test("the cover's form writes the page's own lines, and its look goes into the f
   expect(execFileSync("unzip", ["-p", file(), "play.toml"]).toString()).toContain("contents = true");
 });
 
+test("a new play left unwritten isn't kept, and one with no title has a name to call it by", async ({ site }) => {
+  const page = await begin(site);
+  const name = page.locator("header .play");
+  await expect(name).toContainText("Adsız oyun");
+  await name.click();
+  await expect(page.getByRole("button", { name: "Yeni oyun", exact: true })).toBeVisible();
+  await expect.poll(() => readdirSync(plays(site)).filter((n) => n.startsWith("adsiz"))).toEqual([]);
+  await expect(page.getByText("Adsız oyun")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Yeni oyun", exact: true }).click();
+  await expect(sheet(page)).toBeFocused();
+  for (let i = 0; i < 2; i++) await page.keyboard.press("ArrowDown");
+  await page.keyboard.type("ADA");
+  await expect(page.locator("footer.status")).toContainText("kaydedildi", { timeout: 15_000 });
+  await name.click();
+  await expect(page.getByRole("button", { name: /Adsız oyun.*Yazmaya devam/ })).toBeVisible();
+  expect(readdirSync(plays(site)).filter((n) => n.startsWith("adsiz"))).toEqual(["adsiz-oyun"]);
+});
+
 test("a name typed after the one Enter wrote is the speaker, once", async ({ site }) => {
   const page = await begin(site);
   const enter = () => page.keyboard.press("Enter");

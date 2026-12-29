@@ -927,8 +927,16 @@
     await cover.settled();
     if (!(await settled())) return;
     if (dakt && !locked) await rename(true);
-    await api.close();
+    await out();
     close(next, to);
+  }
+
+  /// Nothing was written since it was opened: if it was only begun, it goes.
+  async function out() {
+    const same = dakt && !locked && !opened.read_only && view.state.doc.toString() === opened.text;
+    if (!same) return api.close();
+    live?.leaving();
+    await api.leave();
   }
 
   // --------------------------------------------------------- sharing
@@ -1230,7 +1238,7 @@
     refresh(true);
     void getVersion().then((v) => (version = v));
     // The window closed within the few seconds before the save of its own.
-    void beforeClose(settled).then((off) => (unclose = off));
+    void beforeClose(async () => (await settled()) && (await out().catch(() => {}), true)).then((off) => (unclose = off));
     document.addEventListener("visibilitychange", saveHidden);
     // For trying the app out from a script (DACTILE_DEV_EVAL).
     if (import.meta.env.DEV) (window as any).__dactile = { view, key, run, move, openBoard, build, setZoom: look.setZoom };
@@ -1259,7 +1267,7 @@
     <TopLine
       bind:this={line}
       {tr}
-      name={title || opened.name.replace(/\.(tex|dakt)$/, "")}
+      name={title || opened.called || opened.name.replace(/\.(tex|dakt)$/, "")}
       {dirty}
       section={board ? "board" : casting || memo ? "casting" : "text"}
       single={focused}

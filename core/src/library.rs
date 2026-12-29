@@ -143,11 +143,12 @@ pub fn read(path: &Path, wpm: u32) -> Option<Play> {
     })
 }
 
-/// The title on the cover's first line, or the file's name.
+/// The title on the cover's first line, or what the file is called.
 pub fn title_of(text: &str, path: &Path) -> String {
     info::get(text, "title")
         .map(|t| unescape_text(t.split("\\\\").next().unwrap_or("").trim()))
         .filter(|t| !t.is_empty())
+        .or_else(|| untitled(path))
         .unwrap_or_else(|| {
             path.file_stem()
                 .map(|s| s.to_string_lossy().to_string())
@@ -521,10 +522,118 @@ pub fn file_name(title: &str) -> String {
 }
 
 /// The name of a play with no title yet.
-const UNTITLED: [&str; 2] = ["adsizproje", "untitled"];
+const UNTITLED: [&str; 2] = ["adsiz-oyun", "untitled-play"];
+/// What it was before 2.0.1: such a file still has no name of its own.
+const WERE_UNTITLED: [&str; 2] = ["adsizproje", "untitled"];
+
+/// The number after `stem` in a file's or folder's name, 1 without one;
+/// None for another name.
+fn number_of(name: &str, stem: &str) -> Option<u32> {
+    let rest = name.strip_prefix(stem)?;
+    if rest.is_empty() {
+        return Some(1);
+    }
+    let n = rest.strip_prefix('-')?;
+    let digits = !n.is_empty() && n.chars().all(|c| c.is_ascii_digit());
+    digits.then(|| n.parse().ok()).flatten()
+}
+
+/// What a play with no title is called on the screen, by its file's name or
+/// its folder's: "Adsız oyun", "Adsız oyun 2". None where the file has a
+/// name of its own.
+pub fn untitled(path: &Path) -> Option<String> {
+    let number = |name: Option<&std::ffi::OsStr>| {
+        let name = name?.to_string_lossy();
+        let mut stems = UNTITLED.iter().chain(&WERE_UNTITLED);
+        stems.find_map(|s| number_of(&name, s))
+    };
+    if !crate::dakt::disk::is(path) {
+        return None;
+    }
+    let own = number(path.file_stem())?;
+    let folder = number(path.parent().and_then(Path::file_name)).unwrap_or(1);
+    let name = lang::l("Adsız oyun", "Untitled play");
+    Some(match own.max(folder) {
+        1 => name.to_string(),
+        n => format!("{name} {n}"),
+    })
+}
+
+/// A play as it was begun and no more: nothing is on its page but where the
+/// parts go, and nothing in its file or beside it.
+fn is_blank(path: &Path) -> anyhow::Result<bool> {
+    use crate::dakt::{Pack, disk};
+    if untitled(path).is_none() {
+        return Ok(false);
+    }
+    let mut pack = disk::load(path)?;
+    let text = std::mem::take(&mut pack.text);
+    // A scene's id is the file's own, not the writer's.
+    pack.data.ids.clear();
+    pack.data.format = Pack::default().data.format;
+    if pack != Pack::default() {
+        return Ok(false);
+    }
+    // Every version it had says the same: the author's name on it is the
+    // settings', and it was never written and emptied.
+    let kept = crate::file::versions(&crate::file::history_dir(path));
+    let same = |p: &PathBuf| std::fs::read_to_string(p).is_ok_and(|t| t == text);
+    if kept.is_empty() || !kept.iter().all(same) {
+        return Ok(false);
+    }
+    let lines: Vec<&str> = text
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect();
+    let [by, people, "#", "##"] = lines[..] else {
+        return Ok(false);
+    };
+    Ok(["Yazan:", "By:"].iter().any(|b| by.starts_with(b))
+        && ["Kişiler:", "Characters:"].contains(&people))
+}
+
+/// Takes away a play that was begun and left with nothing written, and the
+/// folder it had to itself. Whether it went. Whoever calls has it alone.
+pub fn drop_blank(path: &Path) -> anyhow::Result<bool> {
+    if !is_blank(path)? {
+        return Ok(false);
+    }
+    // A PDF or another play beside it: someone has a use for it.
+    let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
+    let beside: Vec<PathBuf> = std::fs::read_dir(&dir)?
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p != path)
+        .collect();
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    let of_it = |p: &PathBuf| {
+        let n = p.file_name().unwrap_or_default().to_string_lossy();
+        n.starts_with(&format!(".{name}"))
+    };
+    // Only in a folder it was begun in, and has to itself.
+    if !names_untitled(&dir) || !beside.iter().all(of_it) {
+        return Ok(false);
+    }
+    let history = crate::file::history_dir(path);
+    std::fs::remove_file(path)?;
+    for p in crate::file::versions(&history).iter().chain(&beside) {
+        let _ = std::fs::remove_file(p);
+    }
+    let _ = std::fs::remove_dir(&history);
+    let _ = std::fs::remove_dir(&dir);
+    Ok(true)
+}
+
+/// Whether the folder has the name one gets with a play with no title.
+fn names_untitled(dir: &Path) -> bool {
+    let name = dir.file_name().unwrap_or_default().to_string_lossy();
+    let mut stems = UNTITLED.iter().chain(&WERE_UNTITLED);
+    stems.any(|s| number_of(&name, s).is_some())
+}
 
 /// The file name of a `.dakt` play by its title; one with none yet is
-/// `adsizproje.dakt`.
+/// `adsiz-oyun.dakt`.
 pub fn named_after(title: &str) -> String {
     let stem = if title.trim().is_empty() {
         lang::l(UNTITLED[0], UNTITLED[1]).to_string()
@@ -542,18 +651,12 @@ fn goes_by(path: &Path, title: &str) -> bool {
     let name = stem_and_format(&name).0;
     // It may have been begun in the other language.
     let names = if title.trim().is_empty() {
-        UNTITLED
+        [UNTITLED, WERE_UNTITLED].concat()
     } else {
-        [name; 2]
+        vec![name]
     };
     let stem = path.file_stem().unwrap_or_default().to_string_lossy();
-    let after = names.iter().find_map(|n| stem.strip_prefix(*n));
-    after.is_some_and(|rest| {
-        rest.is_empty()
-            || rest
-                .strip_prefix('-')
-                .is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()))
-    })
+    names.iter().any(|n| number_of(&stem, n).is_some())
 }
 
 /// A `.dakt` play whose title was `was` takes the name of its title now,

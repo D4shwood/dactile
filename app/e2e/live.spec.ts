@@ -97,6 +97,33 @@ test("a note one leaves shows on the other's page", async ({ site }) => {
   await expect(baran.getByText("daha kısık söylensin")).toBeVisible();
 });
 
+test("a project's new play left unwritten goes when no one else is in it", async ({ site }) => {
+  const { ada, plays } = await project(site, "Birlikte");
+  const files = () => (existsSync(plays) ? readdirSync(plays, { recursive: true }) : []).map(String).filter((f) => f.endsWith(".dakt"));
+  const begin = async () => {
+    await ada.goto(site.url);
+    await ada.getByRole("button", { name: "Oyunlar", exact: true }).click();
+    await ada.getByRole("button", { name: /Kış Oyunları/ }).first().click();
+    await ada.getByRole("button", { name: "Yeni oyun", exact: true }).click();
+    await expect(ada.locator("footer.status")).toContainText("canlı");
+  };
+  await begin();
+  expect(files()).toHaveLength(1);
+  await ada.locator("header .play").click();
+  await expect.poll(files).toEqual([]);
+
+  // Baran is in it: it stays.
+  await begin();
+  const baran = await site.enter("baran");
+  await baran.goto(site.url);
+  await baran.getByRole("button", { name: /Adsız oyun/ }).first().click();
+  await expect(baran.locator("footer.status")).toContainText("canlı");
+  await ada.locator("header .play").click();
+  await expect(ada.getByRole("button", { name: "Yeni oyun", exact: true })).toBeVisible();
+  expect(files()).toHaveLength(1);
+  await expect(sheet(baran)).toBeVisible();
+});
+
 test("a new play of a project is written together from its first word", async ({ site }) => {
   const { ada, plays } = await project(site, "Birlikte");
   await ada.goto(site.url);

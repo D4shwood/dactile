@@ -230,6 +230,14 @@ pub fn close(app: &Shared) {
     app.lock().open = None;
 }
 
+/// `close`, by one going out of a play they wrote nothing in: if it was
+/// only begun, it goes.
+pub fn leave(app: &Shared) {
+    if let Some(open) = app.lock().open.take() {
+        open.leave();
+    }
+}
+
 pub fn save(app: &Shared, text: String, force: bool) -> Res<Saved> {
     let mut a = app.lock();
     let open = a.open.as_mut().ok_or("no play open")?;
@@ -1246,6 +1254,7 @@ commands! {
         rehearsal();
         open(path: String);
         close();
+        leave();
         save(text: String, force: bool);
         follow_title();
         begin(folder: Option<String>);
