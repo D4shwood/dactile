@@ -18,6 +18,7 @@ import { findPanel } from "./find";
 import { PAIRS, pairKeys } from "./pairs";
 import { readNow } from "./reader";
 import { taken } from "./shortcuts";
+import { doubledName, leadLength } from "./speaker";
 
 /// Whether a play is in the new format, by its file's name.
 export const isDakt = (path: string) => /\.dakt$/i.test(path);
@@ -466,6 +467,12 @@ const typing = EditorView.inputHandler.of((view, from, to, text) => {
   const { state } = view;
   const line = state.doc.lineAt(from);
   if (from !== line.to) return false;
+  // Enter wrote "BARAN: " already: a name typed after it is the speaker.
+  const again = doubledName(line.text, currentView(state)?.cast.map((c) => c.name) ?? []);
+  if (again) {
+    const insert = `${again}:`;
+    return edit(view, { from: line.from, to, insert }, line.from + insert.length, "input.type");
+  }
   const who = currentView(state)?.cast.find((c) => upper(c.name) === upper(line.text));
   const b = blockAt(fresh(state), from);
   if (!who || (b && !["prose", "line", "blank"].includes(b.cls))) return false;
@@ -533,7 +540,16 @@ function offers(ctx: CompletionContext): CompletionResult | null {
   const next = other(state, null, line.from);
   return {
     from: line.from,
-    options: found.map((c) => ({ label: c.name, boost: c.alias === next ? 1 : 0, apply: (view: EditorView, _c: Completion, a: number, z: number) => void edit(view, { from: a, to: z, insert: `${c.name}: ` }, a + c.name.length + 2, "input.complete") })),
+    options: found.map((c) => ({
+      label: c.name,
+      boost: c.alias === next ? 1 : 0,
+      apply: (view: EditorView, _c: Completion, a: number, z: number) => {
+        // The "NAME: " Enter wrote after the cursor is replaced, not kept.
+        const after = view.state.sliceDoc(z, view.state.doc.lineAt(z).to);
+        const end = z + leadLength(after, currentView(view.state)?.cast.map((n) => n.name) ?? []);
+        void edit(view, { from: a, to: end, insert: `${c.name}: ` }, a + c.name.length + 2, "input.complete");
+      },
+    })),
     filter: false,
   };
 }
