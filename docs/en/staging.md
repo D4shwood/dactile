@@ -39,8 +39,6 @@ Under **Characters**, **Actors' copies** builds a PDF for each actor, in `oyun-k
 | **Rehearsal** | Room for notes where the others' words were |
 | **Rehearsal light** | The first one to three words of each of the others' lines |
 
-These copies need XeLaTeX; a site has it.
-
 The cover has the actor's name, their scenes with pages, and how much they say.
 
 ## Memorizing

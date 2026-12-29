@@ -14,19 +14,15 @@ chmod +x Dactile-*-x86_64.AppImage
 ```
 
 **Windows:** Aynı sayfadaki `Dactile-…-kurulum.exe`. Kurulum istemezsen
-`…-tasinabilir.zip` dosyasını bir klasöre aç. Windows'ta Dactile şimdilik yalnızca
-bir Dactile sitesindeki oyunları açar; **Çevrimiçi** bölümünden sitenin adresiyle
-bağlanırsın. İmza sertifikamız olmadığı için Windows ilk açılışta uyarır:
+`…-tasinabilir.zip` dosyasını bir klasöre aç. İmza sertifikamız olmadığı için Windows ilk açılışta uyarır:
 **Ek bilgi › Yine de çalıştır**.
 
 **Tarayıcı:** Seni çağıran kişinin gönderdiği davet linkini aç. Kurulacak bir şey
 yok; tablet ve telefonda da çalışır.
 
-Linux'ta isteğe bağlı olanlar:
-
-- **Yazım denetimi için Türkçe Hunspell sözlüğü.** Arch'ta `paru -S hunspell-tr`.
-- **XeLaTeX** (`texlive-xetex` ve `texlive-latexextra`). Oyunun PDF'i için gerekmez;
-  oyuncu kopyaları, notlu kopyalar ve kitaplar için gerekir.
+Türkçe sözlük ve PDF'leri dizen program uygulamanın içindedir. **XeLaTeX**
+(`texlive-xetex` ve `texlive-latexextra`) yalnızca içinde kendi TeX komutları olan eski
+`.tex` oyunlar için gerekir.
 
 ## İlk açılış
 

@@ -35,4 +35,18 @@ ekle. Projedeki her oyun onlara da görünür.
 ## Masaüstünden bağlanmak
 
 **Ayarlar › Çevrimiçi › Bir siteye bağlan**. Sitedeki oyunların masaüstünde
-**Çevrimiçi** altında açılır. Bilgisayarındaki oyunlar siteye kendiliğinden gitmez.
+**Çevrimiçi** altında açılır, oradan arşivlenir.
+
+Bağlanınca Dactile bir kez sorar: oyunların siteye de kaydedilsin mi? Evet dersen
+bilgisayarındaki `.dakt` oyunlar siteye, sitedekiler bilgisayarına gelir ve değiştikçe
+birbirini izler. Siteyi yöneten kişi onları okuyabilir. **Şimdi değil** dersen hiçbiri
+gitmez; istediğin an **Çevrimiçi**'nden açar ya da durdurursun. Tek bir oyunu dışarıda
+bırakmak için listede ona sağ tıkla: **Yalnızca bu
+bilgisayarda**.
+
+İnternet yokken yaz: dönünce iki yerde yazılanlar birleşir. Aynı satır iki yerde
+değiştiyse Dactile ikisini yan yana gösterir, sen seçersin; önceki iki hâl de geçmişte
+kalır.
+
+Arşivdeki **Kalıcı sil** bu bilgisayardaki ve sitedeki kopyayı siler. Başka bir
+bilgisayarında kalan kopya orada durur, siteye yeniden gitmez.

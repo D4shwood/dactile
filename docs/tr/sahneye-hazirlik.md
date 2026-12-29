@@ -39,8 +39,6 @@ Oyuncu adları oyunun PDF'inde asla görünmez.
 | **Prova** | Ötekilerin sözleri yerine not alacak boşluk |
 | **Hafif prova** | Ötekilerin her repliğinin ilk bir iki üç kelimesi |
 
-Bu kopyalar XeLaTeX ister; sitede hazırdır.
-
 Kapakta oyuncunun adı, sahneleri ve sayfaları ile ne kadar konuştuğu yazar.
 
 ## Ezber

@@ -31,7 +31,8 @@ BARAN: (shivering) The wind did, and brought the snow in.
   by several people, with notes in its margin.
 - **Brings plays in.** From Word, PDF, scanned pages, Markdown or text, and whole volumes.
 - **Keeps them safe.** It saves by itself, keeps earlier versions, and archives instead of
-  deleting.
+  deleting. Linked to a site, it keeps your plays there too, and puts together what was
+  written in two places.
 
 ![The board](docs/board.png)
 
@@ -40,14 +41,14 @@ BARAN: (shivering) The wind did, and brought the snow in.
 From [Releases](https://github.com/D4shwood/dactile/releases):
 
 - **Linux:** `Dactile-…-x86_64.AppImage`. Make it executable (`chmod +x`) and open it.
-- **Windows:** `Dactile-…-kurulum.exe`, or the `…-tasinabilir.zip` to install nothing. For
-  now it opens the plays of a Dactile site only, not files on the computer. It isn't signed,
-  so Windows warns: **More info › Run anyway**.
+- **Windows:** `Dactile-…-kurulum.exe`, or the `…-tasinabilir.zip` to install nothing. It
+  isn't signed, so Windows warns: **More info › Run anyway**.
 - **Browser:** through an invitation to a Dactile site. Running one of your own is in
   [docs/web.md](docs/web.md) (in Turkish).
 
-Spell checking in Turkish wants the Hunspell dictionary `tr_TR`. Actors' copies, copies
-with notes and books want XeLaTeX (`texlive-xetex`, `texlive-latexextra`).
+Nothing else is needed: the Turkish dictionary and what sets the PDFs are inside. XeLaTeX
+(`texlive-xetex`, `texlive-latexextra`) is only for old `.tex` plays with TeX of their own
+in them.
 
 ## The guide
 

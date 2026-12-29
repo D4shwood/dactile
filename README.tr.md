@@ -30,7 +30,8 @@ BARAN: (üşüyerek) Rüzgâr açtı, kar getirdi.
 - **Paylaşır.** Bir Dactile sitesinde oyun adla ya da linkle paylaşılır; birkaç kişi canlı
   okur, yazar, kenarına not düşer.
 - **İçe aktarır.** Word, PDF, taranmış sayfa, Markdown, düz metin ve ciltler dolusu oyun.
-- **Korur.** Kendiliğinden kaydeder, eski hâlleri saklar, silmek yerine arşivler.
+- **Korur.** Kendiliğinden kaydeder, eski hâlleri saklar, silmek yerine arşivler. Bir siteye
+  bağlıysa oyunlarını orada da tutar, iki yerde yazılanı birleştirir.
 
 ![Pano](docs/board.png)
 
@@ -39,14 +40,14 @@ BARAN: (üşüyerek) Rüzgâr açtı, kar getirdi.
 [Releases](https://github.com/D4shwood/dactile/releases) sayfasından:
 
 - **Linux:** `Dactile-…-x86_64.AppImage`. Çalıştırılabilir yap (`chmod +x`), aç.
-- **Windows:** `Dactile-…-kurulum.exe` ya da kurulumsuz `…-tasinabilir.zip`. Şimdilik
-  yalnızca bir Dactile sitesindeki oyunları açar, bilgisayardaki dosyaları değil. İmzasız
+- **Windows:** `Dactile-…-kurulum.exe` ya da kurulumsuz `…-tasinabilir.zip`. İmzasız
   olduğu için Windows uyarır: **Ek bilgi › Yine de çalıştır**.
 - **Tarayıcı:** Bir Dactile sitesine davetle. Kendi siteni kurmak için
   [docs/web.md](docs/web.md).
 
-Türkçe yazım denetimi Hunspell'in `tr_TR` sözlüğünü ister. Oyuncu kopyaları, notlu
-kopyalar ve kitaplar XeLaTeX ister (`texlive-xetex`, `texlive-latexextra`).
+Başka bir şey gerekmez: Türkçe sözlük de PDF'leri dizen de içinde. XeLaTeX
+(`texlive-xetex`, `texlive-latexextra`) yalnızca içinde kendi TeX'i olan eski `.tex`
+oyunlar içindir.
 
 ## Kılavuz
 

@@ -72,7 +72,7 @@ into one too, by choosing several.
 
 The book's PDF has a cover, the contents and every play, named `<book>-kitap.pdf`.
 Right click the book for it. Books and the plays in them are in the old `.tex` format for
-now, and their PDFs need XeLaTeX.
+now.
 
 ## The cast list
 

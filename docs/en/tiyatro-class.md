@@ -4,7 +4,7 @@
 > is for old `.tex` plays, and for those who use the class in TeX files of their own.
 
 tiyatro is the class that sets plays with XeLaTeX. Dactile carries it inside itself and
-uses it for actors' copies, copies with notes and books. To use it on its own, put the
+uses it on a site, and for plays with TeX that Typst has no word for. To use it on its own, put the
 three files in [tex/](../../tex/) (`tiyatro.cls` and two `.sty`) beside the play.
 
 ## The shape of a play

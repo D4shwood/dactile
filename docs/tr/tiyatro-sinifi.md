@@ -3,8 +3,8 @@
 > Yeni oyunlar böyle yazılmaz: onların yazımı [Yazmak](yazmak.md) sayfasındadır. Bu
 > sayfa eski `.tex` oyunlar ve sınıfı kendi TeX dosyasında kullananlar içindir.
 
-tiyatro, oyunları XeLaTeX ile dizen sınıftır. Dactile onu içinde taşır ve oyuncu
-kopyaları, notlu kopyalar ve kitaplar için kullanır. Kendi başına kullanmak için
+tiyatro, oyunları XeLaTeX ile dizen sınıftır. Dactile onu içinde taşır;
+sitede ve Typst'in karşılığını bilmediği TeX'i olan oyunlarda kullanır. Kendi başına kullanmak için
 [tex/](../../tex/) içindeki üç dosyayı (`tiyatro.cls` ve iki `.sty`) oyunun yanına koy.
 
 ## Bir oyunun iskeleti

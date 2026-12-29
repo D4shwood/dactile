@@ -14,18 +14,15 @@ chmod +x Dactile-*-x86_64.AppImage
 ```
 
 **Windows:** `Dactile-…-kurulum.exe` on the same page. To install nothing, unpack
-`…-tasinabilir.zip` into a folder. On Windows, Dactile opens only the plays of a
-Dactile site for now; link to it with its address under **Online**. We have no
+`…-tasinabilir.zip` into a folder. We have no
 signing certificate, so Windows warns the first time: **More info › Run anyway**.
 
 **Browser:** open the invitation link you were sent. There is nothing to install, and it
 works on tablets and phones.
 
-Optional, on Linux:
-
-- **A Turkish Hunspell dictionary for spell checking.** On Arch, `paru -S hunspell-tr`.
-- **XeLaTeX** (`texlive-xetex` and `texlive-latexextra`). The play's PDF doesn't need it;
-  actors' copies, copies with notes and books do.
+The Turkish dictionary and what sets the PDFs are inside the app. **XeLaTeX**
+(`texlive-xetex` and `texlive-latexextra`) is needed only by old `.tex` plays with TeX
+commands of their own in them.
 
 ## The first run
 

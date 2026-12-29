@@ -72,8 +72,7 @@ Kitap, Dactile'ın başlangıç ekranında ağaç gibi görünür. Var olan oyun
 çoklu seçimle bir kitapta toplayabilirsin.
 
 Kitabın PDF'i kapak, içindekiler ve bütün oyunlardan oluşur, adı `<kitap>-kitap.pdf`
-olur: kitaba sağ tıkla. Kitaplar ve içindeki oyunlar şimdilik eski `.tex` biçimindedir ve
-PDF'leri XeLaTeX ister.
+olur: kitaba sağ tıkla. Kitaplar ve içindeki oyunlar şimdilik eski `.tex` biçimindedir.
 
 ## Kişi listesi yazımı
 

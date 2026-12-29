@@ -9,7 +9,7 @@ Tab'a bas. Adla iki nokta satırın başında olmalı.
 
 | Ne oluyor | Ne yapmalı |
 |---|---|
-| Oyuncu kopyası, notlu kopya ya da kitap çıkmıyor | Bunlar XeLaTeX ister: `texlive-xetex` ve `texlive-latexextra` kur |
+| Eski bir `.tex` oyun XeLaTeX istiyor | İçinde kendi TeX komutları vardır: oyunu yeni biçime çevir ya da `texlive-xetex` ve `texlive-latexextra` kur |
 | Eski bir `.tex` oyunda hata | Hatanın gösterdiği satıra bak ya da oyunu yeni biçime çevir |
 | PDF'te boş kalan harfler | Metinde bozuk karakter (`�`) kalmıştır, çoğunlukla içe aktarmadan; harfi metinde düzelt |
 
@@ -24,13 +24,21 @@ Listenin altındaki **Arşiv**'e, sonra Ayarlar'daki oyunlar klasörüne bak.
 
 ## Eski bir hâline dönmek
 
-Eski hâller `~/.local/share/dactile/history` altında, oyunun adını taşıyan klasördedir.
-Yalnızca metni tutarlar; notlar ve pano oyunun kendi dosyasındadır.
+Eski hâller `~/.local/share/dactile/history` (Windows'ta `%APPDATA%\dactile\history`)
+altında, oyunun adını taşıyan klasördedir. `.dakt` olanlar oyunun tamamıdır, notları ve
+panosuyla. 2.1'den önce saklananlar yalnızca metindir.
 
 ## Yazım denetimi çalışmıyor
 
-`tr_TR.aff` ve `tr_TR.dic` dosyaları `~/.local/share/hunspell` ya da
-`/usr/share/hunspell` altında olmalı.
+Uygulama açılınca sözlüğün yüklenmesi birkaç saniye sürer. Yalnızca Türkçe oyunlar
+denetlenir. Kendi sözlüğünü kullanmak için `tr_TR.aff` ve `tr_TR.dic` dosyalarını
+`~/.local/share/hunspell` altına koy.
+
+## Oyun siteye gitmiyor
+
+Oyunun yanındaki söze bak. "Bekliyor": site şu an yanıt vermiyor, sonra yeniden denenir.
+"Eski biçimde, eşlenmiyor": oyunu yeni biçime çevir. "İkinci kopya": aynı oyunun iki
+dosyası var, yalnızca biri eşlenir.
 
 ## Taranmış PDF kötü okunuyor
 

@@ -34,4 +34,17 @@ members. Every play in it is there for them too.
 ## Linking the desktop
 
 **Settings › Online › Link to a site**. Your plays on the site open on the desktop under
-**Online**. Plays on your computer don't go to the site by themselves.
+**Online**, and are archived from there.
+
+Once linked, Dactile asks: keep your plays on the site too? If you say yes, the `.dakt`
+plays on your computer go to the site, those on the site come to your computer, and each
+follows the other as it changes. Whoever runs the site can read them. With **Not now** none
+go; turn it on or off whenever you like under **Online**. To leave one play out, right click it in
+the list: **On this computer alone**.
+
+Write without a connection: when it is back, what was written in both places is put
+together. Where one line changed in both, Dactile shows the two side by side and you
+choose; both earlier states stay in the history.
+
+**Erase**, in the archive, erases the copy here and the one on the site. A copy
+left on another computer of yours stays there, and doesn't go back to the site.
