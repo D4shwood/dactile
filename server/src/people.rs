@@ -39,6 +39,10 @@ pub struct Person {
     /// as a link they opened, or Google said so.
     #[serde(default)]
     pub checked: bool,
+    /// They opened the account themselves, from a play's link: no one
+    /// invited them by name.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub by_link: bool,
 }
 
 impl Person {
@@ -187,6 +191,7 @@ pub fn list(home: &Path) -> Vec<Person> {
                 name: if name.is_empty() { id } else { name }.to_string(),
                 checked: !mail.is_empty(),
                 mail,
+                by_link: false,
             })
         })
         .collect()
@@ -272,6 +277,7 @@ pub fn add(
         },
         mail,
         checked,
+        by_link: had.is_some_and(|p| p.by_link),
     };
     match people.iter_mut().find(|p| p.id == id) {
         Some(p) => *p = person,
@@ -553,6 +559,36 @@ pub fn accept(home: &Path, code: &str, a: Account) -> Result<Person, String> {
             "This invitation is no longer good.",
         ));
     };
+    open_account(home, a, Some(&invited), || {
+        take(home, code, |e| matches!(e, Errand::Davet { .. }))
+            .map(|_| ())
+            .ok_or_else(|| {
+                lang(
+                    "Bu davet artık geçerli değil.",
+                    "This invitation is no longer good.",
+                )
+            })
+    })
+}
+
+/// An account someone opens for themselves from a play's link, which its
+/// admin opened (`links.rs`): their address isn't known to be theirs yet.
+pub fn open_by_link(
+    home: &Path,
+    a: Account,
+    may: impl FnOnce() -> Result<(), String>,
+) -> Result<Person, String> {
+    open_account(home, a, None, may)
+}
+
+/// The account `a`, made if all of it is in order and `may` still says so.
+/// `invited`: the address an invitation went to; none, from a link.
+fn open_account(
+    home: &Path,
+    a: Account,
+    invited: Option<&str>,
+    may: impl FnOnce() -> Result<(), String>,
+) -> Result<Person, String> {
     if !valid_id(a.id) {
         return Err(lang(
             "Kullanıcı adı küçük harf, rakam ve tireden oluşur; en çok 32 karakter.",
@@ -570,7 +606,7 @@ pub fn accept(home: &Path, code: &str, a: Account) -> Result<Person, String> {
         Some(g) => (address(g)?, true),
         None => {
             let m = address(a.mail)?;
-            let checked = m == invited;
+            let checked = Some(m.as_str()) == invited;
             (m, checked)
         }
     };
@@ -582,12 +618,7 @@ pub fn accept(home: &Path, code: &str, a: Account) -> Result<Person, String> {
         }
         None => {}
     }
-    take(home, code, |e| matches!(e, Errand::Davet { .. })).ok_or_else(|| {
-        lang(
-            "Bu davet artık geçerli değil.",
-            "This invitation is no longer good.",
-        )
-    })?;
+    may()?;
     let name = clean_name(a.name);
     let person = Person {
         id: a.id.to_string(),
@@ -599,6 +630,7 @@ pub fn accept(home: &Path, code: &str, a: Account) -> Result<Person, String> {
         },
         mail,
         checked,
+        by_link: invited.is_none(),
     };
     let mut people = people;
     people.push(person.clone());

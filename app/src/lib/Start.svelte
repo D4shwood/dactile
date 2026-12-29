@@ -5,7 +5,7 @@
   import { untrack } from "svelte";
   import { ask, notify, type Where } from "./asking.svelte";
   import { onScreen } from "./pointer";
-  import { api, type Door, type Files, type Home, type Look, type PlayCard, type Preview, type Shown } from "./api";
+  import { api, onlyReads, type Door, type Files, type Home, type Look, type PlayCard, type Preview, type Shown } from "./api";
   import FileList from "./FileList.svelte";
   import Import from "./Import.svelte";
   import SettingsPage from "./SettingsPage.svelte";
@@ -72,14 +72,30 @@
   /// The list's tab: the plays written here, those imported, or a
   /// project's (`p:` and its id, on the web).
   let shelf = $state<string>("mine");
-  const projects = $derived(home.projects ?? []);
+  /// Those started as projects; a play shared by itself is a play: its
+  /// owner's stays among their own, the others' have a place.
+  const all = $derived(home.projects ?? []);
+  const projects = $derived(all.filter((p) => !p.single));
+  const mineShared = $derived(all.filter((p) => p.single && p.role === "admin").flatMap((p) => p.plays));
+  const withMe = $derived(all.filter((p) => p.single && p.role !== "admin").flatMap((p) => p.plays));
+  /// One's own plays, the shared ones where their dates put them; a draft
+  /// stays under its play.
+  const own = $derived.by(() => {
+    const out = [...home.plays];
+    for (const p of mineShared) {
+      const at = out.findIndex((x) => !x.depth && (x.modified ?? 0) < (p.modified ?? 0));
+      out.splice(at < 0 ? out.length : at, 0, p);
+    }
+    return out;
+  });
   const project = $derived(projects.find((p) => "p:" + p.id === shelf) ?? null);
-  /// A reader of the open tab's project: they read its plays, nothing more.
-  const reader = $derived(project?.role === "reader");
-  const importedCount = $derived(home.plays.filter((p) => p.imported).length);
-  const everyPlay = $derived([...home.plays, ...projects.flatMap((p) => p.plays)]);
+  const projectOf = (p: PlayCard) => all.find((x) => x.plays.includes(p)) ?? null;
+  /// One who only reads the open tab's project, or the chosen play.
+  const reader = $derived(onlyReads(project ? project.role : chosen && projectOf(chosen)?.role));
+  const importedCount = $derived(own.filter((p) => p.imported).length);
+  const everyPlay = $derived([...home.plays, ...all.flatMap((p) => p.plays)]);
   const plays = $derived(
-    (project ? project.plays : home.plays.filter((p) => p.imported === (shelf === "imported"))).filter((p) =>
+    (project ? project.plays : shelf === "shared" ? withMe : own.filter((p) => p.imported === (shelf === "imported"))).filter((p) =>
       (p.title + " " + p.author + " " + p.path).toLocaleLowerCase("tr").includes(filter.toLocaleLowerCase("tr")),
     ),
   );
@@ -88,7 +104,8 @@
   const ROLE: Record<string, [string, string]> = {
     admin: ["yönetici", "admin"],
     writer: ["yazar", "writer"],
-    reader: ["okur", "reader"],
+    reader: ["not bırakır", "leaves notes"],
+    viewer: ["okur", "reads"],
   };
   // ------------------------------------------------------------ the desk
 
@@ -99,7 +116,6 @@
     const more = everyPlay.filter((p) => !got.includes(p)).sort((a, b) => (b.modified ?? 0) - (a.modified ?? 0));
     return [...got, ...more].slice(0, 4);
   });
-  const projectOf = (p: PlayCard) => projects.find((x) => x.plays.includes(p)) ?? null;
   /// A play and its drafts to the other tab, and the list after it.
   async function moveShelf(p: PlayCard) {
     try {
@@ -361,10 +377,10 @@
     if (wanted) {
       want = null;
       const theirs = projects.find((x) => x.plays.includes(wanted));
-      shelf = theirs ? "p:" + theirs.id : wanted.imported ? "imported" : "mine";
+      shelf = theirs ? "p:" + theirs.id : withMe.includes(wanted) ? "shared" : wanted.imported ? "imported" : "mine";
       choose(wanted);
     }
-    if (shelf.startsWith("p:") && !project) shelf = "mine";
+    if ((shelf.startsWith("p:") && !project) || (shelf === "shared" && !withMe.length)) shelf = "mine";
     if (chosen && !everyPlay.some((p) => p.path === chosen!.path)) chosen = null;
     if (chosen && !plays.some((p) => p.path === chosen!.path)) chosen = null;
     if (!chosen && plays.length) choose(plays[0]);
@@ -407,7 +423,7 @@
     {/if}
     {#if section === "home"}
       {#if error}<p class="error">{error}</p>{/if}
-      {#if !everyPlay.length && !projects.length}
+      {#if !everyPlay.length && !all.length}
         <FirstTime
           {tr}
           rehearse={home.settings.rehearsed ? null : () => void rehearse()}
@@ -419,16 +435,18 @@
         {tr}
         last={filter ? null : (recentPlays[0] ?? null)}
         plays={plays.filter((p) => filter || p !== recentPlays[0])}
-        reads={(p) => projectOf(p)?.role === "reader"}
+        reads={(p) => onlyReads(projectOf(p)?.role)}
+        shared={(p) => mineShared.includes(p)}
         {open}
         menu={rightClick}
       >
         {#snippet shelves()}
-          {#if projects.length || importedCount || everyPlay.length > 8}
+          {#if projects.length || withMe.length || importedCount || everyPlay.length > 8}
             <div class="which">
-              {#if projects.length || importedCount}
+              {#if projects.length || withMe.length || importedCount}
                 <button aria-pressed={shelf === "mine"} onclick={() => (shelf = "mine")}>{l("Oyunlarım", "My plays")}</button>
                 {#if importedCount}<button aria-pressed={shelf === "imported"} onclick={() => (shelf = "imported")}>{l("İçe aktarılanlar", "Imported")}</button>{/if}
+                {#if withMe.length}<button aria-pressed={shelf === "shared"} onclick={() => (shelf = "shared")}>{l("Benimle paylaşılanlar", "Shared with me")}</button>{/if}
                 {#each projects as pr (pr.id)}
                   <button aria-pressed={shelf === "p:" + pr.id} onclick={() => (shelf = "p:" + pr.id)}>{pr.name}</button>
                 {/each}
@@ -445,8 +463,8 @@
           {#if ocr}{l(`OCR ${ocr[0]}/${ocr[1]} sayfa`, `OCR ${ocr[0]}/${ocr[1]} pages`)} <button onclick={() => api.importStop()}>{l("Durdur", "Stop")}</button>{/if}
         </p>
       {/if}
-      <div class={["more", { few: !everyPlay.length && !projects.length }]}>
-        {#if everyPlay.length || projects.length}
+      <div class={["more", { few: !everyPlay.length && !all.length }]}>
+        {#if everyPlay.length || all.length}
           <button class="first" onclick={() => void begin()}>{l("Yeni bir oyuna başla", "Start a new play")}</button>
           <button onclick={importFile} title=".docx .odt .pdf .md .txt">{l("İçe aktar", "Import")}</button>
         {/if}
@@ -491,11 +509,16 @@
           {/if}
           <div class="shelves" role="tablist">
             <button role="tab" aria-selected={shelf === "mine"} class={{ on: shelf === "mine" }} onclick={() => (shelf = "mine")}>
-              {l("Oyunlarım", "My plays")} <small>{home.plays.length - importedCount}</small>
+              {l("Oyunlarım", "My plays")} <small>{own.length - importedCount}</small>
             </button>
             <button role="tab" aria-selected={shelf === "imported"} class={{ on: shelf === "imported" }} onclick={() => (shelf = "imported")}>
               {l("İçe aktarılanlar", "Imported")} <small>{importedCount}</small>
             </button>
+            {#if withMe.length}
+              <button role="tab" aria-selected={shelf === "shared"} class={{ on: shelf === "shared" }} onclick={() => (shelf = "shared")}>
+                {l("Benimle paylaşılanlar", "Shared with me")} <small>{withMe.length}</small>
+              </button>
+            {/if}
             {#each projects as p (p.id)}
               <button role="tab" aria-selected={shelf === "p:" + p.id} class={{ on: shelf === "p:" + p.id }} onclick={() => (shelf = "p:" + p.id)}>
                 {p.name} <small>{p.plays.length}</small>
@@ -546,7 +569,7 @@
               {#if p.lead.length}
                 <span class="lead" aria-hidden="true">{#each p.lead as cell}<i class={cell}></i>{/each}</span>
               {/if}
-              <span class="t">{p.title}{#if p.draft}<em> · {p.draft}</em>{/if}{#if p.book}<em> · {l("kitap", "book")}</em>{/if}</span>
+              <span class="t">{p.title}{#if p.draft}<em> · {p.draft}</em>{/if}{#if p.book}<em> · {l("kitap", "book")}</em>{/if}{#if mineShared.includes(p)}<em> · {l("paylaşılıyor", "shared")}</em>{/if}</span>
               <span class="m">{p.acts ? `${p.acts} ${l("perde", "acts")}` : l("Tek Perde", "One act")} · {p.scenes} {l("sahne", "scenes")} · ~{p.minutes} {l("dk", "min")}</span>
               <span class="d">{ago(p.modified)}{p.elsewhere ? " · " + l("dışarıda", "elsewhere") : ""}</span>
             </button>
@@ -572,7 +595,7 @@
             </div>
             <button class="ui-btn primary wide" onclick={() => open(chosen!.path)}>{l("Aç", "Open")}</button>
             {#if reader}
-              <p class="muted">{l("Bu projede okursun: oyunlarını okursun, değiştirmezsin.", "You are a reader in this project: you read its plays, you don't change them.")}</p>
+              <p class="muted">{l("Bu oyunu okursun, değiştirmezsin.", "You read this play, you don't change it.")}</p>
             {:else}
             <div class="tools">
               <button class="ui-btn small" onclick={() => startForm("fork")} title={l("Bu hâlinden yeni bir taslak; hangi oyundan geldiğini hatırlar", "A new draft from it as it is; it remembers where it came from")}>{l("Yeni taslak", "New draft")}</button>

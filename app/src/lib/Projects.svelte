@@ -21,7 +21,8 @@
   const ROLES: [Role, string, string][] = [
     ["admin", "yönetici", "admin"],
     ["writer", "yazar", "writer"],
-    ["reader", "okur", "reader"],
+    ["reader", "not bırakır", "leaves notes"],
+    ["viewer", "okur", "reads"],
   ];
   const roleName = (r: Role | null) => {
     const found = ROLES.find(([k]) => k === r);
@@ -30,7 +31,9 @@
 
   async function load() {
     try {
-      const [mine, people] = await Promise.all([api.projects(), api.projectPeople()]);
+      const [every, people] = await Promise.all([api.projects(), api.projectPeople()]);
+      // A play shared by itself is among the plays, with a window of its own.
+      const mine = every.filter((p) => !p.single);
       for (const p of mine) adding[p.id] ??= { who: "", role: "writer" };
       [all, everyone] = [mine, people];
     } catch (e) {
@@ -56,13 +59,14 @@
       name = "";
     });
 
+  /// To offer: those worked with already. Anyone else is typed in.
   const outside = (p: Project) => everyone.filter((x) => !p.members.some((m) => m.id === x.id));
 
   const putIn = (p: Project) =>
     act(async () => {
       const a = adding[p.id];
-      if (!a?.who) return;
-      await api.projectMember(p.id, a.who, a.role);
+      if (!a?.who.trim()) return;
+      await api.projectMember(p.id, a.who.trim(), a.role);
       adding[p.id] = { who: "", role: "writer" };
     });
 
@@ -82,8 +86,8 @@
   <h1>{l("Projeler", "Projects")}</h1>
   <p class="muted">
     {l(
-      "Bir projenin oyunlarını üyeleri görür: yazarlar yazar, okurlar okur ve not düşer. Projeyi açan yöneticisidir; üyeleri ve rollerini o belirler.",
-      "A project's plays are its members': writers write them, readers read them and add notes. Whoever starts it is its admin, who says who is in and as what.",
+      "Bir projenin oyunlarını üyeleri görür: yazarlar yazar, okurlar okur, not bırakanlar okuyup not düşer. Projeyi açan yöneticisidir; üyeleri ve rollerini o belirler.",
+      "A project's plays are its members': writers write them, readers read them, those who leave notes read and add notes. Whoever starts it is its admin, who says who is in and as what.",
     )}
   </p>
 
@@ -178,7 +182,7 @@
 
       {#if admin}
         {const a = $derived(adding[p.id])}
-        {#if a && outside(p).length}
+        {#if a}
           <form
             class="add"
             onsubmit={(e) => {
@@ -186,17 +190,13 @@
               void putIn(p);
             }}
           >
-            <select bind:value={a.who} aria-label={l("Kişi", "Person")}>
-              <option value="">{l("Kişi seç…", "Choose someone…")}</option>
-              {#each outside(p) as x (x.id)}<option value={x.id}>{x.name} · {x.id}</option>{/each}
-            </select>
+            <input bind:value={a.who} list="known-{p.id}" autocapitalize="none" spellcheck="false" placeholder={l("Kullanıcı adı ya da e-posta", "User name or e-mail")} aria-label={l("Kişi", "Person")} />
+            <datalist id="known-{p.id}">{#each outside(p) as x (x.id)}<option value={x.id}>{x.name}</option>{/each}</datalist>
             <select bind:value={a.role} aria-label={l("Rol", "Role")}>
               {#each ROLES as [k, t, e]}<option value={k}>{l(t, e)}</option>{/each}
             </select>
-            <button class="primary" disabled={!a.who}>{l("Ekle", "Add")}</button>
+            <button class="primary" disabled={!a.who.trim()}>{l("Ekle", "Add")}</button>
           </form>
-        {:else}
-          <p class="muted">{l("Sitedeki herkes bu projede.", "Everyone on the site is in it.")}</p>
         {/if}
       {/if}
 

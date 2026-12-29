@@ -7,7 +7,7 @@
 
 /// The site's API this interface speaks (server/src/lib.rs, `API`): a site
 /// that says another one isn't opened from a desktop until it is updated.
-export const API = 1;
+export const API = 2;
 
 /// One request to the site: the answer's body, or the command's error (a
 /// string) thrown. A request the site no longer lets in throws `SignedOut`.
@@ -38,6 +38,9 @@ const ROUTES: Record<string, (a: Args) => ["GET" | "POST", string, unknown?]> = 
   project_mode: (a) => ["POST", `/api/projects/${id(a)}/mode`, { mode: a.mode }],
   project_rename: (a) => ["POST", `/api/projects/${id(a)}/name`, { name: a.name }],
   project_leave: (a) => ["POST", `/api/projects/${id(a)}/leave`, {}],
+  sharing: (a) => ["GET", `/api/paylas?path=${encodeURIComponent(a.path)}`],
+  share_start: (a) => ["POST", "/api/paylas", { path: a.path }],
+  share_link: (a) => ["POST", "/api/paylas/link", { path: a.path, role: a.role, notes: a.notes, fresh: a.fresh }],
   account: () => ["GET", "/api/hesap"],
   account_name: (a) => ["POST", "/api/hesap", { name: a.name }],
   account_password: (a) => ["POST", "/api/hesap/parola", { old: a.old, new: a.new }],

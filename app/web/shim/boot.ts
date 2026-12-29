@@ -35,6 +35,9 @@ function askPassword(wrong = false) {
 /// the page a desktop opens to be linked. They open the door's page whether or not this browser is signed in.
 const DOOR = /^\/(davet|parola|giris|dogrula)(\/[0-9a-f]+)?$|^\/cihaz\/[A-Za-z0-9-]+$/;
 
+/// A play's link, for whoever has it (web/link/).
+const LINK = /^\/p\/([0-9a-f]+)$/;
+
 const door = fetch("/api/door")
   .then((r) => r.json())
   .catch(() => null);
@@ -45,7 +48,7 @@ const door = fetch("/api/door")
 void door.then((d) => {
   if (d?.stage !== "pbe") return;
   const mark = document.createElement("div");
-  mark.textContent = "DENEME SİTESİ · yazdıkların silinebilir";
+  mark.textContent = "DENEME SİTESİ";
   mark.setAttribute("role", "note");
   mark.style.cssText =
     "position:fixed;bottom:30px;left:50%;transform:translateX(-50%);z-index:99999;pointer-events:none;" +
@@ -64,5 +67,15 @@ async function ask() {
 
 window.addEventListener("dactile-signed-out", () => void ask());
 
-if (!DOOR.test(location.pathname) && (await signedIn())) await import("../../src/main");
-else await ask();
+/// The link one was reading by, gone to Google to sign in: back to it.
+const reading = sessionStorage.getItem("dactile-link");
+
+const link = location.pathname.match(LINK)?.[1];
+if (link) {
+  const { open } = await import("../link/main");
+  open(link, { google: (await door)?.google === true });
+} else if (!DOOR.test(location.pathname) && (await signedIn())) {
+  sessionStorage.removeItem("dactile-link");
+  if (reading) location.replace(`/p/${reading}`);
+  else await import("../../src/main");
+} else await ask();

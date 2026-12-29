@@ -40,6 +40,9 @@ const DESKTOP: &[&str] = &[
     "project_mode",
     "project_rename",
     "project_leave",
+    "sharing",
+    "share_start",
+    "share_link",
 ];
 
 #[test]

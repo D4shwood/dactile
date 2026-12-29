@@ -68,6 +68,8 @@ pub struct Roots {
     pub own: PathBuf,
     /// A project's plays, canonical, and whether they may write there.
     pub shared: Vec<(PathBuf, bool)>,
+    /// Of those, the ones they only look at: no notes there either.
+    pub looks: Vec<PathBuf>,
 }
 
 impl Roots {
@@ -75,7 +77,13 @@ impl Roots {
         Roots {
             own,
             shared: Vec::new(),
+            looks: Vec::new(),
         }
+    }
+
+    /// Whether they may leave a note at a file known to be in one of them.
+    pub fn notes_at(&self, p: &Path) -> bool {
+        !self.looks.iter().any(|dir| p.starts_with(dir))
     }
 
     /// `p` if it is in one of the folders, and whether it may be written.
@@ -203,14 +211,16 @@ fn only_reads() -> String {
 
 /// A command's arguments, checked before it runs: paths stay in the
 /// folders, names stay names, the plays' folder is the server's to say,
-/// and nothing is written where the person may only read. `open_reads`:
-/// the open play is in such a folder.
-pub fn check(roots: &Roots, name: &str, args: &Value, open_reads: bool) -> Result<(), String> {
+/// and nothing is written where the person may only read. `open`: the play
+/// they have open.
+pub fn check(roots: &Roots, name: &str, args: &Value, open: Option<&Path>) -> Result<(), String> {
+    let open_reads = open.is_some_and(|p| !roots.writes_at(p));
+    let open_looks = open.is_some_and(|p| !roots.notes_at(p));
     if name == "set_setting" && args.get("key").and_then(Value::as_str) == Some("plays_dir") {
         return Err(refused());
     }
     let writes = WRITES.contains(&name);
-    if writes && open_reads && !NOTE_WRITES.contains(&name) {
+    if writes && open_reads && (open_looks || !NOTE_WRITES.contains(&name)) {
         return Err(only_reads());
     }
     let Some(args) = args.as_object() else {
@@ -286,7 +296,7 @@ mod tests {
     fn commands_are_checked_by_their_arguments() {
         let r = root();
         let roots = Roots::alone(r.clone());
-        let c = |name: &str, args: Value| check(&roots, name, &args, false);
+        let c = |name: &str, args: Value| check(&roots, name, &args, None);
         let play = r
             .join("plays/Kar Masalı/kar-masali.tex")
             .display()
@@ -328,44 +338,48 @@ mod tests {
         let roots = Roots {
             own: r.clone(),
             shared: vec![(writes.clone(), true), (reads.clone(), false)],
+            looks: vec![],
         };
         let s = |p: PathBuf| p.display().to_string();
         let theirs = s(reads.join("Prova/prova.tex"));
-        assert!(check(&roots, "open", &json!({"path": theirs}), false).is_ok());
-        assert!(check(&roots, "preview", &json!({"path": theirs}), false).is_ok());
-        assert!(check(&roots, "play_throw", &json!({"path": theirs}), false).is_err());
+        assert!(check(&roots, "open", &json!({"path": theirs}), None).is_ok());
+        assert!(check(&roots, "preview", &json!({"path": theirs}), None).is_ok());
+        assert!(check(&roots, "play_throw", &json!({"path": theirs}), None).is_err());
         assert!(
             check(
                 &roots,
                 "play_make",
                 &json!({"path": theirs, "file": "b.tex"}),
-                false
+                None
             )
             .is_err()
         );
+        let play = reads.join("Prova/prova.tex");
+        let there = Some(play.as_path());
         // With it open, nothing that writes at the open play.
-        assert!(check(&roots, "save", &json!({"text": "", "force": false}), true).is_err());
-        assert!(check(&roots, "build", &json!({}), true).is_err());
-        assert!(check(&roots, "view", &json!({"text": ""}), true).is_ok());
+        assert!(check(&roots, "save", &json!({"text": "", "force": false}), there).is_err());
+        assert!(check(&roots, "build", &json!({}), there).is_err());
+        assert!(check(&roots, "view", &json!({"text": ""}), there).is_ok());
+        // A reader leaves notes; one who only looks doesn't.
+        let note = json!({"text": "", "at": 0, "body": "x"});
+        assert!(check(&roots, "note_add", &note, there).is_ok());
+        let only_looks = Roots {
+            looks: vec![reads.clone()],
+            ..roots.clone()
+        };
+        assert!(check(&only_looks, "note_add", &note, there).is_err());
+        assert!(check(&only_looks, "notes_list", &json!({"text": ""}), there).is_ok());
         // New plays go where they may be written.
         assert!(
             check(
                 &roots,
                 "create",
                 &json!({"folder": s(writes.clone())}),
-                false
+                None
             )
             .is_ok()
         );
-        assert!(
-            check(
-                &roots,
-                "create",
-                &json!({"folder": s(reads.clone())}),
-                false
-            )
-            .is_err()
-        );
+        assert!(check(&roots, "create", &json!({"folder": s(reads.clone())}), None).is_err());
         assert!(!roots.writes_at(&reads.join("Prova/prova.tex")));
         assert!(roots.writes_at(&writes.join("x.tex")) && roots.writes_at(&r.join("plays/x.tex")));
         std::fs::remove_dir_all(base).unwrap();

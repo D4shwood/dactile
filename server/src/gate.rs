@@ -20,7 +20,7 @@ use crate::mail::{self, Mail};
 use crate::people::{self, Account, Errand, Person};
 use crate::projects::{self, Mode, Role};
 use crate::room::{self, Rooms};
-use crate::{COOKIE, GATE, address, fail, session};
+use crate::{COOKIE, GATE, address, fail, links, session, share};
 use axum::body::Body;
 use axum::extract::{Path as Url, Request, State};
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, Uri, header};
@@ -55,13 +55,23 @@ impl Theirs {
     }
 }
 
-impl Drop for Theirs {
-    fn drop(&mut self) {
+impl Theirs {
+    /// Stopped now, whoever is still waiting for an answer from it.
+    fn stop(&self) {
         let mut p = self.process.lock().unwrap_or_else(|e| e.into_inner());
         let _ = p.kill();
         let _ = p.wait();
     }
 }
+
+impl Drop for Theirs {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
+
+/// What someone who came by a link may keep, in megabytes.
+const BY_LINK_MB: &str = "200";
 
 pub struct Gate {
     /// Everything: `gate/` (the list, the sessions, the links) and
@@ -149,9 +159,9 @@ impl Gate {
             .port();
         let word = door::random().map_err(|e| e.to_string())?;
         let reach = serde_json::to_string(&projects::reach(&self.home, id)).unwrap_or_default();
-        let who = people::find(&self.home, id)
-            .map(|p| p.name)
-            .unwrap_or_default();
+        let person = people::find(&self.home, id);
+        let by_link = person.as_ref().is_some_and(|p| p.by_link);
+        let who = person.map(|p| p.name).unwrap_or_default();
         let mut c = std::process::Command::new(&self.server);
         c.env("DACTILE_DATA", &folder)
             .env("DACTILE_PROJECTS", reach)
@@ -169,6 +179,10 @@ impl Gate {
             // Held open for as long as the gate lives: the server leaves
             // when it closes, however the gate went.
             .stdin(std::process::Stdio::piped());
+        // Someone who came by a link and nobody invited gets less room.
+        if by_link {
+            c.env("DACTILE_QUOTA_MB", BY_LINK_MB);
+        }
         let process = c
             .spawn()
             .map_err(|e| format!("{}: {e}", self.server.display()))?;
@@ -211,6 +225,23 @@ impl Gate {
         self.running.lock().await.retain(|id, _| !who.contains(id));
     }
 
+    /// Shares `who`'s own `play` (`share.rs`). Their server is stopped
+    /// first and none starts until it is done: it would hold the play.
+    async fn share(
+        &self,
+        who: &str,
+        play: PathBuf,
+    ) -> Result<(projects::Project, PathBuf), String> {
+        let mut running = self.running.lock().await;
+        if let Some(t) = running.remove(who) {
+            t.stop();
+        }
+        let (home, who) = (self.home.clone(), who.to_string());
+        tokio::task::spawn_blocking(move || share::start(&home, &who, &play))
+            .await
+            .map_err(|e| e.to_string())?
+    }
+
     /// The port of a person's server, if it runs.
     pub async fn port_of(&self, id: &str) -> Option<u16> {
         self.running.lock().await.get(id).map(|t| t.port)
@@ -250,6 +281,9 @@ pub fn router(gate: Shared, web: Option<PathBuf>) -> Router {
         .route("/projects/{id}/mode", post(project_mode))
         .route("/projects/{id}/name", post(project_rename))
         .route("/projects/{id}/leave", post(project_leave))
+        .route("/paylas", get(sharing).post(share_start))
+        .route("/paylas/link", post(share_link))
+        .route("/link/{code}/gir", post(link_enter))
         .route("/oda", get(room_join))
         .route("/oda/bilet", post(room_ticket))
         .route("/cihaz/bak/{code}", get(link_look))
@@ -272,6 +306,11 @@ pub fn router(gate: Shared, web: Option<PathBuf>) -> Router {
         .route("/cihaz", post(link_start))
         .route("/cihaz/{poll}", get(link_wait))
         .route("/oda/bilet/{ticket}", get(room_by_ticket))
+        // A play's link: all that someone with no account reaches.
+        .route("/link/{code}", get(link_info))
+        .route("/link/{code}/notlar", get(link_notes))
+        .route("/link/{code}/oda", get(link_room))
+        .route("/link/{code}/hesap", post(link_account))
         .merge(inside);
     let app = Router::new()
         .nest("/api", api)
@@ -928,6 +967,7 @@ async fn people_list(State(g): State<Shared>, Extension(me): Extension<Person>) 
             json!({
                 "id": p.id, "name": p.name, "role": p.role, "mail": p.mail,
                 "checked": p.checked, "password": people::has_password(&g.home, &p.id),
+                "by_link": p.by_link,
             })
         })
         .collect();
@@ -1547,16 +1587,15 @@ fn project_json(g: &Gate, p: &projects::Project, me: &str) -> Value {
         .members
         .iter()
         .map(|(id, role)| {
-            let name = everyone
-                .iter()
-                .find(|x| &x.id == id)
-                .map_or(id.as_str(), |x| x.name.as_str());
-            json!({ "id": id, "name": name, "role": role })
+            let person = everyone.iter().find(|x| &x.id == id);
+            let name = person.map_or(id.as_str(), |x| x.name.as_str());
+            let by_link = person.is_some_and(|x| x.by_link);
+            json!({ "id": id, "name": name, "role": role, "by_link": by_link })
         })
         .collect();
     json!({
         "id": p.id, "name": p.name, "mode": p.mode,
-        "role": p.members.get(me), "members": members,
+        "role": p.members.get(me), "members": members, "single": p.single,
     })
 }
 
@@ -1575,10 +1614,13 @@ async fn project_list(State(g): State<Shared>, Extension(me): Extension<Person>)
     Json(json!(mine)).into_response()
 }
 
-/// Who can be put in a project: everyone with an account here.
-async fn project_people(State(g): State<Shared>) -> Response {
+/// Who is offered to be put in a project: those they already share one
+/// with. Who else has an account here is no one's to list.
+async fn project_people(State(g): State<Shared>, Extension(me): Extension<Person>) -> Response {
+    let known = projects::known_to(&g.home, &me.id);
     let all: Vec<Value> = people::list(&g.home)
         .iter()
+        .filter(|p| known.contains(&p.id))
         .map(|p| json!({ "id": p.id, "name": p.name }))
         .collect();
     Json(json!(all)).into_response()
@@ -1613,10 +1655,33 @@ async fn project_member(
     Url(id): Url<String>,
     Json(m): Json<Member>,
 ) -> Response {
-    let done = projects::set_member(&g.home, &id, &me.id, &m.who, m.role);
+    let mut who = m.who.trim().to_string();
+    let member = projects::find(&g.home, &id).is_some_and(|p| p.members.contains_key(&who));
+    // Someone new, as typed. Asking who has an account here, name after
+    // name, is slowed as guessing a password is.
+    if m.role.is_some() && !member {
+        let count = format!("kim:{}", me.id);
+        if g.door.waiting(&count) {
+            return too_many();
+        }
+        match projects::someone(&g.home, &who) {
+            Some(p) => who = p.id,
+            None => {
+                g.door.wrong(&count);
+                return fail(
+                    StatusCode::BAD_REQUEST,
+                    l(
+                        "Bu adla ya da adresle bir hesap bulunamadı. Hesabı yoksa ona link gönder.",
+                        "No account with this name or address. If they have none, send them a link.",
+                    ),
+                );
+            }
+        }
+    }
+    let done = projects::set_member(&g.home, &id, &me.id, &who, m.role);
     if done.is_ok() {
         // What they reach changed: their server starts again with it.
-        g.restart(std::slice::from_ref(&m.who)).await;
+        g.restart(std::slice::from_ref(&who)).await;
         g.rooms.project_changed(&id, Some(&me.id));
     }
     project_answer(&g, done, &me.id)
@@ -1666,5 +1731,301 @@ async fn project_leave(
             Json(json!(true)).into_response()
         }
         Err(why) => fail(StatusCode::BAD_REQUEST, why),
+    }
+}
+
+// -------------------------------------------------------------- sharing
+
+/// Who a play is shared with, and its link: the link for its owner alone.
+fn sharing_json(g: &Gate, me: &Person, play: &std::path::Path) -> Value {
+    let Ok((play, project, role)) = g.rooms.find(&play.to_string_lossy(), &me.id) else {
+        return json!({ "path": play, "project": null, "link": null });
+    };
+    let link = (role == Role::Admin)
+        .then(|| links::of(&g.home, &project, &play))
+        .flatten()
+        .map(|x| {
+            json!({
+                "url": link(g, &format!("/p/{}", x.code)),
+                "role": x.role, "notes": x.notes,
+            })
+        });
+    json!({ "path": play, "project": project_json(g, &project, &me.id), "link": link })
+}
+
+async fn sharing(
+    State(g): State<Shared>,
+    Extension(me): Extension<Person>,
+    axum::extract::Query(play): axum::extract::Query<Play>,
+) -> Response {
+    Json(sharing_json(&g, &me, std::path::Path::new(&play.path))).into_response()
+}
+
+/// A play of one's own becomes a shared one; where it is now is in the
+/// answer. The page has saved and closed it.
+async fn share_start(
+    State(g): State<Shared>,
+    Extension(me): Extension<Person>,
+    Json(play): Json<Play>,
+) -> Response {
+    // Shared already: from another tab, or asked twice.
+    if g.rooms.find(&play.path, &me.id).is_ok() {
+        return Json(sharing_json(&g, &me, std::path::Path::new(&play.path))).into_response();
+    }
+    let done = match share::own_play(&g.home, &me.id, &play.path) {
+        Ok(p) => g.share(&me.id, p).await,
+        Err(e) => Err(e),
+    };
+    match done {
+        Ok((_, at)) => Json(sharing_json(&g, &me, &at)).into_response(),
+        Err(why) => fail(StatusCode::BAD_REQUEST, why),
+    }
+}
+
+#[derive(serde::Deserialize)]
+struct LinkSet {
+    path: String,
+    /// None closes it.
+    role: Option<Role>,
+    #[serde(default)]
+    notes: bool,
+    /// A new one: the old one is no longer good.
+    #[serde(default)]
+    fresh: bool,
+}
+
+async fn share_link(
+    State(g): State<Shared>,
+    Extension(me): Extension<Person>,
+    Json(s): Json<LinkSet>,
+) -> Response {
+    let (play, project, role) = match g.rooms.find(&s.path, &me.id) {
+        Ok(found) => found,
+        Err(why) => return fail(StatusCode::BAD_REQUEST, why),
+    };
+    if role != Role::Admin {
+        return fail(
+            StatusCode::FORBIDDEN,
+            l(
+                "Linki yalnızca oyunun sahibi açar.",
+                "Only the play's owner opens its link.",
+            ),
+        );
+    }
+    let set = {
+        let _one = links::one_at_a_time();
+        links::set(&g.home, &project, &play, s.role, s.notes, s.fresh)
+    };
+    match set {
+        Ok(_) => {
+            // Those in by it go, and come back if it still lets them in.
+            g.rooms.guests_out(&play);
+            Json(sharing_json(&g, &me, &play)).into_response()
+        }
+        Err(why) => fail(StatusCode::BAD_REQUEST, why),
+    }
+}
+
+/// The link `code`, for whoever has it. A wrong one counts as a wrong
+/// password does.
+#[allow(clippy::result_large_err)]
+fn by_code(
+    g: &Gate,
+    headers: &HeaderMap,
+    code: &str,
+) -> Result<(links::Link, projects::Project, PathBuf), Response> {
+    let from = address(headers);
+    if g.door.waiting(&from) {
+        return Err(too_many());
+    }
+    links::find(&g.home, code).ok_or_else(|| {
+        g.door.wrong(&from);
+        fail(
+            StatusCode::NOT_FOUND,
+            l(
+                "Bu link kapatılmış ya da değiştirilmiş. Yenisini gönderenden iste.",
+                "This link was closed or changed. Ask whoever sent it for a new one.",
+            ),
+        )
+    })
+}
+
+/// Whether one opens an account by it, and what they are with it. A
+/// project's play is only read.
+fn invites(link: &links::Link, project: &projects::Project) -> bool {
+    project.single && link.role != Role::Viewer
+}
+
+/// What the page needs before it opens the play: nobody's name.
+async fn link_info(
+    State(g): State<Shared>,
+    headers: HeaderMap,
+    Url(code): Url<String>,
+) -> Response {
+    let (link, project, play) = match by_code(&g, &headers, &code) {
+        Ok(found) => found,
+        Err(no) => return no,
+    };
+    let text = g.rooms.text_of(&play).unwrap_or_default();
+    let title = dactile::dakt::get_field(&text, "title");
+    Json(json!({
+        "title": title, "role": link.role, "notes": link.notes,
+        "invites": invites(&link, &project),
+    }))
+    .into_response()
+}
+
+/// The play's notes, where its link shows them, with no name on them.
+async fn link_notes(
+    State(g): State<Shared>,
+    headers: HeaderMap,
+    Url(code): Url<String>,
+) -> Response {
+    let (link, project, play) = match by_code(&g, &headers, &code) {
+        Ok(found) => found,
+        Err(no) => return no,
+    };
+    if !link.notes {
+        return Json(json!([])).into_response();
+    }
+    let text = g.rooms.text_of(&play).unwrap_or_default();
+    let notes = dactile::notes::Notes::load(&play).unwrap_or_default();
+    // The same person keeps the same animal, told by nothing of theirs.
+    let called = |name: &str| match name.trim() {
+        "" => String::new(),
+        name => room::animal(&format!("{} {} {name}", link.code, project.id)),
+    };
+    let shown: Vec<Value> = dactile_backend::notes::cards(&text, &notes)
+        .into_iter()
+        .filter(|c| c.state == "open" && !c.archived)
+        .map(|c| {
+            let replies: Vec<Value> = c
+                .replies
+                .iter()
+                .map(|(by, text)| json!([called(by), text]))
+                .collect();
+            json!({
+                "id": c.id, "author": called(&c.author), "text": c.text,
+                "replies": replies, "from": c.from, "to": c.to, "line": c.line,
+            })
+        })
+        .collect();
+    Json(json!(shown)).into_response()
+}
+
+/// The play's room, to read it as it is written.
+async fn link_room(
+    State(g): State<Shared>,
+    headers: HeaderMap,
+    Url(code): Url<String>,
+    ws: axum::extract::WebSocketUpgrade,
+) -> Response {
+    if !own_page(&headers) {
+        return not_from_here();
+    }
+    if let Err(no) = by_code(&g, &headers, &code) {
+        return no;
+    }
+    ws.on_upgrade(move |socket| async move {
+        // Asked again: it may have been closed on the way here.
+        if let Some((link, project, play)) = links::find(&g.home, &code) {
+            let guest = room::Guest { notes: link.notes };
+            g.rooms.look(&play, &project, guest, socket).await;
+        }
+    })
+}
+
+/// In the play, with the link's role; where it is, for the page to open.
+async fn come_in(
+    g: &Gate,
+    link: &links::Link,
+    project: &projects::Project,
+    play: &std::path::Path,
+    who: &str,
+) -> Result<Value, String> {
+    let had = project.members.get(who).copied();
+    let now = projects::let_in(&g.home, &project.id, who, link.role)?;
+    if now.members.get(who).copied() != had {
+        g.restart(&[who.to_string()]).await;
+        g.rooms.project_changed(&project.id, None);
+    }
+    Ok(json!({ "path": play }))
+}
+
+/// Someone with an account here comes in by a link.
+async fn link_enter(
+    State(g): State<Shared>,
+    Extension(me): Extension<Person>,
+    headers: HeaderMap,
+    Url(code): Url<String>,
+) -> Response {
+    let (link, project, play) = match by_code(&g, &headers, &code) {
+        Ok(found) => found,
+        Err(no) => return no,
+    };
+    // One play of a project: its members open it, the others read it here.
+    if !project.single && !project.members.contains_key(&me.id) {
+        return Json(json!({ "path": null })).into_response();
+    }
+    if !project.single {
+        return Json(json!({ "path": play })).into_response();
+    }
+    match come_in(&g, &link, &project, &play, &me.id).await {
+        Ok(at) => Json(at).into_response(),
+        Err(why) => fail(StatusCode::BAD_REQUEST, why),
+    }
+}
+
+/// An account, opened by a link that says more than reading, and in.
+async fn link_account(
+    State(g): State<Shared>,
+    headers: HeaderMap,
+    Url(code): Url<String>,
+    Json(a): Json<NewAccount>,
+) -> Response {
+    if !own_page(&headers) {
+        return not_from_here();
+    }
+    let (link, project, play) = match by_code(&g, &headers, &code) {
+        Ok(found) => found,
+        Err(no) => return no,
+    };
+    if !invites(&link, &project) {
+        return fail(
+            StatusCode::FORBIDDEN,
+            l(
+                "Bu link yalnızca okumak için.",
+                "This link is for reading only.",
+            ),
+        );
+    }
+    let home = g.home.clone();
+    let made = tokio::task::spawn_blocking(move || {
+        let _one = links::one_at_a_time();
+        let account = Account {
+            id: a.id.trim(),
+            name: &a.name,
+            mail: &a.mail,
+            password: Some(&a.password),
+            google: None,
+        };
+        people::open_by_link(&home, account, || links::count(&home, &code))
+    })
+    .await;
+    let person = match made {
+        Ok(Ok(p)) => p,
+        Ok(Err(why)) => return fail(StatusCode::BAD_REQUEST, why),
+        Err(_) => return fail(StatusCode::INTERNAL_SERVER_ERROR, "no account"),
+    };
+    let at = match come_in(&g, &link, &project, &play, &person.id).await {
+        Ok(at) => at,
+        Err(why) => return fail(StatusCode::BAD_REQUEST, why),
+    };
+    if !person.mail.is_empty() {
+        send_check(&g, &person, &person.mail.clone()).await;
+    }
+    match cookie_for(&g, &person) {
+        Some(c) => ([(header::SET_COOKIE, c)], Json(at)).into_response(),
+        None => fail(StatusCode::INTERNAL_SERVER_ERROR, "no randomness"),
     }
 }

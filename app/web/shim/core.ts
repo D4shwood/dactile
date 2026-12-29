@@ -152,8 +152,12 @@ export async function invoke<T>(cmd: string, args: Args = {}): Promise<T> {
     // Typst is built into the desktop alone.
     case "has_typst":
       return done(false);
-    case "startup":
-      return done(null);
+    // The play a link let one into (web/link/): opened as the page comes.
+    case "startup": {
+      const play = sessionStorage.getItem("dactile-open");
+      sessionStorage.removeItem("dactile-open");
+      return done(play);
+    }
     case "pick":
       return done(await upload("play", ".tex,.dakt"));
     case "pick_import":

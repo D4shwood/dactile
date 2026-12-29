@@ -11,6 +11,7 @@
     last,
     plays,
     reads,
+    shared,
     open,
     menu,
     shelves,
@@ -20,6 +21,8 @@
     plays: PlayCard[];
     /// Whether they only read this one.
     reads: (p: PlayCard) => boolean;
+    /// Their own, and shared.
+    shared: (p: PlayCard) => boolean;
     open: (path: string) => void;
     menu: (p: PlayCard, e: MouseEvent) => void;
     /// Which plays, between the first and the rest.
@@ -72,7 +75,7 @@
       <button onclick={() => open(p.path)} oncontextmenu={(e) => menu(p, e)} aria-label="{p.title}: {reads(p) ? l('Oku', 'Read') : l('Yazmaya devam', 'Keep writing')}">
         {reads(p) ? l("Oku", "Read") : l("Yazmaya devam", "Keep writing")}
       </button>
-      <span>{[left?.scene, when(p.modified)].filter(Boolean).join(", ")}</span>
+      <span>{[left?.scene, when(p.modified), shared(p) ? l("paylaşılıyor", "shared") : ""].filter(Boolean).join(", ")}</span>
     </div>
   </section>
 {/if}
@@ -80,7 +83,7 @@
 {@render shelves()}
 {#each plays as p (p.path)}
   <button class="play" data-play={p.path} style:padding-left="{p.depth * 28}px" onclick={() => open(p.path)} oncontextmenu={(e) => menu(p, e)}>
-    <b><span data-title>{p.title}</span>{#if p.draft}<em>{p.draft}</em>{/if}{#if p.book}<em>{l("kitap", "book")}</em>{/if}</b>
+    <b><span data-title>{p.title}</span>{#if p.draft}<em>{p.draft}</em>{/if}{#if p.book}<em>{l("kitap", "book")}</em>{/if}{#if shared(p)}<em>{l("paylaşılıyor", "shared")}</em>{/if}</b>
     <span class="t">{p.minutes} {l("dk", "min")}</span>
     {#if p.shape.length}{@render shape(p, Math.max(0.02, secs(p) / longest))}{/if}
     <span class="t">{when(p.modified)}</span>

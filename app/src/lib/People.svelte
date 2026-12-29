@@ -116,6 +116,7 @@
             <td class="muted">
               {p.mail}
               {#if p.mail && !p.checked}<span class="warn">({l("doğrulanmadı", "not checked")})</span>{/if}
+              {#if p.by_link}<span class="muted">{l("linkle geldi", "came by a link")}</span>{/if}
             </td>
             <td class="muted">
               {p.role === "owner" ? l("sahip", "owner") : ""}

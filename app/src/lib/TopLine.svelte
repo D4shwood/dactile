@@ -19,6 +19,8 @@
     run,
     file,
     old,
+    share,
+    sharing,
   }: {
     tr: boolean;
     /// The play's; it goes back to the plays.
@@ -38,6 +40,9 @@
     file: () => void;
     /// The play is in the old format, and may be put into the new one.
     old: boolean;
+    /// Opens who the play is shared with; none where it can't be.
+    share?: (() => void) | null;
+    sharing: boolean;
   } = $props();
 
   const l = (t: string, e: string) => (tr ? t : e);
@@ -115,6 +120,7 @@
       <button aria-pressed={side === "notes"} title="Ctrl+N" onclick={() => key("notes")}>{l("Notlar", "Notes")}{notes ? ` (${notes})` : ""}</button>
       <button aria-pressed={side === "pdf"} title="F5" onclick={() => key("build")}>PDF</button>
     {/if}
+    {#if share}<button aria-pressed={sharing} onclick={share}>{l("Paylaş", "Share")}</button>{/if}
     <button title="F6" onclick={() => key("theme")}>{dark ? l("Gündüz", "Day") : l("Gece", "Night")}</button>
   </div>
   <div class="more" bind:this={more}>

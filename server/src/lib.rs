@@ -9,10 +9,12 @@ pub mod confine;
 pub mod door;
 pub mod gate;
 pub mod google;
+pub mod links;
 pub mod mail;
 pub mod people;
 pub mod projects;
 pub mod room;
+pub mod share;
 
 use axum::body::Bytes;
 use axum::extract::{DefaultBodyLimit, Path as Url, Query, Request, State};
@@ -33,7 +35,7 @@ pub const COOKIE: &str = "dactile";
 /// or a route changes so that an older desktop would go wrong with it. The
 /// desktop's own is `API` in app/src/lib/site/commands.ts (a test keeps the
 /// two the same).
-pub const API: u32 = 1;
+pub const API: u32 = 2;
 /// The header the gate's word comes in.
 pub const GATE: &str = "x-dactile-gate";
 
@@ -96,6 +98,9 @@ impl Server {
             r.dir = dir.clone();
             let writes = r.role.writes();
             self.roots.shared.push((dir.clone(), writes));
+            if !r.role.notes() {
+                self.roots.looks.push(dir.clone());
+            }
             if writes {
                 self.ctx.lock().live.push(dir);
             } else {
@@ -124,6 +129,7 @@ impl Server {
                 json!({
                     "id": r.id, "name": r.name, "role": r.role, "mode": r.mode,
                     "folder": r.dir.display().to_string(), "plays": plays,
+                    "single": r.single,
                 })
             })
             .collect();
@@ -309,13 +315,8 @@ async fn call(
     Url(name): Url<String>,
     Json(args): Json<Value>,
 ) -> Response {
-    let open_reads = s
-        .ctx
-        .lock()
-        .open
-        .as_ref()
-        .is_some_and(|o| !s.roots.writes_at(&o.path));
-    if let Err(e) = confine::check(&s.roots, &name, &args, open_reads) {
+    let open = s.ctx.lock().open.as_ref().map(|o| o.path.clone());
+    if let Err(e) = confine::check(&s.roots, &name, &args, open.as_deref()) {
         return fail(StatusCode::FORBIDDEN, e);
     }
     let home = name == "home";

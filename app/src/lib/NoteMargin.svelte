@@ -23,6 +23,7 @@
     me = $bindable(),
     signedIn = false,
     reader = false,
+    looks = false,
     pick,
     unpick,
     set,
@@ -50,6 +51,8 @@
     signedIn?: boolean;
     /// One who only reads the play: notes and replies, and deleting their own.
     reader?: boolean;
+    /// One who leaves no notes either.
+    looks?: boolean;
     pick: (i: number) => void;
     unpick: () => void;
     set: (i: number, state: string) => void;
@@ -72,7 +75,7 @@
   let pasteFrom = $state("");
   /// The picked note's seldom used deeds show.
   let more = $state(false);
-  const mayDelete = (c: NoteCard) => !reader || (signedIn && c.author === me);
+  const mayDelete = (c: NoteCard) => !looks && (!reader || (signedIn && c.author === me));
 
   let narrow = $state(false);
   $effect(() => {
@@ -213,7 +216,7 @@
   }
   const answer = (i: number) => ((replying = i), (replyText = ""));
   const keys = (e: KeyboardEvent) =>
-    e.target === list && noteKeys(e, { shown, picked, reader, pick: choose, set, fix, fixMany, reply: answer, draft: () => (draft = draft ?? ""), back });
+    e.target === list && noteKeys(e, { shown, picked, reader, pick: choose, set, fix, fixMany, reply: (i) => looks || answer(i), draft: () => looks || (draft = draft ?? ""), back });
   async function remove(c: NoteCard, e: MouseEvent) {
     if (await ask({ title: l("Bu not silinsin mi?", "Delete this note?"), yes: l("Sil", "Delete"), no: l("Vazgeç", "Cancel"), danger: true, at: e })) set(c.i, "delete");
   }
@@ -284,7 +287,7 @@
           {#if c.fixable && c.state === "open" && !reader}
             <button class="ui-btn small primary" onclick={() => fix(c.i)}>{l("Uygula", "Apply")}</button>
           {/if}
-          <button onclick={() => answer(c.i)}>{l("Cevapla", "Reply")}</button>
+          {#if !looks}<button onclick={() => answer(c.i)}>{l("Cevapla", "Reply")}</button>{/if}
           {#if !reader}
             <button onclick={() => set(c.i, c.state === "open" ? "done" : "open")}>{c.state === "open" ? l("Yapıldı", "Done") : l("Yeniden aç", "Open again")}</button>
           {/if}
@@ -366,7 +369,7 @@
     {#if fixes.length && !reader}
       <button class="all" onclick={() => fixMany(fixes.map((x) => x.i))}>{l(`Tümünü uygula (${fixes.length})`, `Apply all (${fixes.length})`)}</button>
     {/if}
-    <button title="Alt+N" onclick={() => (unpick(), (draft = draft ?? ""))}>{l("Yeni not", "New note")}</button>
+    {#if !looks}<button title="Alt+N" onclick={() => (unpick(), (draft = draft ?? ""))}>{l("Yeni not", "New note")}</button>{/if}
     {#if !reader}
       <button title={l("Bir cevaptaki numaralı maddeleri not yapar", "Makes notes of a reply's numbered items")} onclick={() => (pasting = pasting ?? "")}>{l("Yapıştır", "Paste")}</button>
       <button title={l("Olan notlar iki kez gelmez", "Notes already here don't come twice")} onclick={fromFile}>{l("Dosyadan al", "From a file")}</button>

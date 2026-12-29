@@ -38,7 +38,7 @@ export function setRoomAddress(f: (path: string) => Promise<string>) {
 export interface RoomInfo {
   epoch: string;
   mode: "turns" | "together";
-  role: "admin" | "writer" | "reader" | null;
+  role: "admin" | "writer" | "reader" | "viewer" | null;
   /// This page may write now.
   writes: boolean;
   /// Who holds the pen, in turns.

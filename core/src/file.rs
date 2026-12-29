@@ -252,6 +252,29 @@ pub const SHARED_MARK: &str = ".dactile-project";
 /// or `<project>/history/<name>-<hash>/` for a play of a shared project.
 pub fn history_dir(play: &Path) -> PathBuf {
     let full = play.canonicalize().unwrap_or_else(|_| play.to_path_buf());
+    // A play sits in a folder of its own, or a few deep, under the plays.
+    if let Some(project) = full
+        .ancestors()
+        .skip(1)
+        .take(5)
+        .find(|d| d.join(SHARED_MARK).exists())
+    {
+        return project.join("history").join(history_name(play));
+    }
+    history_under(
+        &dirs::data_dir().unwrap_or_else(|| PathBuf::from(".")),
+        play,
+    )
+}
+
+/// The same of a play of someone else's, whose data folder is `data`: the
+/// web's gate, moving it.
+pub fn history_under(data: &Path, play: &Path) -> PathBuf {
+    data.join("dactile/history").join(history_name(play))
+}
+
+fn history_name(play: &Path) -> String {
+    let full = play.canonicalize().unwrap_or_else(|_| play.to_path_buf());
     let stem = play
         .file_stem()
         .map(|s| s.to_string_lossy().to_string())
@@ -263,20 +286,7 @@ pub fn history_dir(play: &Path) -> PathBuf {
         .fold(0xcbf29ce484222325u64, |h, b| {
             (h ^ b as u64).wrapping_mul(0x100000001b3)
         });
-    let name = format!("{stem}-{:08x}", hash as u32);
-    // A play sits in a folder of its own, or a few deep, under the plays.
-    if let Some(project) = full
-        .ancestors()
-        .skip(1)
-        .take(5)
-        .find(|d| d.join(SHARED_MARK).exists())
-    {
-        return project.join("history").join(name);
-    }
-    dirs::data_dir()
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join("dactile/history")
-        .join(name)
+    format!("{stem}-{:08x}", hash as u32)
 }
 
 /// The versions kept, oldest first.

@@ -50,3 +50,14 @@ export function readNow(text: string, how: "view" | "page" = "view"): View | nul
 export function readAnew() {
   slow = 0;
 }
+
+/// A `.dakt` play's view however long it takes, for a page with no backend
+/// to ask (web/link/); null if it can't be read here at all.
+export function readSlowly(text: string): View | null {
+  if (!can) return null;
+  try {
+    return JSON.parse(call("page", JSON.stringify({ text }))) as View;
+  } catch {
+    return null;
+  }
+}

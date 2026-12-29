@@ -66,6 +66,11 @@ const PEN_AWAY: Duration = Duration::from_secs(30);
 const ALONE: Duration = Duration::from_secs(5);
 const TICK: Duration = Duration::from_millis(500);
 
+/// How a guest's id starts: no account's does.
+const GUEST: &str = "~";
+/// Those reading one play by its link at once, at the most.
+const GUESTS: usize = 60;
+
 /// The name of the shared text in the document; the page uses the same.
 pub const TEXT: &str = "play";
 
@@ -83,14 +88,30 @@ pub struct Who {
 struct Conn {
     who: Who,
     role: Role,
+    /// Someone in by the play's link, with no account: they read, are told
+    /// no one's name, and whether the notes are theirs to see.
+    guest: Option<Guest>,
     /// Their editors' ids in Yjs, for their cursors.
     clients: HashSet<ClientID>,
 }
 
+/// What a link shows someone who came by it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Guest {
+    pub notes: bool,
+}
+
 #[derive(Clone)]
 enum Out {
-    /// For everyone but `from`.
-    Data { from: u64, bytes: Arc<Vec<u8>> },
+    /// For everyone but `from`; `masked` instead, for a guest, where it has
+    /// a name in it.
+    Data {
+        from: u64,
+        bytes: Arc<Vec<u8>>,
+        masked: Option<Arc<Vec<u8>>>,
+    },
+    /// The room closes on those in by the link.
+    Closed,
     /// Who writes changed: everyone is told again.
     Info,
     /// The room closes on `who`, or on everyone.
@@ -182,6 +203,65 @@ fn colour(id: &str) -> &'static str {
         .bytes()
         .fold(0u32, |h, b| h.wrapping_mul(31).wrapping_add(b as u32));
     ALL[h as usize % ALL.len()]
+}
+
+/// What a guest is called, and calls the others: never a name of anyone's.
+/// The same one for as long as the room's document lasts, told by `seed`.
+pub fn animal(seed: &str) -> String {
+    const HOW: [&str; 16] = [
+        "Meraklı",
+        "Sessiz",
+        "Uykulu",
+        "Neşeli",
+        "Dalgın",
+        "Çevik",
+        "Sabırlı",
+        "Gezgin",
+        "Cesur",
+        "Nazik",
+        "Kıvrak",
+        "Sakin",
+        "Tatlı",
+        "Şen",
+        "Uyanık",
+        "Düşünceli",
+    ];
+    const WHAT: [&str; 24] = [
+        "Kirpi",
+        "Baykuş",
+        "Tilki",
+        "Sincap",
+        "Martı",
+        "Kaplumbağa",
+        "Karaca",
+        "Leylek",
+        "Kedi",
+        "Porsuk",
+        "Yunus",
+        "Serçe",
+        "Vaşak",
+        "Kunduz",
+        "Turna",
+        "Ahtapot",
+        "Penguen",
+        "Zürafa",
+        "Flamingo",
+        "Panda",
+        "Kanguru",
+        "Koala",
+        "Rakun",
+        "Balina",
+    ];
+    // FNV-1a.
+    let h = seed.bytes().fold(0xcbf29ce484222325u64, |h, b| {
+        (h ^ b as u64).wrapping_mul(0x100000001b3)
+    });
+    let h = (h ^ (h >> 32)) as usize;
+    format!(
+        "{} {}",
+        HOW[h % HOW.len()],
+        WHAT[h / HOW.len() % WHAT.len()]
+    )
 }
 
 fn encode(m: &Message) -> Vec<u8> {
@@ -298,8 +378,10 @@ impl Inner {
     /// What the room says to `conn`: who writes, and whether they do.
     fn info(&self, conn: u64) -> Value {
         let c = self.conns.get(&conn);
+        let guest = c.is_some_and(|c| c.guest.is_some());
+        let named = |w: &Who| self.called(w, guest);
         let mine = |w: &Option<Who>| w.as_ref().zip(c).is_some_and(|(p, c)| p.id == c.who.id);
-        let mut people: Vec<&str> = self.conns.values().map(|c| c.who.name.as_str()).collect();
+        let mut people: Vec<String> = self.conns.values().map(|c| named(&c.who)).collect();
         people.sort();
         people.dedup();
         let role = c.map(|c| c.role);
@@ -312,31 +394,62 @@ impl Inner {
             "mode": self.mode,
             "role": role,
             "writes": self.writes(conn),
-            "pen": self.pen.as_ref().map(|p| &p.name),
+            "pen": self.pen.as_ref().map(named),
             "mine": mine(&self.pen),
             "take": take,
             "people": people,
-            "alone": self.alone.and_then(|(by, _)| self.conns.get(&by)).map(|c| &c.who.name),
+            "alone": self.alone.and_then(|(by, _)| self.conns.get(&by)).map(|c| named(&c.who)),
             "alone_mine": self.alone.is_some_and(|(by, _)| by == conn),
             "saved": self.changed.is_none(),
             "gone": self.gone,
         })
     }
 
-    /// Every cursor, as one awareness message.
-    fn cursors(&self) -> Option<Vec<u8>> {
+    /// What `who` is called: to a guest, never by name.
+    fn called(&self, who: &Who, to_guest: bool) -> String {
+        if to_guest && !who.id.starts_with(GUEST) {
+            animal(&format!("{} {}", self.epoch, who.id))
+        } else {
+            who.name.clone()
+        }
+    }
+
+    /// A cursor's state as a guest gets it: where it is, and no name.
+    fn masked(&self, json: &str, by: u64) -> Arc<str> {
+        let Ok(Value::Object(state)) = serde_json::from_str(json) else {
+            return "null".into();
+        };
+        let Some(c) = self.conns.get(&by) else {
+            return "null".into();
+        };
+        let name = self.called(&c.who, true);
+        let c = colour(&name);
+        let mut out =
+            json!({ "user": { "name": name, "color": c, "colorLight": format!("{c}33") } });
+        if let Some(at) = state.get("cursor") {
+            out["cursor"] = at.clone();
+        }
+        out.to_string().into()
+    }
+
+    /// Every cursor, as one awareness message; `guest`: for one.
+    fn cursors(&self, guest: bool) -> Option<Vec<u8>> {
         if self.cursors.is_empty() {
             return None;
         }
         let clients = self
             .cursors
             .iter()
-            .map(|(id, (clock, json, _))| {
+            .map(|(id, (clock, json, by))| {
                 (
                     *id,
                     AwarenessUpdateEntry {
                         clock: *clock,
-                        json: json.clone(),
+                        json: if guest {
+                            self.masked(json, *by)
+                        } else {
+                            json.clone()
+                        },
                     },
                 )
             })
@@ -408,17 +521,28 @@ impl Room {
                 i.changed = Some(Instant::now());
                 drop(i);
                 let bytes = Arc::new(encode(&Message::Sync(SyncMessage::Update(took))));
-                self.tell(Out::Data { from: conn, bytes });
+                self.tell(Out::Data {
+                    from: conn,
+                    bytes,
+                    masked: None,
+                });
                 if was_saved {
                     self.tell(Out::Info);
                 }
                 vec![]
             }
             Message::Awareness(update) => {
-                let Some(who) = i.conns.get(&conn).map(|c| c.who.clone()) else {
+                // A guest only watches: no cursor of theirs either.
+                let Some(who) = i
+                    .conns
+                    .get(&conn)
+                    .filter(|c| c.guest.is_none())
+                    .map(|c| c.who.clone())
+                else {
                     return vec![];
                 };
                 let mut out = HashMap::new();
+                let mut masked = HashMap::new();
                 for (id, entry) in update.clients {
                     // An editor's cursor is said only by the page it is on.
                     if i.cursors.get(&id).is_some_and(|(_, _, by)| *by != conn) {
@@ -450,6 +574,13 @@ impl Room {
                             c.clients.insert(id);
                         }
                     }
+                    masked.insert(
+                        id,
+                        AwarenessUpdateEntry {
+                            clock: entry.clock,
+                            json: i.masked(&json, conn),
+                        },
+                    );
                     out.insert(
                         id,
                         AwarenessUpdateEntry {
@@ -463,11 +594,21 @@ impl Room {
                     let bytes = Arc::new(encode(&Message::Awareness(AwarenessUpdate {
                         clients: out,
                     })));
-                    self.tell(Out::Data { from: conn, bytes });
+                    let masked = Arc::new(encode(&Message::Awareness(AwarenessUpdate {
+                        clients: masked,
+                    })));
+                    self.tell(Out::Data {
+                        from: conn,
+                        bytes,
+                        masked: Some(masked),
+                    });
                 }
                 vec![]
             }
-            Message::AwarenessQuery => i.cursors().into_iter().collect(),
+            Message::AwarenessQuery => {
+                let guest = i.conns.get(&conn).is_none_or(|c| c.guest.is_some());
+                i.cursors(guest).into_iter().collect()
+            }
             Message::Custom(ASK, data) => {
                 let asked: Value = serde_json::from_slice(&data).unwrap_or_default();
                 drop(i);
@@ -479,7 +620,8 @@ impl Room {
 
     fn asked(&self, conn: u64, what: &str) -> Vec<Vec<u8>> {
         let mut i = self.inner();
-        let Some(c) = i.conns.get(&conn) else {
+        // Nothing is a guest's to ask for.
+        let Some(c) = i.conns.get(&conn).filter(|c| c.guest.is_none()) else {
             return vec![];
         };
         let (who, role) = (c.who.clone(), c.role);
@@ -561,7 +703,12 @@ impl Room {
             let bytes = Arc::new(encode(&Message::Awareness(AwarenessUpdate {
                 clients: out,
             })));
-            self.tell(Out::Data { from: conn, bytes });
+            // Only that they are gone: no name in it.
+            self.tell(Out::Data {
+                from: conn,
+                bytes,
+                masked: None,
+            });
         }
         self.tell(Out::Info);
     }
@@ -609,7 +756,8 @@ impl Room {
         let was = i.mode;
         i.mode = p.mode;
         let mut out = vec![];
-        for c in i.conns.values_mut() {
+        // Those in by a link aren't its members: the link lets them in.
+        for c in i.conns.values_mut().filter(|c| c.guest.is_none()) {
             match p.members.get(&c.who.id) {
                 Some(r) => c.role = *r,
                 None => out.push(c.who.id.clone()),
@@ -652,13 +800,16 @@ impl Room {
         mut ws: WebSocket,
         mut rx: broadcast::Receiver<Out>,
     ) {
-        let me = self.inner().conns.get(&conn).map(|c| c.who.id.clone());
+        let (me, guest) = match self.inner().conns.get(&conn) {
+            Some(c) => (Some(c.who.id.clone()), c.guest),
+            None => (None, None),
+        };
         let first = {
             let i = self.inner();
             let mut first = vec![said(INFO, i.info(conn))];
             let sv = i.doc.transact().state_vector();
             first.push(encode(&Message::Sync(SyncMessage::SyncStep1(sv))));
-            first.extend(i.cursors());
+            first.extend(i.cursors(guest.is_some()));
             first
         };
         let mut open = true;
@@ -679,7 +830,11 @@ impl Room {
                     Some(Ok(_)) => {}
                 },
                 out = rx.recv() => match out {
-                    Ok(Out::Data { from, bytes }) if from != conn => {
+                    Ok(Out::Data { from, bytes, masked }) if from != conn => {
+                        let bytes = match masked {
+                            Some(m) if guest.is_some() => m,
+                            _ => bytes,
+                        };
                         open = ws.send(Ws::Binary(bytes.to_vec().into())).await.is_ok();
                     }
                     Ok(Out::Data { .. }) => {}
@@ -693,6 +848,20 @@ impl Room {
                         open = false;
                     }
                     Ok(Out::Bye { .. }) => {}
+                    Ok(Out::Closed) if guest.is_some() => {
+                        let why = l("Bu link kapatıldı.", "This link was closed.");
+                        let _ = ws.send(Ws::Binary(said(BYE, json!({ "why": why })).into())).await;
+                        let _ = ws.send(Ws::Close(None)).await;
+                        open = false;
+                    }
+                    Ok(Out::Closed) => {}
+                    // The notes are a guest's only where the link says so,
+                    // and what is beside the text never is.
+                    Ok(Out::Notes { .. }) if guest.is_some_and(|g| !g.notes) => {}
+                    Ok(Out::Notes { .. }) if guest.is_some() => {
+                        open = ws.send(Ws::Binary(said(NOTES, json!({})).into())).await.is_ok();
+                    }
+                    Ok(Out::Beside { .. }) if guest.is_some() => {}
                     Ok(Out::Notes { id, name }) if me.as_ref() != Some(&id) => {
                         let by = json!({ "by": name });
                         open = ws.send(Ws::Binary(said(NOTES, by).into())).await.is_ok();
@@ -752,7 +921,52 @@ impl Rooms {
     /// Opens the room of `path` (or comes into the one open) for `who`, and
     /// talks with their page until it goes.
     pub async fn join(self: &Arc<Self>, path: &str, who: Who, ws: WebSocket) {
-        let (room, conn, rx) = match self.enter(path, who) {
+        let into = self
+            .find(path, &who.id)
+            .and_then(|(play, p, role)| self.enter(play, &p, role, who, None));
+        self.talk(into, ws).await;
+    }
+
+    /// Someone by the link of `play`, a project's: they read it live.
+    pub async fn look(
+        self: &Arc<Self>,
+        play: &Path,
+        project: &Project,
+        guest: Guest,
+        ws: WebSocket,
+    ) {
+        let into = (|| {
+            let play = play.canonicalize().map_err(|e| e.to_string())?;
+            let here = lock(&self.all).get(&play).map_or(0, |r| {
+                r.inner()
+                    .conns
+                    .values()
+                    .filter(|c| c.guest.is_some())
+                    .count()
+            });
+            if here >= GUESTS {
+                return Err(l(
+                    "Şu an çok kişi okuyor; biraz sonra yine dene.",
+                    "Many are reading now; try again in a while.",
+                ));
+            }
+            let id = format!("{GUEST}{}", door::random().map_err(|e| e.to_string())?);
+            let who = Who {
+                name: animal(&id),
+                id,
+            };
+            self.enter(play, project, Role::Viewer, who, Some(guest))
+        })();
+        self.talk(into, ws).await;
+    }
+
+    #[allow(clippy::type_complexity)]
+    async fn talk(
+        &self,
+        into: Result<(Arc<Room>, u64, broadcast::Receiver<Out>), String>,
+        ws: WebSocket,
+    ) {
+        let (room, conn, rx) = match into {
             Ok(r) => r,
             Err(why) => {
                 let mut ws = ws;
@@ -769,10 +983,12 @@ impl Rooms {
     #[allow(clippy::type_complexity)]
     fn enter(
         self: &Arc<Self>,
-        path: &str,
+        play: PathBuf,
+        project: &Project,
+        role: Role,
         who: Who,
+        guest: Option<Guest>,
     ) -> Result<(Arc<Room>, u64, broadcast::Receiver<Out>), String> {
-        let (play, project, role) = self.find(path, &who.id)?;
         let mut all = lock(&self.all);
         let room = match all.get(&play) {
             Some(r) => r.clone(),
@@ -815,6 +1031,7 @@ impl Rooms {
                 Conn {
                     who: who.clone(),
                     role,
+                    guest,
                     clients: HashSet::new(),
                 },
             );
@@ -848,6 +1065,21 @@ impl Rooms {
         let p = projects::find(&self.home, id);
         for r in self.of(Some(id)) {
             r.project_is(p.as_ref(), by);
+        }
+    }
+
+    /// The play's text now: its room's while it is open, or the file's.
+    pub fn text_of(&self, play: &Path) -> Option<String> {
+        match self.open(play) {
+            Some(r) => Some(r.text()),
+            None => disk::load(play).ok().map(|p| p.text),
+        }
+    }
+
+    /// The link of `play` was closed, or changed: those in by it go.
+    pub fn guests_out(&self, play: &Path) {
+        if let Some(r) = self.open(play) {
+            r.tell(Out::Closed);
         }
     }
 

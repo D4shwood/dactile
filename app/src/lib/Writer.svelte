@@ -13,6 +13,8 @@
   import { beforeClose, type Head, api, type BoardEdit, type BuildResult, type Card, type Files, type Memo, type Opened, type ScenePart, type Settings, type View } from "./api";
   import { focus, neighbours, selectShown, setCards, setDim, setFocus, type Unit } from "./focus";
   import { readAnew, readIn } from "./reader";
+  import Share from "./Share.svelte";
+  import { keepSharing, takeSharing } from "./sharing";
   import { direction, speakerAt, speakerIs, extensions, insertSnippet, typeBackslash, coverClicked, openCover, pasteText, wrapSelection, unwrapSelection, setNumbers, setSource } from "./editor";
   import { centre } from "./band";
   import { arrived } from "./opening";
@@ -248,6 +250,7 @@
     if (opened.live) {
       if (link !== "live") return link === "offline" ? l("Bağlantı koptu; yeniden bağlanıyor…", "Cut off; connecting again…") : l("Bağlanıyor…", "Connecting…");
       if (room?.gone) return l("Oyun silinmiş.", "The play was deleted.");
+      if (room?.role === "viewer") return l("Salt okunur: yazılanı canlı izliyorsun.", "Read only: you are watching it live.");
       if (room?.role === "reader") return l("Salt okunur: bu projede okursun; yazılanı canlı izliyorsun.", "Read only: you are a reader in this project, watching it live.");
       if (room?.alone && !room.alone_mine) return l(`${room.alone} sahneleri düzenliyor; bir an.`, `${room.alone} is rearranging scenes; a moment.`);
       if (room?.mode === "turns")
@@ -927,6 +930,35 @@
     close(next, to);
   }
 
+  // --------------------------------------------------------- sharing
+
+  /// Plays are shared on a site: in the browser, or from a desktop with a
+  /// site's play open.
+  let shares = $state(false);
+  void api.door().then(
+    (d) => (shares = !!d?.name && !untrack(() => opened.read_only && !opened.live)),
+    () => {},
+  );
+  let shareOpen = $state(takeSharing(untrack(() => opened.path)));
+
+  /// The play is shared for the first time: saved and closed here, moved by
+  /// the site, `then` what was asked, and opened again where it is now, live.
+  async function start(then: (path: string) => Promise<unknown>) {
+    await cover.settled();
+    if (!(await settled())) return;
+    if (dakt && !locked) await rename(true);
+    await api.close();
+    let at = opened.path;
+    try {
+      at = (await api.shareStart(at)).path;
+      await then(at);
+    } catch (e) {
+      notify({ text: String(e), warn: true });
+    }
+    keepSharing(at);
+    close(at);
+  }
+
   // ------------------------------------------------------- the rehearsal
 
   /// The play that is written together with someone new, until its end.
@@ -1237,7 +1269,12 @@
       {run}
       file={() => openBackstage("info")}
       old={!dakt && !locked && !opened.live}
+      share={shares ? () => (shareOpen = !shareOpen) : null}
+      sharing={shareOpen}
     />
+  {#if shareOpen}
+    <Share {tr} path={opened.path} old={!dakt} {start} convert={() => void intoNewFormat()} close={() => ((shareOpen = false), toPage())} />
+  {/if}
 
   {#if files?.temporary && !tempSeen}
     <Temporary
@@ -1406,6 +1443,7 @@
         bind:me={notes.me}
         signedIn={!!opened.who}
         reader={opened.reader}
+        looks={room?.role === "viewer"}
         pick={notes.pick}
         unpick={notes.unpick}
         set={notes.set}

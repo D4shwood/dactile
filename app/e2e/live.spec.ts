@@ -15,7 +15,7 @@ async function project(site: Site, how: "Sırayla" | "Birlikte") {
   const made = ada.waitForResponse((r) => r.url().endsWith("/api/projects") && r.request().method() === "POST");
   await ada.getByRole("button", { name: "Yeni proje" }).click();
   expect((await made).ok()).toBe(true);
-  await ada.getByLabel("Kişi", { exact: true }).selectOption("baran");
+  await ada.getByLabel("Kişi", { exact: true }).fill("baran");
   await ada.getByLabel("Rol", { exact: true }).selectOption("writer");
   await ada.getByRole("button", { name: "Ekle", exact: true }).click();
   await expect(ada.getByLabel("Baran Deniz: rolü")).toHaveValue("writer");

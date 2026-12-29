@@ -21,13 +21,29 @@ pub enum Role {
     /// Writes, and says who is in and how the plays are written.
     Admin,
     Writer,
-    /// Reads the plays and their PDFs; changes nothing.
+    /// Reads the plays and their PDFs, and leaves notes; changes no play.
     Reader,
+    /// Reads, and nothing else.
+    Viewer,
 }
 
 impl Role {
     pub fn writes(self) -> bool {
-        self != Role::Reader
+        matches!(self, Role::Admin | Role::Writer)
+    }
+
+    pub fn notes(self) -> bool {
+        self != Role::Viewer
+    }
+
+    /// How much it may do, to compare two.
+    fn rank(self) -> u8 {
+        match self {
+            Role::Viewer => 0,
+            Role::Reader => 1,
+            Role::Writer => 2,
+            Role::Admin => 3,
+        }
     }
 }
 
@@ -50,6 +66,10 @@ pub struct Project {
     pub members: BTreeMap<String, Role>,
     #[serde(default)]
     pub mode: Mode,
+    /// One play someone shared (`share.rs`), not a project they started: it
+    /// shows as a play.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub single: bool,
 }
 
 /// A project's folder, as a person's server is told it.
@@ -61,6 +81,8 @@ pub struct Reach {
     pub dir: PathBuf,
     pub role: Role,
     pub mode: Mode,
+    #[serde(default)]
+    pub single: bool,
 }
 
 fn file(home: &Path) -> PathBuf {
@@ -130,6 +152,7 @@ pub fn reach(home: &Path, who: &str) -> Vec<Reach> {
             name: p.name,
             role,
             mode: p.mode,
+            single: p.single,
         })
         .collect()
 }
@@ -171,8 +194,22 @@ fn clean(name: &str) -> Result<String, String> {
 
 /// A new project, with `by` its admin.
 pub fn create(home: &Path, name: &str, by: &str) -> Result<Project, String> {
-    let name = clean(name)?;
+    let p = blank(home, name, by)?;
+    add(home, p.clone())?;
+    Ok(p)
+}
+
+/// The project kept on the list.
+pub fn add(home: &Path, p: Project) -> Result<(), String> {
     let mut all = list(home);
+    all.push(p);
+    keep(home, &all)
+}
+
+/// A project with its folder made, not on the list yet.
+pub fn blank(home: &Path, name: &str, by: &str) -> Result<Project, String> {
+    let name = clean(name)?;
+    let all = list(home);
     let base = slug(&name);
     let mut id = base.clone();
     let mut n = 2;
@@ -181,15 +218,13 @@ pub fn create(home: &Path, name: &str, by: &str) -> Result<Project, String> {
         n += 1;
     }
     prepare(home, &id).map_err(|e| e.to_string())?;
-    let p = Project {
+    Ok(Project {
         id,
         name,
         members: BTreeMap::from([(by.to_string(), Role::Admin)]),
         mode: Mode::Turns,
-    };
-    all.push(p.clone());
-    keep(home, &all)?;
-    Ok(p)
+        single: false,
+    })
 }
 
 /// Changes project `id` with `change`, if `by` is its admin.
@@ -241,6 +276,17 @@ pub fn set_member(
             "This person has no account here.",
         ));
     }
+    // A shared play's writers put people in too: someone new, with no more
+    // than they have themselves. The rest is the admin's.
+    if let Some(r) = role
+        && let Some(p) = find(home, id)
+        && p.single
+        && p.members.get(by) == Some(&Role::Writer)
+        && !p.members.contains_key(who)
+        && r != Role::Admin
+    {
+        return let_in(home, id, who, r);
+    }
     change(home, id, by, |p| {
         match role {
             Some(r) => {
@@ -252,6 +298,40 @@ pub fn set_member(
         }
         one_admin_left(p)
     })
+}
+
+/// `who` comes into the project with `role`: put in by a writer, or by a
+/// link its admin opened. One who may do more already keeps that.
+pub fn let_in(home: &Path, id: &str, who: &str, role: Role) -> Result<Project, String> {
+    let mut all = list(home);
+    let Some(p) = all.iter_mut().find(|p| p.id == id) else {
+        return Err(lang("Böyle bir proje yok.", "There is no such project."));
+    };
+    let has = p.members.entry(who.to_string()).or_insert(role);
+    if has.rank() < role.rank() {
+        *has = role;
+    }
+    let p = p.clone();
+    keep(home, &all)?;
+    Ok(p)
+}
+
+/// Who someone means by what they typed: a user name in full, or an address
+/// known to be its owner's. An address nobody checked could be anyone's
+/// typing, and would let them into a play meant for another.
+pub fn someone(home: &Path, typed: &str) -> Option<people::Person> {
+    let p = people::find_by_either(home, typed)?;
+    (!typed.contains('@') || p.checked).then_some(p)
+}
+
+/// Those `who` shares a project with, themselves aside.
+pub fn known_to(home: &Path, who: &str) -> std::collections::BTreeSet<String> {
+    let mut out: std::collections::BTreeSet<String> = of(home, who)
+        .into_iter()
+        .flat_map(|(p, _)| p.members.into_keys())
+        .collect();
+    out.remove(who);
+    out
 }
 
 pub fn set_mode(home: &Path, id: &str, by: &str, mode: Mode) -> Result<Project, String> {

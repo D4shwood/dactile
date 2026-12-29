@@ -227,8 +227,11 @@
       {/if}
     </div>
   {:else if home}
-    {@render shelf(l("Oyunlarım", "My plays"), home.plays, "")}
-    {#each home.projects ?? [] as pr (pr.id)}
+    {const single = $derived((home.projects ?? []).filter((p) => p.single))}
+    {const withMe = $derived(single.filter((p) => p.role !== "admin").flatMap((p) => p.plays))}
+    {@render shelf(l("Oyunlarım", "My plays"), [...home.plays, ...single.filter((p) => p.role === "admin").flatMap((p) => p.plays)], "")}
+    {#if withMe.length}{@render shelf(l("Benimle paylaşılanlar", "Shared with me"), withMe, "")}{/if}
+    {#each (home.projects ?? []).filter((p) => !p.single) as pr (pr.id)}
       {@render shelf(pr.name, pr.plays, pr.mode === "together" ? l("birlikte", "together") : l("sırayla", "in turns"))}
     {/each}
   {/if}

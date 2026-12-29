@@ -101,6 +101,9 @@ const DESKTOP = new Set([
   "project_mode",
   "project_rename",
   "project_leave",
+  "sharing",
+  "share_start",
+  "share_link",
 ]);
 
 function invoke<T>(name: string, args?: Record<string, unknown>): Promise<T> {
@@ -160,12 +163,17 @@ export interface ProjectHome {
   name: string;
   role: Role;
   mode: Mode;
+  /// One play someone shared, not a project they started: it shows as a play.
+  single?: boolean;
   /// Its plays' folder: where a new play of it goes.
   folder: string;
   plays: PlayCard[];
 }
 
-export type Role = "admin" | "writer" | "reader";
+/// A reader reads and leaves notes; a viewer only reads.
+export type Role = "admin" | "writer" | "reader" | "viewer";
+/// Whether a play is only read by one who is this in it.
+export const onlyReads = (r: Role | null | undefined) => r === "reader" || r === "viewer";
 export type Mode = "turns" | "together";
 
 /// A project as its members see it.
@@ -174,7 +182,18 @@ export interface Project {
   name: string;
   mode: Mode;
   role: Role | null;
-  members: { id: string; name: string; role: Role }[];
+  /// `by_link`: they opened their account by a play's link.
+  members: { id: string; name: string; role: Role; by_link?: boolean }[];
+  single?: boolean;
+}
+
+/// Who a play is shared with. No project yet: no one.
+export interface Sharing {
+  /// Where the play is: sharing moves it.
+  path: string;
+  project: Project | null;
+  /// "Anyone with the link", while it is open; only its owner is told.
+  link: { url: string; role: Role; notes: boolean } | null;
 }
 
 export interface Home {
@@ -230,6 +249,8 @@ export interface Person {
   mail: string;
   /// Whether the address is known to be theirs.
   checked: boolean;
+  /// They opened the account themselves, from a play's link.
+  by_link?: boolean;
   /// Whether they have a password (or come in with Google alone).
   password: boolean;
 }
@@ -282,9 +303,16 @@ export const api = {
   deviceOff: (id: string) => invoke<void>("device_off", { id }),
   projects: () => invoke<Project[]>("projects"),
   projectCreate: (name: string) => invoke<Project>("project_create", { name }),
-  /// Everyone with an account, to put in a project.
+  /// Those one shares a project with already, to offer.
   projectPeople: () => invoke<{ id: string; name: string }[]>("project_people"),
-  /// Puts `who` in with `role`, or takes them out with null.
+  sharing: (path: string) => invoke<Sharing>("sharing", { path }),
+  /// Makes one's own play a shared one, once it is saved and closed.
+  shareStart: (path: string) => invoke<Sharing>("share_start", { path }),
+  /// Opens the play's link as `role`, or closes it with null; `fresh`: a new
+  /// one, and the old one is no longer good.
+  shareLink: (path: string, role: Role | null, notes: boolean, fresh = false) => invoke<Sharing>("share_link", { path, role, notes, fresh }),
+  /// Puts `who` (a member's id, or a user name or address as typed) in with
+  /// `role`, or takes them out with null.
   projectMember: (id: string, who: string, role: Role | null) =>
     invoke<Project>("project_member", { id, who, role }),
   projectMode: (id: string, mode: Mode) => invoke<Project>("project_mode", { id, mode }),
