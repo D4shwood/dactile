@@ -400,7 +400,7 @@ pub fn write(
             let path = library::new_home(&cfg.plays_dir(), &name.to_string_lossy())?;
             let (pack, _) =
                 dactile::dakt::Pack::from_tex(&d.tex(), &Default::default(), &Default::default());
-            file::write_atomic_bytes(&path, &pack.write()?)?;
+            dactile::dakt::disk::begin(&path, pack)?;
             path
         }
     };

@@ -361,7 +361,7 @@ pub fn save(text: &str, name: &str) -> anyhow::Result<PathBuf> {
 pub fn copy_example(dir: &Path) -> anyhow::Result<PathBuf> {
     let path = library::new_home(dir, "ornek-oyun.dakt")?;
     let (pack, _) = dakt::Pack::from_tex(EXAMPLE, &Default::default(), &Default::default());
-    crate::file::write_atomic_bytes(&path, &pack.write()?)?;
+    dakt::disk::begin(&path, pack)?;
     Ok(path)
 }
 

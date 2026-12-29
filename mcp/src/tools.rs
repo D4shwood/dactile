@@ -323,10 +323,10 @@ fn edit(path: &Path, old: &str, new: &str) -> Result<String> {
     };
     let after = text.replacen(old, new, 1);
     let history = file::history_dir(path);
-    file::snapshot(&history, &text, true)
+    file::keep_version(&history, path, true)
         .context("the version before couldn't be kept; nothing was changed")?;
     file::write_play(path, &after)?;
-    file::snapshot(&history, &after, true)?;
+    file::keep_version(&history, path, true)?;
     let line = text[..at].matches('\n').count() + 1;
     Ok(format!(
         "Changed at line {line}; the version before is in the play's history."

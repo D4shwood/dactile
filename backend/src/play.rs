@@ -407,7 +407,7 @@ fn open_at(
         Opening::Read | Opening::Live => (None, None),
     };
     let writer = holder.as_ref().and_then(|_| file::holder_name(path));
-    let _ = file::snapshot(&history, &text, true);
+    let _ = file::keep_version(&history, path, true);
     let opened = Opened {
         path: path.display().to_string(),
         name: path
@@ -513,14 +513,12 @@ impl Open {
         }
         if force {
             // Theirs is kept in the history before it goes.
-            if let Ok(theirs) = file::read(&self.path) {
-                let _ = file::snapshot(&self.history, &theirs, true);
-            }
+            let _ = file::keep_version(&self.history, &self.path, true);
         }
         file::write_play(&self.path, text)?;
         self.disk_time = file::modified(&self.path);
         self.last = text.to_string();
-        let _ = file::snapshot(&self.history, text, false);
+        let _ = file::keep_version(&self.history, &self.path, false);
         if disk::is(&self.path) {
             return Ok(Saved::Saved);
         }

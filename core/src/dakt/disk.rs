@@ -2,7 +2,7 @@
 //! text share the one file, so each is written by reading the file again and
 //! putting its own part in, one writer at a time.
 
-use super::pack::{EXTENSION, Pack, Tied};
+use super::pack::{EXTENSION, Pack, Tied, new_id};
 use super::{Tex, to_tex};
 use crate::file::write_atomic_bytes;
 use crate::notes::Held;
@@ -19,6 +19,13 @@ pub fn load(path: &Path) -> Result<Pack> {
     Pack::read(&bytes).with_context(|| path.display().to_string())
 }
 
+/// Writes `pack` as a play of its own at `path`: a new one, or a copy or a
+/// draft of another, which from now on is not that one.
+pub fn begin(path: &Path, mut pack: Pack) -> Result<()> {
+    pack.id = new_id();
+    write_atomic_bytes(path, &pack.write()?)
+}
+
 /// Reads the play, changes it and writes it, with nobody else doing so in
 /// between; a file that isn't there yet starts empty. One that doesn't read
 /// is not written over.
@@ -33,6 +40,9 @@ pub fn change<T>(path: &Path, f: impl FnOnce(&mut Pack) -> Result<T>) -> Result<
     let mut pack = was.clone();
     let out = f(&mut pack)?;
     if pack != was || !path.exists() {
+        if pack.id.is_empty() {
+            pack.id = new_id();
+        }
         write_atomic_bytes(path, &pack.write()?)?;
     }
     Ok(out)
@@ -314,6 +324,37 @@ mod tests {
         let card = crate::library::read(&path, 150).unwrap();
         assert_eq!((card.title.as_str(), card.scenes), ("Kar Masalı", 3));
         assert_eq!(card.shape[2].1, "red");
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    /// Once given, its id is the play's; a copy is another play.
+    #[test]
+    fn a_play_is_itself_and_its_copy_is_not() {
+        let d = tempdir("dakt-id");
+        let path = d.join("kar.dakt");
+        // Written before there were ids: read, it is left as it is.
+        let old = Pack {
+            text: PLAY.into(),
+            ..Pack::default()
+        };
+        std::fs::write(&path, old.write().unwrap()).unwrap();
+        change(&path, |_| Ok(())).unwrap();
+        assert_eq!(load(&path).unwrap().id, "");
+        crate::file::write_play(&path, "Kar\n").unwrap();
+        let id = load(&path).unwrap().id;
+        assert_eq!(id.len(), 32);
+        crate::file::write_play(&path, PLAY).unwrap();
+        assert_eq!(load(&path).unwrap().id, id);
+        let copy = d.join("kar-2.dakt");
+        crate::library::write_from(&path, &copy, PLAY).unwrap();
+        let other = load(&copy).unwrap().id;
+        assert!(other.len() == 32 && other != id);
+        // What isn't an id is kept as something unknown.
+        let mut odd = load(&path).unwrap();
+        odd.id.clear();
+        odd.rest.push(("id".into(), b"../kar".to_vec()));
+        let back = Pack::read(&odd.write().unwrap()).unwrap();
+        assert_eq!((back.id.as_str(), &back.rest), ("", &odd.rest));
         std::fs::remove_dir_all(d).unwrap();
     }
 

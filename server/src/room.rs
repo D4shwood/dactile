@@ -330,7 +330,7 @@ impl Inner {
         let text = self.current();
         if text != self.written {
             dactile::file::write_play(path, &text).map_err(|e| format!("{e:#}"))?;
-            let _ = dactile::file::snapshot(&dactile::file::history_dir(path), &text, false);
+            let _ = dactile::file::keep_version(&dactile::file::history_dir(path), path, false);
         }
         let mut state = self.epoch.clone().into_bytes();
         state.push(b'\n');

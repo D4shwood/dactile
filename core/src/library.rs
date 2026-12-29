@@ -243,7 +243,7 @@ pub fn convert(path: &Path) -> anyhow::Result<(PathBuf, Vec<(String, usize)>)> {
     let stem = path.file_stem().unwrap_or_default().to_string_lossy();
     let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
     let to = free_path(&dir, &format!("{stem}.{}", crate::dakt::EXTENSION));
-    crate::file::write_atomic_bytes(&to, &pack.write()?)?;
+    disk::begin(&to, pack)?;
     Ok((to, left))
 }
 
@@ -333,7 +333,7 @@ pub fn write_from(src: &Path, to: &Path, text: &str) -> anyhow::Result<()> {
     }
     let mut pack = disk::load(src)?;
     pack.set_text(text);
-    crate::file::write_atomic_bytes(to, &pack.write()?)
+    disk::begin(to, pack)
 }
 
 /// What a play's cover says in `field` ("title", "draft"), without marks.
@@ -568,7 +568,8 @@ fn is_blank(path: &Path) -> anyhow::Result<bool> {
     }
     let mut pack = disk::load(path)?;
     let text = std::mem::take(&mut pack.text);
-    // A scene's id is the file's own, not the writer's.
+    // The ids are the file's own, not the writer's.
+    pack.id.clear();
     pack.data.ids.clear();
     pack.data.format = Pack::default().data.format;
     if pack != Pack::default() {
@@ -577,7 +578,7 @@ fn is_blank(path: &Path) -> anyhow::Result<bool> {
     // Every version it had says the same: the author's name on it is the
     // settings', and it was never written and emptied.
     let kept = crate::file::versions(&crate::file::history_dir(path));
-    let same = |p: &PathBuf| std::fs::read_to_string(p).is_ok_and(|t| t == text);
+    let same = |p: &PathBuf| crate::file::read(p).is_ok_and(|t| t == text);
     if kept.is_empty() || !kept.iter().all(same) {
         return Ok(false);
     }

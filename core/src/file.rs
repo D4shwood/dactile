@@ -411,25 +411,59 @@ pub fn versions(dir: &Path) -> Vec<PathBuf> {
         .flatten()
         .flatten()
         .map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|e| e == "tex" || e == "txt"))
+        .filter(|p| disk::is(p) || p.extension().is_some_and(|e| e == "tex" || e == "txt"))
         .collect();
     out.sort();
     out
+}
+
+/// Keeps the play as it is on disk (`snapshot`), a `.dakt` whole: its notes,
+/// its corkboard and all else in it, not its text alone.
+pub fn keep_version(dir: &Path, play: &Path, force: bool) -> Result<bool> {
+    if !disk::is(play) {
+        return snapshot(dir, &read(play)?, force);
+    }
+    let bytes = fs::read(play)?;
+    let pack = crate::dakt::Pack::read(&bytes)?;
+    // The id alone, given it since, is no change.
+    let same = |last: &Path| {
+        disk::is(last)
+            && disk::load(last).is_ok_and(|mut p| {
+                p.id.clone_from(&pack.id);
+                p == pack
+            })
+    };
+    keep_one(dir, crate::dakt::EXTENSION, &bytes, force, same)
 }
 
 /// Keeps a version of `text` unless it is the newest one already, or
 /// (unless `force`) the newest is younger than a few minutes. Returns
 /// whether one was written.
 pub fn snapshot(dir: &Path, text: &str, force: bool) -> Result<bool> {
+    let ext = if crate::library::is_play(text) {
+        "tex"
+    } else {
+        "txt"
+    };
+    let same = |last: &Path| fs::read_to_string(last).is_ok_and(|t| t == text);
+    keep_one(dir, ext, text.as_bytes(), force, same)
+}
+
+fn keep_one(
+    dir: &Path,
+    ext: &str,
+    bytes: &[u8],
+    force: bool,
+    same: impl Fn(&Path) -> bool,
+) -> Result<bool> {
     let kept = versions(dir);
     if let Some(last) = kept.last() {
-        if fs::read_to_string(last).is_ok_and(|t| t == text) {
-            return Ok(false);
-        }
-        let young = modified(last)
-            .and_then(|m| m.elapsed().ok())
-            .is_some_and(|age| age < HISTORY_EVERY);
-        if young && !force {
+        let young = || {
+            modified(last)
+                .and_then(|m| m.elapsed().ok())
+                .is_some_and(|age| age < HISTORY_EVERY)
+        };
+        if (!force && young()) || same(last) {
             return Ok(false);
         }
     }
@@ -438,11 +472,6 @@ pub fn snapshot(dir: &Path, text: &str, force: bool) -> Result<bool> {
     // both, and the names still sort by time.
     let mut name;
     loop {
-        let ext = if crate::library::is_play(text) {
-            "tex"
-        } else {
-            "txt"
-        };
         name = dir.join(format!(
             "{}.{ext}",
             Local::now().format("%Y%m%d-%H%M%S%.3f")
@@ -452,7 +481,7 @@ pub fn snapshot(dir: &Path, text: &str, force: bool) -> Result<bool> {
         }
         std::thread::sleep(Duration::from_millis(1));
     }
-    write_atomic(&name, text)?;
+    write_atomic_bytes(&name, bytes)?;
     for old in outgrown(&kept) {
         let _ = fs::remove_file(old);
     }
@@ -664,6 +693,31 @@ mod tests {
         assert!(snapshot(&d, "üç", true).unwrap());
         assert!(snapshot(&d, "dört", true).unwrap());
         assert_eq!(versions(&d).len(), 4);
+        fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn a_new_plays_version_is_the_whole_of_it() {
+        let d = tmp("history-dakt");
+        let (play, kept) = (d.join("kar.dakt"), d.join("history"));
+        write_play(&play, "Kar\n\nADA: Kar.\n").unwrap();
+        assert!(keep_version(&kept, &play, true).unwrap());
+        assert!(!keep_version(&kept, &play, true).unwrap());
+        crate::notes::Notes::change(&play, |n| {
+            n.list.push(crate::notes::Note {
+                text: "Burası uzun.".into(),
+                ..Default::default()
+            });
+            Ok(())
+        })
+        .unwrap();
+        assert!(!keep_version(&kept, &play, false).unwrap(), "too soon");
+        assert!(keep_version(&kept, &play, true).unwrap());
+        let all = versions(&kept);
+        assert_eq!(all.len(), 2);
+        let last = disk::load(&all[1]).unwrap();
+        assert_eq!(last.notes.list[0].text, "Burası uzun.");
+        assert_eq!(read(&all[0]).unwrap(), "Kar\n\nADA: Kar.\n");
         fs::remove_dir_all(d).unwrap();
     }
 

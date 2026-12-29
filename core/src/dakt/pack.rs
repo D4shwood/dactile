@@ -7,6 +7,9 @@
 //! - `play.toml`: how it is printed, the scenes' ids, summaries and colours,
 //!   the corkboard, the castings, what is put away.
 //! - `notes.md`: the notes.
+//! - `id`: which play this is, wherever a copy of the file is and whatever it
+//!   is called. A member of its own, as a Dactile that doesn't know of it
+//!   writes it back as it was.
 //!
 //! Members it doesn't know (a newer Dactile's) are written back as they were.
 
@@ -31,6 +34,7 @@ const MOST: u64 = 256 * 1024 * 1024;
 const TEXT: &str = "play.txt";
 const DATA: &str = "play.toml";
 const NOTES: &str = "notes.md";
+const ID: &str = "id";
 
 /// Something tied to a place in the text, in bytes.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -54,6 +58,9 @@ pub struct Data {
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Pack {
+    /// Empty: written before plays had one; it gets one as it is next written
+    /// (`disk::change`).
+    pub id: String,
     pub text: String,
     pub data: Data,
     pub notes: Notes,
@@ -95,6 +102,7 @@ impl Pack {
                     Ok(t) => pack.notes = Notes::parse(&t),
                     Err(e) => pack.rest.push((format!("{NOTES}.bozuk"), e.into_bytes())),
                 },
+                ID if is_id(&bytes) => pack.id = String::from_utf8(bytes)?,
                 _ => pack.rest.push((name, bytes)),
             }
         }
@@ -141,6 +149,9 @@ impl Pack {
             }
             put(NOTES, packed, notes.as_bytes())?;
         }
+        if !self.id.is_empty() {
+            put(ID, as_is, self.id.as_bytes())?;
+        }
         for (name, bytes) in &self.rest {
             put(name, packed, bytes)?;
         }
@@ -179,6 +190,7 @@ impl Pack {
             notes.unread = unread;
         }
         let pack = Pack {
+            id: String::new(),
             data: Data {
                 format: FORMAT,
                 look: new.look,
@@ -192,6 +204,22 @@ impl Pack {
         };
         (pack, new.left)
     }
+}
+
+/// 32 of a hex number's digits.
+fn is_id(bytes: &[u8]) -> bool {
+    bytes.len() == 32 && bytes.iter().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+/// A new play's id. Not a secret, only no other play's: the standard
+/// library's hashers are keyed at random, here with the time as well.
+pub fn new_id() -> String {
+    use std::hash::{BuildHasher, RandomState};
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
+    let part = || RandomState::new().hash_one((now, std::process::id()));
+    format!("{:016x}{:016x}", part(), part())
 }
 
 /// What is kept about people, by their names instead of their aliases.
