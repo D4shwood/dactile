@@ -9,7 +9,7 @@ use dactile::cast::Cast;
 use dactile::lex::{self, Inline, Kind};
 use dactile::render::Doc;
 use dactile::sidecar::{SCENE_COLORS, Sidecar};
-use dactile::{tex, timing};
+use dactile::timing;
 use serde::Serialize;
 use std::ops::Range;
 use std::path::Path;
@@ -33,24 +33,22 @@ pub struct ScenePart {
 fn plain(text: &str, range: Range<usize>, cast: &Cast) -> String {
     let mut out = String::new();
     for p in lex::inline(text, range, cast, true) {
-        match &p.kind {
-            Inline::Text | Inline::Special => out.push_str(&text[p.span.clone()]),
-            Inline::Under { inner } | Inline::Wrap { inner, .. } => {
-                out.push_str(&text[inner.clone()]);
+        match p.kind {
+            Inline::Text | Inline::Special | Inline::Raw => {
+                out.push_str(&lex::printed(&text[p.span]));
             }
-            Inline::Ref(a) => out.push_str(&name(cast, a)),
+            Inline::Under { inner } | Inline::Wrap { inner, .. } => {
+                out.push_str(&plain(text, inner, cast));
+            }
+            Inline::Ref(a) => out.push_str(&name(cast, &a)),
             Inline::Ic { inner } => {
                 out.push('(');
-                out.push_str(&text[inner.clone()]);
+                out.push_str(&plain(text, inner, cast));
                 out.push(')');
             }
-            Inline::Raw => {}
         }
     }
-    let read = tex::unescape_text(&out)
-        .replace("\\\\", " ")
-        .replace('~', " ");
-    read.split_whitespace().collect::<Vec<_>>().join(" ")
+    out.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// The speaker's, as the page has it before the line.
@@ -196,6 +194,16 @@ mod tests {
     use super::*;
 
     const PLAY: &str = include_str!("../../examples/ornek-oyun.tex");
+
+    #[test]
+    fn a_new_plays_line_ends_are_spaces() {
+        let dakt = "Kar Masalı\n\nKişiler:\nADA\n\n## Köprü\n\nADA: Kar yağıyor,\nyol -- kapalı.\n";
+        let tex = dactile::dakt::to_tex(dakt, &Default::default()).text;
+        assert_eq!(
+            list(&tex, &Sidecar::default())[0].first,
+            "Kar yağıyor, yol -- kapalı."
+        );
+    }
 
     #[test]
     fn scenes_have_a_length_a_first_line_and_a_colour() {

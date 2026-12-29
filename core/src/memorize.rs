@@ -25,7 +25,6 @@ pub fn plain(text: &str, range: Range<usize>, cast: &Cast) -> String {
     let mut out = String::new();
     for p in lex::inline(text, range, cast, false) {
         match p.kind {
-            Inline::Text => out.push_str(&text[p.span]),
             Inline::Ref(a) => out.push_str(&cast.inline_name(&a).unwrap_or(a)),
             Inline::Ic { inner } => {
                 out.push('(');
@@ -36,8 +35,9 @@ pub fn plain(text: &str, range: Range<usize>, cast: &Cast) -> String {
             Inline::Under { inner } | Inline::Wrap { inner, .. } => {
                 out.push_str(&plain(text, inner, cast))
             }
-            Inline::Special => out.push_str(&crate::tex::unescape_text(&text[p.span])),
-            Inline::Raw => {}
+            Inline::Text | Inline::Special | Inline::Raw => {
+                out.push_str(&lex::printed(&text[p.span]));
+            }
         }
     }
     out.split_whitespace().collect::<Vec<_>>().join(" ")
@@ -67,7 +67,13 @@ pub fn cues(text: &str, doc: &Doc, role: &str) -> Vec<Cue> {
                     .map_or(0, |a| a.number);
                 let act = if tr { "Perde" } else { "Act" };
                 let head = format!("{}. {act} {title}", crate::outline::roman(n));
-                out.push(cue(b, None, head.trim().to_string(), false, true));
+                out.push(cue(
+                    b,
+                    None,
+                    crate::tex::unescape_text(head.trim()),
+                    false,
+                    true,
+                ));
             }
             Kind::Scene { .. } => {
                 let s = doc.outline.scenes.get(scene);
@@ -78,7 +84,7 @@ pub fn cues(text: &str, doc: &Doc, role: &str) -> Vec<Cue> {
                     (true, false) => format!("Prologue — {}", s.place),
                     _ => format!("{word} {} — {}", s.label, s.place),
                 });
-                out.push(cue(b, None, head, false, true));
+                out.push(cue(b, None, crate::tex::unescape_text(&head), false, true));
             }
             Kind::Line { alias, text: t } => {
                 let who = doc

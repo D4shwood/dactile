@@ -8,7 +8,6 @@
 use crate::cast::{Cast, lower_tr};
 use crate::lex::{self, Inline, Kind};
 use crate::render::Doc;
-use crate::tex;
 use std::ops::Range;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -184,13 +183,13 @@ fn plain(text: &str, range: Range<usize>, cast: &Cast) -> String {
     let mut out = String::new();
     for p in lex::inline(text, range, cast, false) {
         match p.kind {
-            Inline::Text => out.push_str(&text[p.span]),
             Inline::Ref(a) => out.push_str(&cast.inline_name(&a).unwrap_or(a)),
             Inline::Ic { inner } | Inline::Under { inner } | Inline::Wrap { inner, .. } => {
                 out.push_str(&plain(text, inner, cast))
             }
-            Inline::Special => out.push_str(&tex::unescape_text(&text[p.span])),
-            Inline::Raw => {}
+            Inline::Text | Inline::Special | Inline::Raw => {
+                out.push_str(&lex::printed(&text[p.span]));
+            }
         }
     }
     out

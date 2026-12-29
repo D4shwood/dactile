@@ -127,39 +127,18 @@ fn align(side: Side) -> &'static str {
     }
 }
 
-/// Source text as printed: comments gone, a `%` joining its line to the next.
-fn plain(text: &str) -> String {
-    let mut out = String::new();
-    let lines: Vec<&str> = text.split('\n').collect();
-    for (i, line) in lines.iter().enumerate() {
-        match tex::comment_start(line) {
-            Some(at) => out.push_str(line[..at].trim_end()),
-            None => {
-                out.push_str(line);
-                if i + 1 < lines.len() {
-                    out.push('\n');
-                }
-            }
-        }
-    }
-    out
-}
-
-fn special(s: &str) -> String {
-    match s {
-        "~" => "\u{a0}".into(),
-        "--" => "–".into(),
-        "---" => "—".into(),
-        "\\\\" => "\n".into(),
-        _ => s.trim_start_matches('\\').to_string(),
-    }
-}
-
 fn inline(text: &str, range: Range<usize>, doc: &Doc, dialogue: bool, look: Look) -> String {
     let mut out = String::new();
+    // A `%`, and what follows it: its line runs on in the next.
+    let mut joined = false;
     for p in lex::inline(text, range, &doc.cast, dialogue) {
+        let after = std::mem::take(&mut joined);
         match p.kind {
-            Inline::Text => out.push_str(&run(&plain(&text[p.span]), look)),
+            Inline::Text => {
+                let s = lex::printed(&text[p.span]);
+                out.push_str(&run(if after { s.trim_start() } else { &s }, look));
+            }
+            Inline::Raw if text[p.span.clone()].starts_with('%') => joined = true,
             Inline::Ref(alias) => {
                 let name = doc.cast.inline_name(&alias).unwrap_or(alias);
                 out.push_str(&run(&name, look));
@@ -201,9 +180,13 @@ fn inline(text: &str, range: Range<usize>, doc: &Doc, dialogue: bool, look: Look
                 }
                 out.push_str(&inline(text, inner, doc, dialogue, look));
             }
-            Inline::Special => out.push_str(&run(&special(&text[p.span]), look)),
+            Inline::Special => out.push_str(&run(&lex::printed(&text[p.span]), look)),
             // What the app doesn't know shows as it is.
-            Inline::Raw => out.push_str(&run(&text[p.span], look)),
+            Inline::Raw => {
+                let s = &text[p.span];
+                let known = lex::printed(s);
+                out.push_str(&run(if known.is_empty() { s } else { &known }, look));
+            }
         }
     }
     out
@@ -378,7 +361,11 @@ fn body(text: &str, doc: &Doc, on: &BTreeMap<usize, Vec<usize>>) -> String {
                 if !title.trim().is_empty() {
                     s.push_str(&format!(": {}", title.trim()));
                 }
-                out.push_str(&para("Heading1", "<w:pageBreakBefore/>", &run(&s, PLAIN)));
+                out.push_str(&para(
+                    "Heading1",
+                    "<w:pageBreakBefore/>",
+                    &run(&tex::unescape_text(&s), PLAIN),
+                ));
             }
             Kind::Scene { place, .. } => {
                 let scene = doc.scene_of(b).map(|s| &doc.outline.scenes[s]);
@@ -386,7 +373,11 @@ fn body(text: &str, doc: &Doc, on: &BTreeMap<usize, Vec<usize>>) -> String {
                 if !place.trim().is_empty() {
                     s.push_str(&format!(" — {}", place.trim()));
                 }
-                out.push_str(&para("Heading2", side, &run(&s, PLAIN)));
+                out.push_str(&para(
+                    "Heading2",
+                    side,
+                    &run(&tex::unescape_text(&s), PLAIN),
+                ));
                 if let Some(scene) = scene.filter(|s| !s.cast.is_empty()) {
                     let who = doc.cast.script_names(&scene.cast).join(", ");
                     out.push_str(&para("SceneCast", side, &run(&who, PLAIN)));
@@ -396,7 +387,7 @@ fn body(text: &str, doc: &Doc, on: &BTreeMap<usize, Vec<usize>>) -> String {
                 let name = if title.trim().is_empty() {
                     which.default_title().to_string()
                 } else {
-                    title.trim().to_string()
+                    tex::unescape_text(title.trim())
                 };
                 out.push_str(&para(
                     "Heading1",
@@ -745,6 +736,32 @@ mod tests {
         assert_eq!(std::fs::read(&theirs).unwrap(), b"someone's own");
         // The export itself is replaced, not stacked up.
         assert_eq!(export(&play, PLAY).unwrap(), out);
+    }
+
+    /// A play in the new format reaches Word by way of TeX: none of it shows.
+    #[test]
+    fn a_new_play_leaves_no_tex_in_the_document() {
+        let dakt = "Kar Masalı\n\nKişiler:\nADA\nBARAN\n\n## Köprü -- Gece\n\n(Kar\nyağar.)\n\nADA: Kar yağıyor,\nyol -- kapalı,\n2^3 ~ 5 \\\\ %1 {a}.\nBARAN: Olsun.\n";
+        let tex = crate::dakt::to_tex(dakt, &Default::default()).text;
+        let doc = Doc::new(&tex);
+        let said = doc
+            .blocks
+            .iter()
+            .find_map(|b| match &b.kind {
+                Kind::Line { text, .. } => Some(text.clone()),
+                _ => None,
+            })
+            .unwrap();
+        let xml = inline(&tex, said.clone(), &doc, true, PLAIN);
+        assert_eq!(xml.matches("<w:br/>").count(), 2, "{xml}");
+        assert!(!xml.contains("{}"), "{xml}");
+        assert_eq!(
+            crate::memorize::plain(&tex, said, &doc.cast),
+            "Kar yağıyor, yol -- kapalı, 2^3 ~ 5 \\ %1 {a}."
+        );
+        let d = dir("yeni");
+        let t = texts(&export(&d.join("oyun.tex"), &tex).unwrap()).join("\n");
+        assert!(!t.contains("{}") && t.contains("Köprü -- Gece"), "{t}");
     }
 
     fn note(line: usize, author: &str, text: &str) -> crate::notes::Note {

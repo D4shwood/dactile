@@ -717,6 +717,31 @@ pub fn inline(text: &str, range: Range<usize>, cast: &Cast, in_dialogue: bool) -
     out
 }
 
+/// What a piece with nothing inside it (`Text`, `Special`, `Raw`) prints as:
+/// a line's end for `\\\\`, nothing for a comment, an empty group or a macro
+/// that isn't known.
+pub fn printed(s: &str) -> String {
+    let Some(name) = s.strip_prefix('\\') else {
+        return match s {
+            "~" => "\u{a0}".into(),
+            "--" => "–".into(),
+            "---" => "—".into(),
+            _ if s.starts_with('%') => String::new(),
+            _ => s.replace("{}", ""),
+        };
+    };
+    match name {
+        "," => "\u{2009}".into(),
+        "-" => "\u{ad}".into(),
+        "textbackslash" => "\\".into(),
+        "ldots" | "dots" | "textellipsis" => "…".into(),
+        "newline" | "linebreak" => "\n".into(),
+        _ if name.starts_with('\\') => "\n".into(),
+        _ if name.starts_with(tex::is_letter) => String::new(),
+        sign => sign.into(),
+    }
+}
+
 /// The words of a stretch of text as an audience hears it: macros, `\ic{…}`
 /// directions and punctuation left out.
 pub fn spoken_words(text: &str, range: Range<usize>, cast: &Cast) -> usize {

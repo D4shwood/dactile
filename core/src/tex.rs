@@ -36,6 +36,20 @@ pub fn unescape_text(s: &str) -> String {
         }
         out.push(c);
     }
+    // What a play in the new format writes for the signs TeX would take
+    // for its own (`dakt/to_tex.rs`).
+    for (made, sign) in [
+        ("\\textbackslash{}", "\\"),
+        ("\\^{}", "^"),
+        ("\\~{}", "~"),
+        ("-{}-", "--"),
+        ("'{}'", "''"),
+        ("`{}`", "``"),
+    ] {
+        while out.contains(made) {
+            out = out.replace(made, sign);
+        }
+    }
     out
 }
 
