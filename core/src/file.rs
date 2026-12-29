@@ -113,9 +113,34 @@ fn ours() -> MutexGuard<'static, Vec<(PathBuf, String)>> {
 /// Whether some process has the lock file itself locked. It tells the living
 /// from the gone where process numbers can't: the web's servers each count
 /// theirs apart, in a box of their own.
+#[cfg(not(windows))]
 fn held_open(path: &Path) -> bool {
     fs::File::open(path)
         .is_ok_and(|f| matches!(f.try_lock_shared(), Err(fs::TryLockError::WouldBlock)))
+}
+
+/// On Windows a locked file can't be read by anyone else, so it isn't
+/// locked: the one who has it open lets no other open it to write
+/// (`new_lock_file`), and Windows closes it when they are gone.
+#[cfg(windows)]
+fn held_open(path: &Path) -> bool {
+    const SHARING_VIOLATION: i32 = 32;
+    let tried = fs::OpenOptions::new().write(true).open(path);
+    tried.is_err_and(|e| e.raw_os_error() == Some(SHARING_VIOLATION))
+}
+
+/// Makes the lock file, which must not be there yet.
+fn new_lock_file(path: &Path) -> std::io::Result<fs::File> {
+    let mut how = fs::OpenOptions::new();
+    how.write(true).create_new(true);
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        const SHARE_READ: u32 = 1;
+        const SHARE_DELETE: u32 = 4;
+        how.share_mode(SHARE_READ | SHARE_DELETE);
+    }
+    how.open(path)
 }
 
 #[derive(Debug, PartialEq)]
@@ -146,10 +171,34 @@ pub fn lock_path(play: &Path) -> PathBuf {
     play.with_file_name(format!(".{name}.dactile-lock"))
 }
 
+/// Takes a lock file away, its name free at once. Windows may keep the name
+/// of a deleted file for as long as someone has it open: it is deleted
+/// under another.
+fn remove_lock_file(path: &Path) {
+    static GONE: AtomicUsize = AtomicUsize::new(0);
+    let n = GONE.fetch_add(1, Ordering::Relaxed);
+    let mut aside = path.as_os_str().to_owned();
+    aside.push(format!("-{}-{n}", std::process::id()));
+    let aside = PathBuf::from(aside);
+    if cfg!(windows) && fs::rename(path, &aside).is_ok() {
+        let _ = fs::remove_file(aside);
+    } else {
+        let _ = fs::remove_file(path);
+    }
+}
+
+/// This computer's name, one word: the lock's line is read by its words.
 fn host() -> String {
-    fs::read_to_string("/etc/hostname")
-        .map(|h| h.trim().to_string())
-        .unwrap_or_else(|_| std::env::var("HOSTNAME").unwrap_or_default())
+    let var = |k: &str| std::env::var(k).ok();
+    let name = if cfg!(windows) {
+        var("COMPUTERNAME")
+    } else {
+        fs::read_to_string("/etc/hostname")
+            .ok()
+            .or_else(|| var("HOSTNAME"))
+    };
+    let name: String = name.unwrap_or_default().split_whitespace().collect();
+    if name.is_empty() { "-".into() } else { name }
 }
 
 /// Whether a lock left by `pid` on `host` is still held.
@@ -184,7 +233,7 @@ pub fn holder(play: &Path) -> Option<String> {
     living.then(|| format!("{pid} {lock_host} {since}").trim().to_string())
 }
 
-/// Locks a lock file just made. Someone looking at it (`held_open`) has it
+/// Locks a lock file just made (not on Windows). Someone looking at it (`held_open`) has it
 /// for an instant; a folder on a network may not lock at all.
 fn keep_locked(f: &fs::File) -> bool {
     (0..20).any(|_| {
@@ -237,14 +286,9 @@ pub fn lock(play: &Path) -> Result<LockState> {
     let path = lock_path(play);
     // Made new, so of two Dactiles opening the play at once only one gets it.
     for _ in 0..2 {
-        let made = fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&path);
-        match made {
+        match new_lock_file(&path) {
             Ok(mut f) => {
-                // Not on Windows, where no one else could read it then.
-                let held = cfg!(unix) && keep_locked(&f);
+                let held = cfg!(windows) || (cfg!(unix) && keep_locked(&f));
                 let line = lock_line(held);
                 f.write_all(line.as_bytes())
                     .with_context(|| format!("writing {}", path.display()))?;
@@ -260,7 +304,7 @@ pub fn lock(play: &Path) -> Result<LockState> {
                     return Ok(LockState::Taken(held));
                 }
                 // Stale, or ours from before: away with it, and once more.
-                let _ = fs::remove_file(&path);
+                remove_lock_file(&path);
             }
             Err(e) => return Err(e).with_context(|| format!("writing {}", path.display())),
         }
@@ -275,8 +319,7 @@ pub fn lock(play: &Path) -> Result<LockState> {
 
 /// Takes the lock whoever holds it: the writer asked for it twice.
 pub fn take_over(play: &Path) -> Result<Lock> {
-    let path = lock_path(play);
-    let _ = fs::remove_file(&path);
+    remove_lock_file(&lock_path(play));
     match lock(play)? {
         LockState::Ours(l) => Ok(l),
         LockState::Taken(who) => anyhow::bail!("{who}"),
@@ -523,6 +566,58 @@ mod tests {
         assert!(matches!(lock(&p).unwrap(), LockState::Taken(_)));
         drop(theirs);
         assert!(matches!(lock(&p).unwrap(), LockState::Ours(_)));
+        fs::remove_dir_all(d).unwrap();
+    }
+
+    /// This test run again as another Dactile, which is then cut off: its
+    /// lock holds while it lives, and not after.
+    #[test]
+    fn a_crash_lets_the_play_go() {
+        const PLAY: &str = "DACTILE_TEST_HOLDS";
+        if let Some(p) = std::env::var_os(PLAY) {
+            let _l = lock(Path::new(&p)).unwrap();
+            std::thread::sleep(Duration::from_secs(60));
+            return;
+        }
+        let d = tmp("crash");
+        let p = d.join("oyun.dakt");
+        fs::write(&p, "x").unwrap();
+        let mut other = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "file::tests::a_crash_lets_the_play_go"])
+            .env(PLAY, &p)
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        let written = || fs::read_to_string(lock_path(&p)).is_ok_and(|t| t.ends_with('\n'));
+        for _ in 0..600 {
+            if written() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        let state = lock(&p);
+        let who = holder(&p);
+        other.kill().unwrap();
+        other.wait().unwrap();
+        let LockState::Taken(told) = state.unwrap() else {
+            panic!("taken from one who lives")
+        };
+        assert!(told.starts_with(&format!("{} {}", other.id(), host())));
+        assert_eq!(who, Some(told));
+        // Cut off, it left its lock behind; the play opens to write.
+        assert!(lock_path(&p).exists());
+        assert_eq!(holder(&p), None);
+        let LockState::Ours(l) = lock(&p).unwrap() else {
+            panic!("held by no one")
+        };
+        // One's own from before, too.
+        let LockState::Ours(l2) = lock(&p).unwrap() else {
+            panic!("our own")
+        };
+        drop(l);
+        assert!(lock_path(&p).exists());
+        drop(l2);
+        assert!(!lock_path(&p).exists());
         fs::remove_dir_all(d).unwrap();
     }
 

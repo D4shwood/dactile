@@ -484,11 +484,19 @@ impl Open {
     /// Closed for good; a play begun here and left with nothing written
     /// goes. One written by its room is the room's to take away.
     pub fn leave(self) {
-        if self.lock.is_some()
-            && !self.live
-            && let Err(e) = library::drop_blank(&self.path)
-        {
-            eprintln!("{}: {e:#}", self.path.display());
+        if self.lock.is_none() || self.live {
+            return;
+        }
+        match library::drop_blank(&self.path) {
+            // Windows may keep its folder while the lock in it is held.
+            Ok(true) => {
+                drop(self.lock);
+                if let Some(dir) = self.path.parent() {
+                    let _ = std::fs::remove_dir(dir);
+                }
+            }
+            Ok(false) => {}
+            Err(e) => eprintln!("{}: {e:#}", self.path.display()),
         }
     }
 
