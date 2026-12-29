@@ -607,21 +607,9 @@ pub fn boxed_tool(program: &str, reads: &[&Path], writes: &[&Path]) -> Command {
     in_box(program, reads, writes, None)
 }
 
-/// `program` in the box: what it may read, what it may write, where it
-/// starts (`/tmp`, the box's own, unless said).
-fn in_box(program: &str, reads: &[&Path], writes: &[&Path], start: Option<&Path>) -> Command {
-    let real = |p: &Path| fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
-    let mut c = Command::new("bwrap");
-    // Nothing of the server's own goes in: its password is in its environment.
-    c.env_clear();
-    c.args([
-        "--unshare-all",
-        "--unshare-user",
-        "--disable-userns",
-        "--die-with-parent",
-        "--new-session",
-    ]);
-    c.args(["--cap-drop", "ALL", "--hostname", "sahne"]);
+/// What every box finds of the machine: its programs and libraries, TeX and
+/// the fonts, all to read, and no more of `/etc` than those need.
+pub fn system(c: &mut Command) {
     c.args(["--ro-bind", "/usr", "/usr"]);
     // Links on a merged /usr, folders elsewhere.
     for d in ["/bin", "/sbin", "/lib", "/lib64"] {
@@ -641,6 +629,24 @@ fn in_box(program: &str, reads: &[&Path], writes: &[&Path], start: Option<&Path>
     ] {
         c.args(["--ro-bind-try", d, d]);
     }
+}
+
+/// `program` in the box: what it may read, what it may write, where it
+/// starts (`/tmp`, the box's own, unless said).
+fn in_box(program: &str, reads: &[&Path], writes: &[&Path], start: Option<&Path>) -> Command {
+    let real = |p: &Path| fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    let mut c = Command::new("bwrap");
+    // Nothing of the server's own goes in: its password is in its environment.
+    c.env_clear();
+    c.args([
+        "--unshare-all",
+        "--unshare-user",
+        "--disable-userns",
+        "--die-with-parent",
+        "--new-session",
+    ]);
+    c.args(["--cap-drop", "ALL", "--hostname", "sahne"]);
+    system(&mut c);
     c.args(["--dev", "/dev", "--size", "100000000", "--tmpfs", "/tmp"]);
     for r in reads {
         let r = real(r);

@@ -5,6 +5,7 @@
 //! desktop's window sends through Tauri. What a desktop does with its own
 //! file dialogs and programs becomes uploads and downloads here.
 
+pub mod boxed;
 pub mod confine;
 pub mod door;
 pub mod gate;
@@ -194,12 +195,31 @@ pub fn router(server: Shared, web: Option<PathBuf>) -> Router {
         .layer(DefaultBodyLimit::max(64 << 20));
     let app = Router::new().nest("/api", api).with_state(server);
     match web {
-        Some(dir) => app.fallback_service(
-            tower_http::services::ServeDir::new(&dir)
-                .fallback(tower_http::services::ServeFile::new(dir.join("index.html"))),
-        ),
+        Some(dir) => app.fallback_service(pages(&dir)),
         None => app,
     }
+}
+
+/// What a page of the site may load and run: its own files, and nothing a
+/// play or a name could bring in. Styles are written into the page by the
+/// editor and by Svelte; the reader is WebAssembly.
+const POLICY: &str = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; \
+    style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; \
+    object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'";
+
+/// The built interface; any address that isn't a file of it is its page.
+fn pages(dir: &Path) -> Router {
+    let files = tower_http::services::ServeDir::new(dir)
+        .fallback(tower_http::services::ServeFile::new(dir.join("index.html")));
+    Router::new()
+        .fallback_service(files)
+        .layer(middleware::map_response(|mut r: Response| async move {
+            r.headers_mut().insert(
+                header::CONTENT_SECURITY_POLICY,
+                HeaderValue::from_static(POLICY),
+            );
+            r
+        }))
 }
 
 /// A command's error, as the desktop's window gets it: its message.

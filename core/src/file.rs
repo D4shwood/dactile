@@ -8,6 +8,7 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, SystemTime};
 
 /// The newest versions of a play, all kept.
@@ -98,6 +99,23 @@ pub struct Lock {
     path: PathBuf,
     /// What we wrote in it: while it still says this, it is ours.
     line: String,
+    /// Open, and locked by the system for as long as we live.
+    _held: fs::File,
+}
+
+/// The locks this Dactile has now, as it wrote them.
+static OURS: Mutex<Vec<(PathBuf, String)>> = Mutex::new(Vec::new());
+
+fn ours() -> MutexGuard<'static, Vec<(PathBuf, String)>> {
+    OURS.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Whether some process has the lock file itself locked. It tells the living
+/// from the gone where process numbers can't: the web's servers each count
+/// theirs apart, in a box of their own.
+fn held_open(path: &Path) -> bool {
+    fs::File::open(path)
+        .is_ok_and(|f| matches!(f.try_lock_shared(), Err(fs::TryLockError::WouldBlock)))
 }
 
 #[derive(Debug, PartialEq)]
@@ -156,14 +174,34 @@ pub fn holder(play: &Path) -> Option<String> {
     let pid: u32 = parts.next()?.parse().ok()?;
     let lock_host = parts.next().unwrap_or("");
     let since = parts.next().unwrap_or("");
-    (pid != std::process::id() && alive(pid, lock_host))
-        .then(|| format!("{pid} {lock_host} {since}").trim().to_string())
+    let system = parts.next().is_some_and(|n| n.starts_with(HELD));
+    let path = lock_path(play);
+    let living = if system && lock_host == host() {
+        !ours().iter().any(|(p, l)| *p == path && *l == held) && held_open(&path)
+    } else {
+        pid != std::process::id() && alive(pid, lock_host)
+    };
+    living.then(|| format!("{pid} {lock_host} {since}").trim().to_string())
 }
 
+/// Locks a lock file just made. Someone looking at it (`held_open`) has it
+/// for an instant; a folder on a network may not lock at all.
+fn keep_locked(f: &fs::File) -> bool {
+    (0..20).any(|_| {
+        f.try_lock().is_ok() || {
+            std::thread::sleep(Duration::from_millis(1));
+            false
+        }
+    })
+}
+
+/// Before the count of a lock whose file the system keeps locked too.
+const HELD: char = 'k';
+
 /// "pid host since n name": n, a count of this run's locks, tells two of
-/// them apart; the name, where one is known (`DACTILE_WHO`, given by the
+/// them apart, `k7` where the file is locked as well; the name, where one is known (`DACTILE_WHO`, given by the
 /// web's gate), says who writes.
-fn lock_line() -> String {
+fn lock_line(held: bool) -> String {
     static LOCKS: AtomicUsize = AtomicUsize::new(0);
     let who: String = std::env::var("DACTILE_WHO")
         .unwrap_or_default()
@@ -171,10 +209,15 @@ fn lock_line() -> String {
         .map(|c| if c.is_control() { ' ' } else { c })
         .collect();
     format!(
-        "{} {} {} {} {}\n",
+        "{} {} {} {}{} {}\n",
         std::process::id(),
         host(),
         Local::now().format("%Y-%m-%dT%H:%M"),
+        if held {
+            HELD.to_string()
+        } else {
+            String::new()
+        },
         LOCKS.fetch_add(1, Ordering::Relaxed),
         who.trim()
     )
@@ -200,10 +243,17 @@ pub fn lock(play: &Path) -> Result<LockState> {
             .open(&path);
         match made {
             Ok(mut f) => {
-                let line = lock_line();
+                // Not on Windows, where no one else could read it then.
+                let held = cfg!(unix) && keep_locked(&f);
+                let line = lock_line(held);
                 f.write_all(line.as_bytes())
                     .with_context(|| format!("writing {}", path.display()))?;
-                return Ok(LockState::Ours(Lock { path, line }));
+                ours().push((path.clone(), line.clone()));
+                return Ok(LockState::Ours(Lock {
+                    path,
+                    line,
+                    _held: f,
+                }));
             }
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
                 if let Some(held) = holder(play) {
@@ -235,6 +285,7 @@ pub fn take_over(play: &Path) -> Result<Lock> {
 
 impl Drop for Lock {
     fn drop(&mut self) {
+        ours().retain(|(p, l)| *p != self.path || *l != self.line);
         // Only while it is still ours: another Dactile may have taken it over.
         if fs::read_to_string(&self.path).is_ok_and(|held| held == self.line) {
             let _ = fs::remove_file(&self.path);
@@ -459,6 +510,15 @@ mod tests {
         assert!(lock_path(&p).exists());
         drop(l3);
         assert!(!lock_path(&p).exists());
+        // One the system keeps locked is alive whatever its number says, and
+        // gone when nobody has it open: numbers mean nothing between boxes.
+        let line = format!("{} {} now k0 Ada\n", std::process::id(), host());
+        fs::write(lock_path(&p), &line).unwrap();
+        let theirs = fs::File::open(lock_path(&p)).unwrap();
+        theirs.lock().unwrap();
+        assert!(matches!(lock(&p).unwrap(), LockState::Taken(_)));
+        drop(theirs);
+        assert!(matches!(lock(&p).unwrap(), LockState::Ours(_)));
         fs::remove_dir_all(d).unwrap();
     }
 

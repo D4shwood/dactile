@@ -106,3 +106,21 @@ test("a direction from the commands goes in whole, on a line of its own or in a 
   expect(text).toContain("bıraktı?\n\n\\action{Işık \\{yavaşça\\} söner.}\n");
   expect(text).toContain("kar getirdi. \\ic{güler}\n");
 });
+
+test("a script that isn't the site's own doesn't run", async ({ site }) => {
+  const page = await site.enter("ada");
+  const ran = await page.evaluate(async () => {
+    const box = document.createElement("div");
+    box.innerHTML = `<img src="/yok.png" onerror="window.ran = 1">`;
+    document.body.append(box);
+    const s = document.createElement("script");
+    s.textContent = "window.ran = 2";
+    document.body.append(s);
+    await new Promise((done) => setTimeout(done, 500));
+    return (window as any).ran ?? 0;
+  });
+  expect(ran).toBe(0);
+  // Both were stopped, and said so.
+  expect(site.blocked.length).toBe(2);
+  site.blocked.length = 0;
+});

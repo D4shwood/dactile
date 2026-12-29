@@ -77,6 +77,16 @@ if [ "$1" = live ]; then
   fi
 fi
 
+# The plays people write are TeX, and XeLaTeX reads what it is told to: it
+# runs boxed in, or nothing is put up.
+# Each person's server is in a box of its own too (server/src/boxed.rs), and
+# XeLaTeX's opens inside that one: tried here as they run.
+sys='--ro-bind /usr /usr --ro-bind-try /lib /lib --ro-bind-try /lib64 /lib64 --ro-bind-try /bin /bin'
+if ! run "bwrap --unshare-user --unshare-pid --unshare-ipc --unshare-uts --unshare-cgroup-try --die-with-parent --new-session --cap-drop ALL $sys --dev /dev --proc /proc --tmpfs /tmp -- bwrap --unshare-all --unshare-user --disable-userns --die-with-parent --new-session --cap-drop ALL $sys --dev /dev --tmpfs /tmp /usr/bin/true"; then
+  echo "bwrap doesn't start for the dactile user (or the machine doesn't answer): nothing is put up, as plays would run unboxed. Run setup.sh again, or see docs/web.md."
+  exit 1
+fi
+
 echo "== interface"
 (cd "$repo/app" && npm run --silent build:web -- --logLevel warn)
 
@@ -172,13 +182,13 @@ with zipfile.ZipFile(d / "Dactile-tasinabilir.zip", "w", zipfile.ZIP_DEFLATED) a
 fi
 
 # Each person may keep two gigabytes; past that they can't upload more.
-# XeLaTeX boxed in, where the machine lets its users have the box.
-box=
-if run 'bwrap --unshare-all --unshare-user --ro-bind /usr /usr --ro-bind-try /lib /lib --ro-bind-try /lib64 /lib64 --ro-bind-try /bin /bin /usr/bin/true' 2>/dev/null; then
-  box='DACTILE_SANDBOX=bwrap\n'
-else
-  echo "!! bwrap doesn't start for the dactile user: XeLaTeX will run UNBOXED. Run setup.sh again, or see docs/web.md."
-fi
+# XeLaTeX boxed in: checked above, and the server won't start without it.
+box='DACTILE_SANDBOX=bwrap\n'
+# How the backup went: the one that leaves the machine once it is set up
+# (deploy/yedek/), before that the hourly one here.
+backup=$home/data/cache/backup
+sent=/var/lib/dactile-yedek/durum/$([ "$1" = live ] && echo asil || echo deneme)
+! run "test -d $sent" || backup=$sent/backup
 # Signing in with Google, once site.env has the OAuth client's id and secret.
 google=
 if [ -n "${GOOGLE_ID:-}" ] && [ -n "${GOOGLE_SECRET:-}" ]; then
@@ -192,7 +202,7 @@ if [ -n "${MAIL_URL:-}" ]; then
 fi
 trial=
 [ -z "$stage" ] || trial="DACTILE_STAGE=$stage\n"
-printf '%b' "$box$google$mail$trial"'DACTILE_SITE=https://'"$domain"'\nDACTILE_HOME='"$home"'/data\nDACTILE_WEB='"$home"'/web\nDACTILE_ADDR=127.0.0.1:'"$port"'\nDACTILE_SECURE=1\nDACTILE_DICT=/home/dactile/dict\nDACTILE_BACKUP='"$home"'/data/cache/backup\nDACTILE_QUOTA_MB=2048\n' |
+printf '%b' "$box$google$mail$trial"'DACTILE_SITE=https://'"$domain"'\nDACTILE_HOME='"$home"'/data\nDACTILE_WEB='"$home"'/web\nDACTILE_ADDR=127.0.0.1:'"$port"'\nDACTILE_SECURE=1\nDACTILE_DICT=/home/dactile/dict\nDACTILE_BACKUP='"$backup"'\nDACTILE_QUOTA_MB=2048\n' |
   run "umask 077 && mkdir -p ~/.config/$conf && cat > ~/.config/$conf/env"
 
 # Both sites are backed up: friends write real plays on the trial one too.

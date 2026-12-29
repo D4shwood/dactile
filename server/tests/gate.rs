@@ -243,3 +243,27 @@ async fn reqwest_free_get(gate: &gate::Gate, id: &str) -> u16 {
     s.read_to_string(&mut answer).await.unwrap();
     answer.split(' ').nth(1).unwrap().parse().unwrap()
 }
+
+/// Every page of the site says what it may load, whatever its address; the
+/// gate's own answers aren't pages.
+#[tokio::test]
+async fn a_page_runs_the_sites_own_files_alone() {
+    let dir = std::env::temp_dir().join(format!("dactile-pages-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("index.html"), "<title>Dactile</title>").unwrap();
+    let gate = gate::Gate::new(dir.join("home"), "none".into(), false);
+    let app = gate::router(Arc::new(gate), Some(dir.clone()));
+    for at in ["/", "/index.html", "/davet/ab12"] {
+        let r = app.clone().oneshot(get(at, "")).await.unwrap();
+        assert_eq!(r.status(), StatusCode::OK, "{at}");
+        let says = r.headers()[header::CONTENT_SECURITY_POLICY]
+            .to_str()
+            .unwrap();
+        assert!(
+            says.contains("script-src 'self' 'wasm-unsafe-eval';"),
+            "{says}"
+        );
+        assert!(says.contains("object-src 'none'"), "{says}");
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}

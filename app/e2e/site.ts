@@ -50,6 +50,8 @@ export interface Site {
   /// A play put in `who`'s own folder; where it is. With `asks`, it asks for
   /// the new format as it opens.
   play: (who: Who, name: string, text?: string, asks?: boolean) => string;
+  /// What the site's own policy kept a page from loading: a test fails on it.
+  blocked: string[];
 }
 
 function freePort(): Promise<number> {
@@ -96,6 +98,8 @@ async function start(browser: Browser): Promise<{ site: Site; stop: () => Promis
     DACTILE_WEB: WEB,
     DACTILE_ADDR: `127.0.0.1:${port}`,
     DACTILE_SITE: url,
+    // Boxed as on the real site, when asked: DACTILE_SANDBOX=bwrap npm run e2e
+    DACTILE_SANDBOX: process.env.DACTILE_SANDBOX ?? "",
   };
   const codes = Object.entries(PEOPLE).map(([id, name]) => {
     execFileSync(GATE, ["add", id, name, ...(id === "ada" ? ["--owner"] : [])], { env });
@@ -133,11 +137,17 @@ async function start(browser: Browser): Promise<{ site: Site; stop: () => Promis
     throw e;
   }
 
+  const blocked: string[] = [];
   const site: Site = {
     url,
+    blocked,
     home,
     async enter(who) {
       const page = await (await browser.newContext({ locale: "tr-TR", viewport: { width: 1400, height: 860 } })).newPage();
+      page.on("console", (m) => m.text().startsWith("blocked: ") && blocked.push(m.text()));
+      await page.addInitScript(() =>
+        document.addEventListener("securitypolicyviolation", (e) => console.error(`blocked: ${e.violatedDirective} ${e.blockedURI} ${e.sourceFile}`)),
+      );
       await page.goto(url);
       await page.getByLabel("Kullanıcı adı ya da e-posta").fill(who);
       await page.getByLabel("Parola", { exact: true }).fill(password(who));
@@ -165,6 +175,7 @@ export const test = base.extend<{ site: Site }>({
     await use(site);
     for (const c of browser.contexts()) await c.close();
     await stop();
+    expect(site.blocked).toEqual([]);
   },
 });
 

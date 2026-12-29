@@ -33,7 +33,7 @@ use hyper_util::client::legacy::connect::HttpConnector;
 use hyper_util::rt::TokioExecutor;
 use serde_json::{Value, json};
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
@@ -61,6 +61,15 @@ impl Theirs {
         let mut p = self.process.lock().unwrap_or_else(|e| e.into_inner());
         let _ = p.kill();
         let _ = p.wait();
+        // Boxed, what was waited for is the box: the server in it goes with
+        // it, a moment later. Nothing of its is touched before that.
+        let at = std::net::SocketAddr::from(([127, 0, 0, 1], self.port));
+        for _ in 0..200 {
+            if std::net::TcpStream::connect_timeout(&at, Duration::from_millis(50)).is_err() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
     }
 }
 
@@ -93,6 +102,8 @@ pub struct Gate {
     /// `pbe` on the site friends try things on before the real one gets
     /// them: the page then says it is a trial. Empty on the real site.
     pub stage: String,
+    /// Each person's server runs in a box (`boxed.rs`).
+    pub boxed: bool,
     door: Door,
     /// Invitations being taken up with Google, for the trip: by its state.
     trips: std::sync::Mutex<HashMap<String, (u64, Joining)>>,
@@ -131,6 +142,7 @@ impl Gate {
             mail: None,
             site: "http://127.0.0.1:1430".into(),
             stage: String::new(),
+            boxed: false,
             trips: std::sync::Mutex::new(HashMap::new()),
             running: tokio::sync::Mutex::new(HashMap::new()),
             client: Client::builder(TokioExecutor::new()).build(HttpConnector::new()),
@@ -162,7 +174,11 @@ impl Gate {
         let person = people::find(&self.home, id);
         let by_link = person.as_ref().is_some_and(|p| p.by_link);
         let who = person.map(|p| p.name).unwrap_or_default();
-        let mut c = std::process::Command::new(&self.server);
+        let mut c = if self.boxed {
+            self.in_box(&folder, id)?
+        } else {
+            std::process::Command::new(&self.server)
+        };
         c.env("DACTILE_DATA", &folder)
             .env("DACTILE_PROJECTS", reach)
             .env("DACTILE_WHO", who)
@@ -207,6 +223,35 @@ impl Gate {
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
         Err(format!("the server for {id} didn't start"))
+    }
+
+    /// A person's server in a box with their folder and their projects.
+    fn in_box(&self, folder: &Path, id: &str) -> Result<std::process::Command, String> {
+        let real = |p: &Path| {
+            p.canonicalize()
+                .map_err(|e| format!("{}: {e}", p.display()))
+        };
+        let mut writes = vec![real(folder)?];
+        for r in projects::reach(&self.home, id) {
+            // The whole project's: its plays' history is beside them.
+            writes.push(real(r.dir.parent().unwrap_or(&r.dir))?);
+        }
+        // How the backup went, which the start screen says, and the words.
+        let backup = std::env::var_os("DACTILE_BACKUP").map(PathBuf::from);
+        let dict = std::env::var_os("DACTILE_DICT").map(PathBuf::from);
+        let reads: Vec<&Path> = [backup.as_deref().and_then(Path::parent), dict.as_deref()]
+            .into_iter()
+            .flatten()
+            .collect();
+        let writes: Vec<&Path> = writes.iter().map(PathBuf::as_path).collect();
+        let mut c = crate::boxed::server(&real(&self.server)?, &writes, &reads);
+        c.env("DACTILE_SANDBOX", "bwrap");
+        for name in ["DACTILE_BACKUP", "DACTILE_DICT", "DACTILE_QUOTA_MB"] {
+            if let Some(v) = std::env::var_os(name) {
+                c.env(name, v);
+            }
+        }
+        Ok(c)
     }
 
     /// Stops the servers nobody has asked anything for `idle`, and those of
@@ -321,10 +366,7 @@ pub fn router(gate: Shared, web: Option<PathBuf>) -> Router {
         .route("/anahtar/{code}", get(key_in))
         .with_state(gate);
     match web {
-        Some(dir) => app.fallback_service(
-            tower_http::services::ServeDir::new(&dir)
-                .fallback(tower_http::services::ServeFile::new(dir.join("index.html"))),
-        ),
+        Some(dir) => app.fallback_service(crate::pages(&dir)),
         None => app,
     }
     .layer(axum::middleware::map_response(newest))

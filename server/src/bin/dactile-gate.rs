@@ -153,6 +153,8 @@ fn serve() -> anyhow::Result<()> {
         gate.site = format!("http://{addr}");
     }
     gate.stage = std::env::var("DACTILE_STAGE").unwrap_or_default();
+    // Each person's server in a box of its own, as XeLaTeX is.
+    gate.boxed = dactile::build::boxed();
     let gate = Arc::new(gate);
     tokio::runtime::Runtime::new()?.block_on(async {
         let listener = tokio::net::TcpListener::bind(&addr).await?;
