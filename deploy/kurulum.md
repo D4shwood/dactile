@@ -59,7 +59,7 @@ MAIL_FROM=Dactile <dactile@ALAN-ADI>
 
 Ne olduğu `docs/web.md`'de. Sahip sırayla:
 
-1. `sudo pacman -S age`, sonra `bash deploy/yedek/anahtar.sh`: iki anahtar yapar. Biri parola yöneticisine, öteki kâğıda.
+1. `sudo pacman -S age`, sonra `bash deploy/yedek/anahtar.sh`: iki anahtar yapar. Anahtarlar bilerek klasik türdendir (`age1...`): Ubuntu 24.04'ün `age`'i yeni kuantum sonrası türü (`age1pq1...`) tanımaz. Biri parola yöneticisine, öteki kâğıda.
 2. GitHub'da boş, **özel** bir depo açar ve `deploy/site.env`'e yazar: `YEDEK_DEPO=git@github.com:KULLANICI/DEPO.git`
 3. `bash deploy/first.sh` (yeniden çalışması zararsız): sunucuda `dactile-yedek` kullanıcısını, saatlik işi ve onun kendi SSH anahtarını kurar, açık anahtarı yazar. O, depoya "Deploy key" olarak, yazma izniyle eklenir.
 4. `bash deploy/yedek/drive.sh`: Google Drive'a bir kez izin. Yalnızca kendi koyduğu dosyaları görür.

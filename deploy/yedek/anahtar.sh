@@ -11,13 +11,22 @@ umask 077
 command -v age-keygen >/dev/null || { echo "Önce age gerekli:  sudo pacman -S age"; exit 1; }
 to=$HOME/Dactile-yedek/anahtarlar
 public=$HOME/.config/dactile-release/yedek.pub
+# The classic kind, which every age opens: a newer age makes post-quantum ones
+# by itself, and the server's (Ubuntu 24.04) doesn't know those.
+if [ -s "$public" ] && grep -q '^age1pq1' "$public"; then
+  echo "Eski anahtarlar sunucunun tanımadığı türden: kenara alındı, yenileri yapılıyor."
+  aside=$to/kullanilmayan-$(date +%s)
+  mkdir -p "$aside"
+  mv "$to"/anahtar-?.txt "$aside/"
+  mv "$public" "$aside/"
+fi
 if [ -s "$public" ]; then
   echo "Anahtarlar zaten var (açık olanları $public içinde). Yenileri yapılmadı."
   exit 0
 fi
 mkdir -p "$to" "$(dirname "$public")"
 for n in 1 2; do
-  age-keygen -o "$to/anahtar-$n.txt" 2>/dev/null
+  age-keygen -pq=false -o "$to/anahtar-$n.txt" 2>/dev/null || age-keygen -o "$to/anahtar-$n.txt" 2>/dev/null
 done
 for n in 1 2; do age-keygen -y "$to/anahtar-$n.txt"; done > "$public.yeni"
 mv "$public.yeni" "$public"
