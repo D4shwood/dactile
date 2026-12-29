@@ -275,6 +275,27 @@ test("the cover's form writes the page's own lines, and its look goes into the f
   expect(execFileSync("unzip", ["-p", file(), "play.toml"]).toString()).toContain("contents = true");
 });
 
+test("a name typed after the one Enter wrote is the speaker, once", async ({ site }) => {
+  const page = await begin(site);
+  const enter = () => page.keyboard.press("Enter");
+  await page.keyboard.type("Kar");
+  for (let i = 0; i < 2; i++) await enter();
+  await page.keyboard.type("ADA");
+  await enter();
+  await page.keyboard.type("BARAN");
+  for (let i = 0; i < 4; i++) await enter();
+  await page.keyboard.type("ADA: Kapıyı kim açtı?");
+  await enter();
+  const said = page.locator(".cm-d-line").last();
+  await expect(said).toHaveText(/^BARAN: ?$/);
+  // The one it offers, and then another.
+  await page.keyboard.type("BARAN: Rüzgâr.");
+  await expect(said).toHaveText("BARAN: Rüzgâr.");
+  await enter();
+  await page.keyboard.type("baran: Yalan değil.");
+  await expect(said).toHaveText("BARAN: Yalan değil.");
+});
+
 test("a parenthesis opened by its button on a tablet is typed out of", async ({ site, browser }) => {
   const signedIn = await (await site.enter("ada")).context().storageState();
   const tablet = await browser.newContext({ locale: "tr-TR", viewport: { width: 1400, height: 860 }, hasTouch: true, isMobile: true, storageState: signedIn });
