@@ -9,6 +9,8 @@
     web,
     steps,
     plays,
+    bring = api.archiveBack,
+    wipe = (at) => (steps ? stepErase(at) : api.archiveErase(at)),
     back,
     changed,
   }: {
@@ -18,6 +20,10 @@
     /// On a computer whose plays are kept on a site too.
     steps: boolean;
     plays: Archived[];
+    /// Out of the archive, and out of it for good: this computer's, unless
+    /// it is a site's that is shown.
+    bring?: (at: string) => Promise<string>;
+    wipe?: (at: string) => Promise<unknown>;
     /// One came back: where it is.
     back: (path: string) => Promise<void>;
     changed: () => Promise<void>;
@@ -42,7 +48,7 @@
 
   const restore = (p: Archived, at: Event) =>
     run(async () => {
-      const path = await api.archiveBack(p.path);
+      const path = await bring(p.path);
       await back(path);
       notify({ text: l(`«${p.title}» oyunlarının arasında.`, `«${p.title}» is among your plays again.`), at });
     });
@@ -70,7 +76,7 @@
     });
     if (yes)
       await run(async () => {
-        await (steps ? stepErase(p.path) : api.archiveErase(p.path));
+        await wipe(p.path);
         await changed();
       });
   }

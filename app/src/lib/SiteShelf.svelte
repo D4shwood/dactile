@@ -5,7 +5,8 @@
   // one of them is open). The desktop only: in the browser the page is the
   // site.
   import { onMount } from "svelte";
-  import type { Home, PlayCard } from "./api";
+  import type { Archived, Home, PlayCard } from "./api";
+  import Archive from "./Archive.svelte";
   import { ask, notify } from "./asking.svelte";
   import { API, SignedOut } from "./site/commands";
   import { askStep, lookAtStep, step, stepAgree } from "./site/step.svelte";
@@ -43,6 +44,9 @@
   });
   let door = $state<SiteDoor | null>(null);
   let home = $state<Pick<Home, "plays" | "projects"> | null>(null);
+  /// The site's archive, and whether it is what is shown.
+  let archived = $state.raw<Archived[]>([]);
+  let inArchive = $state(false);
   /// What went wrong, said in place of the list.
   let trouble = $state("");
   let loading = $state(true);
@@ -78,6 +82,7 @@
       newer = await siteUpdate().catch(() => null);
       if (door.api !== API) return;
       home = await site.call<Home>("home", {});
+      archived = await site.call<Archived[]>("archive", {});
     } catch (e) {
       if (e instanceof SignedOut) {
         // Taken off on the site: the link is no good, and goes.
@@ -145,6 +150,24 @@
     if (yes) await stepAgree(false);
   }
 
+  async function archive(p: PlayCard, at: Event) {
+    const yes = await ask({
+      title: l(`«${p.title}» arşivlensin mi?`, `Archive «${p.title}»?`),
+      detail: l("Listeden kalkar, sitenin arşivinden geri alabilirsin.", "Off the list; the site's archive gives it back."),
+      yes: l("Arşivle", "Archive"),
+      no: l("Vazgeç", "Cancel"),
+      at,
+    });
+    if (!yes) return;
+    try {
+      await site.call("play_archive", { path: p.path });
+      await load();
+      notify({ text: l(`«${p.title}» arşivde.`, `«${p.title}» is in the archive.`), at });
+    } catch (e) {
+      notify({ text: String(e), warn: true, at });
+    }
+  }
+
   async function openThere(p: PlayCard) {
     await useSite(true);
     open(p.path);
@@ -156,17 +179,18 @@
 
 <h1>{l("Çevrimiçi", "Online")}</h1>
 
-{#snippet shelf(title: string, plays: PlayCard[], note: string)}
+{#snippet shelf(title: string, plays: PlayCard[], note: string, mine: boolean)}
   <section class="shelf">
-    <h2 class="ui-eyebrow">{title} <span class="ui-chip">{plays.length}</span>{#if note}<span class="ui-chip accent">{note}</span>{/if}</h2>
+    <h2>{title}{#if note}<em>{note}</em>{/if}</h2>
     {#if plays.length}
       <ul>
         {#each plays as p (p.path)}
           <li>
-            <button class="ui-card play" onclick={() => openThere(p)} title={p.title}>
-              <span class="ui-clip title">{p.title}</span>
-              <span class="meta ui-clip">{[p.author, p.draft, when(p.modified)].filter(Boolean).join(" · ")}</span>
+            <button class="play" onclick={() => openThere(p)} title={p.title}>
+              <b>{p.title}</b>
+              <span class="meta">{[p.author, p.draft, when(p.modified)].filter(Boolean).join(", ")}</span>
             </button>
+            {#if mine}<button class="put" onclick={(e) => archive(p, e)} aria-label={l(`«${p.title}» oyununu arşivle`, `Archive «${p.title}»`)}>{l("Arşivle", "Archive")}</button>{/if}
           </li>
         {/each}
       </ul>
@@ -258,14 +282,29 @@
         </button>
       {/if}
     </div>
+  {:else if inArchive}
+    <button class="put" onclick={() => (inArchive = false)}>{l("Sitedeki oyunlar", "The plays on the site")}</button>
+    <Archive
+      {tr}
+      web
+      steps={false}
+      plays={archived}
+      bring={(path) => site.call<string>("archive_back", { path })}
+      wipe={(path) => site.call("archive_erase", { path })}
+      back={load}
+      changed={load}
+    />
   {:else if home}
     {const single = $derived((home.projects ?? []).filter((p) => p.single))}
     {const withMe = $derived(single.filter((p) => p.role !== "admin").flatMap((p) => p.plays))}
-    {@render shelf(l("Oyunlarım", "My plays"), [...home.plays, ...single.filter((p) => p.role === "admin").flatMap((p) => p.plays)], "")}
-    {#if withMe.length}{@render shelf(l("Benimle paylaşılanlar", "Shared with me"), withMe, "")}{/if}
+    {@render shelf(l("Oyunlarım", "My plays"), [...home.plays, ...single.filter((p) => p.role === "admin").flatMap((p) => p.plays)], "", true)}
+    {#if withMe.length}{@render shelf(l("Benimle paylaşılanlar", "Shared with me"), withMe, "", false)}{/if}
     {#each (home.projects ?? []).filter((p) => !p.single) as pr (pr.id)}
-      {@render shelf(pr.name, pr.plays, pr.mode === "together" ? l("birlikte", "together") : l("sırayla", "in turns"))}
+      {@render shelf(pr.name, pr.plays, pr.mode === "together" ? l("birlikte", "together") : l("sırayla", "in turns"), pr.role === "admin" || pr.role === "writer")}
     {/each}
+    {#if archived.length}
+      <button class="put" onclick={() => (inArchive = true)}>{l("Sitenin arşivi", "The site's archive")} ({archived.length})</button>
+    {/if}
   {/if}
 {/if}
 
@@ -315,46 +354,70 @@
   }
   .shelf {
     max-width: 900px;
-    margin-bottom: 20px;
-  }
-  .shelf h2 .ui-chip {
-    text-transform: none;
-    letter-spacing: 0;
+    margin-bottom: 34px;
   }
   .shelf h2 {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    margin-bottom: 8px;
+    margin: 0 0 10px;
+    font: 700 18px var(--sans);
+  }
+  .shelf em {
+    margin-left: 12px;
+    color: var(--chrome-muted);
+    font: 400 15px var(--sans);
   }
   ul {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-    gap: 8px;
     margin: 0;
     padding: 0;
     list-style: none;
   }
+  li {
+    display: flex;
+    gap: 8px 24px;
+    align-items: baseline;
+    border-top: 1px solid var(--chrome-line);
+  }
   .play {
-    display: grid;
-    gap: 2px;
-    width: 100%;
-    padding: 10px 12px;
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    gap: 4px 20px;
+    align-items: baseline;
+    min-width: 0;
+    padding: 14px 0;
     color: var(--chrome-fg);
-    font: 13px var(--sans);
+    font: 15px var(--sans);
     text-align: left;
+    background: none;
+    border: 0;
     cursor: pointer;
   }
-  .play:hover {
-    border-color: var(--accent-ink);
+  .play b {
+    font-size: 19px;
+    overflow-wrap: anywhere;
   }
-  .title {
-    font: 600 15px var(--serif);
+  .play:hover b {
+    text-decoration: underline;
+    text-decoration-color: var(--mark);
+    text-decoration-thickness: 3px;
+    text-underline-offset: 5px;
+  }
+  .put {
+    padding: 6px 0;
+    color: var(--chrome-muted);
+    font: 15px var(--sans);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+  .put:hover {
+    color: var(--chrome-fg);
   }
   .meta,
   .muted {
     color: var(--chrome-muted);
-    font-size: 12px;
+    font-size: 15px;
   }
   .error {
     color: var(--danger);
