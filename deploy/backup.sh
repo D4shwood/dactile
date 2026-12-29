@@ -12,6 +12,8 @@
 set -uo pipefail
 data=${DACTILE_DATA:-$HOME/data}
 keep=5
+# The trial site's go to a folder of their own (backup-pbe.service).
+drive=drive:${DACTILE_DRIVE:-Dactile-yedek}
 cd "$data" || exit 1
 error=
 away=0
@@ -60,18 +62,18 @@ fi
 
 if rclone listremotes 2>/dev/null | grep -qx 'drive:'; then
   today=$(date +%F)
-  if ! rclone lsf --dirs-only drive:Dactile-yedek 2>/dev/null | grep -qx "$today/"; then
+  if ! rclone lsf --dirs-only "$drive" 2>/dev/null | grep -qx "$today/"; then
     # The committed files only, as they are now.
     snap=$(mktemp -d /tmp/dactile-yedek.XXXXXX)
     git archive --format=tar HEAD | tar -x -C "$snap"
-    if rclone copy "$snap" "drive:Dactile-yedek/$today"; then
+    if rclone copy "$snap" "$drive/$today"; then
       echo "drive: $today"
     else
       error="${error:+$error, }Drive"
     fi
     case $snap in /tmp/dactile-yedek.*) rm -r -- "$snap" ;; esac
-    rclone lsf --dirs-only drive:Dactile-yedek | sort | head -n -"$keep" | while read -r old; do
-      rclone purge "drive:Dactile-yedek/$old"
+    rclone lsf --dirs-only "$drive" | sort | head -n -"$keep" | while read -r old; do
+      rclone purge "$drive/$old"
     done
   fi
   # Today's copy is there, made now or earlier today.

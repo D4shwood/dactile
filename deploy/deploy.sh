@@ -8,8 +8,8 @@
 #   ... --no-windows              with Linux's desktop alone
 #
 # The two are apart: each its own folder, accounts, plays and service. The
-# trial site lives in ~/pbe and listens on 1431; it has no backups, and its
-# page says it is a trial.
+# trial site lives in ~/pbe and listens on 1431; it is backed up too
+# (backup-pbe.timer), and its page says it is a trial.
 #
 # The interface is built here; the server is built there, as the machine is
 # ARM; then the service restarts. What is put up is the committed tree: with
@@ -114,7 +114,7 @@ for f in /usr/share/hunspell/tr_TR.aff /usr/share/hunspell/tr_TR.dic; do
   [ -f "$f" ] && put "$f" "$to:dict/"
 done
 put "$here/backup.sh" "$to:bin/backup.sh"
-put "$here/dactile.service" "$here/dactile-pbe.service" "$here/backup.service" "$here/backup.timer" "$to:.config/systemd/user/"
+put "$here/dactile.service" "$here/dactile-pbe.service" "$here/backup.service" "$here/backup.timer" "$here/backup-pbe.service" "$here/backup-pbe.timer" "$to:.config/systemd/user/"
 
 if [ -n "$desktop" ]; then
   echo "== desktop (built here, signed, handed out by the site)"
@@ -195,9 +195,9 @@ trial=
 printf '%b' "$box$google$mail$trial"'DACTILE_SITE=https://'"$domain"'\nDACTILE_HOME='"$home"'/data\nDACTILE_WEB='"$home"'/web\nDACTILE_ADDR=127.0.0.1:'"$port"'\nDACTILE_SECURE=1\nDACTILE_DICT=/home/dactile/dict\nDACTILE_BACKUP='"$home"'/data/cache/backup\nDACTILE_QUOTA_MB=2048\n' |
   run "umask 077 && mkdir -p ~/.config/$conf && cat > ~/.config/$conf/env"
 
-# Backups are the real site's: the trial one's plays are for trying.
-timer=
-[ "$1" = pbe ] || timer=backup.timer
+# Both sites are backed up: friends write real plays on the trial one too.
+timer=backup.timer
+[ "$1" = live ] || timer=backup-pbe.timer
 run "systemctl --user daemon-reload && systemctl --user enable --now -q $unit $timer && systemctl --user restart $unit"
 sleep 2
 echo "== check"
