@@ -544,6 +544,15 @@ async fn notes_are_everyones_and_live() {
     )
     .await;
     assert_ne!(s, StatusCode::OK, "Ada's is not his to delete");
+    // Nor with his own: then neither goes.
+    let (s, _) = call(
+        &app,
+        &cem,
+        "note_set_many",
+        json!({ "text": text, "ids": [mine, id], "state": "delete" }),
+    )
+    .await;
+    assert_ne!(s, StatusCode::OK, "Ada's is not his to delete");
     let (s, cards) = call(
         &app,
         &cem,

@@ -143,6 +143,16 @@ pub fn set_state(notes: &mut Notes, i: usize, state: &str) -> anyhow::Result<()>
     Ok(())
 }
 
+/// `set_state` of several notes, by their ids; those gone since are passed over.
+pub fn set_many(notes: &mut Notes, ids: &[String], state: &str) -> anyhow::Result<()> {
+    for id in ids {
+        if let Some(i) = notes.find(id) {
+            set_state(notes, i, state)?;
+        }
+    }
+    Ok(())
+}
+
 pub fn reply(notes: &mut Notes, i: usize, author: &str, text: &str) -> anyhow::Result<()> {
     let n = notes
         .list
@@ -251,6 +261,22 @@ mod tests {
         assert_eq!(changes.len(), 1);
         assert_eq!(changes[0].insert, "Ayaz");
         assert_eq!(n.list[0].state, State::Done);
+    }
+
+    #[test]
+    fn several_notes_go_and_the_others_stay() {
+        let mut n = Notes::default();
+        for text in ["bir", "iki", "üç", "dört", "beş"] {
+            add(&mut n, PLAY, 0, "Ada", text).unwrap();
+        }
+        let ids: Vec<String> = cards(PLAY, &n).into_iter().map(|c| c.id).collect();
+        // One of them someone else deleted meanwhile.
+        let gone = [ids[0].clone(), "yok".into(), ids[2].clone(), ids[3].clone()];
+        set_many(&mut n, &gone, "delete").unwrap();
+        let left: Vec<&str> = n.list.iter().map(|n| n.text.as_str()).collect();
+        assert_eq!(left, ["iki", "beş"]);
+        set_many(&mut n, &ids, "archive").unwrap();
+        assert!(n.list.iter().all(|n| n.archived));
     }
 
     #[test]

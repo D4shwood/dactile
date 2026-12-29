@@ -127,6 +127,12 @@ export class PlayNotes {
     this.show();
   };
 
+  setMany = async (ids: string[], state: string) => {
+    this.cards = await api.noteSetMany(this.text(), ids, state).catch((e) => (this.d.say(String(e), true), api.notes(this.text())));
+    this.unpick();
+    this.show();
+  };
+
   add = async (author: string, body: string) => {
     try {
       this.cards = await api.noteAdd(this.text(), this.d.view.state.selection.main.head, author, body);

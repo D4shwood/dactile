@@ -62,7 +62,9 @@ kapatmak ve düzeltmeyi uygulamak yazanlarındır.
 **Ctrl+N** notları açar, her biri kendi satırının yanında durur; **Alt+N** seçili yere
 yeni not başlatır. Notun kendi düğmeleri düzeltmesini uygular (`“yanlış” → doğru`;
 Ctrl+Z geri alır), cevap yazar, yapıldı der; **Daha** altında arşivler, gizler ya da
-siler. **Tümünü uygula** bütün düzeltmeleri birlikte yapar. Not listesindeyken tuşlar da
+siler. **Tümünü uygula** bütün düzeltmeleri birlikte yapar. **Seç** birden çok notu
+birlikte seçtirir (Ctrl ya da Shift ile tıklamak da); seçilenler birlikte yapıldı olur,
+arşivlenir ya da silinir. Not listesindeyken tuşlar da
 çalışır: ↑↓ notlar arasında gezer, `n` yeni not, `r` cevap, ␣ yapıldı, `u` uygula,
 `h` gizle, `a` arşivle, Esc oyuna döner.
 

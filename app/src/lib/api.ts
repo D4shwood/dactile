@@ -359,6 +359,7 @@ export const api = {
     invoke<NoteCard[]>("note_add", { text, at, author, body }),
   // A note by its id, and where it is for a site older than ids.
   noteSet: (text: string, n: NoteRef, state: string) => invoke<NoteCard[]>("note_set", { text, ...n, state }),
+  noteSetMany: (text: string, ids: string[], state: string) => invoke<NoteCard[]>("note_set_many", { text, ids, state }),
   noteReply: (text: string, n: NoteRef, author: string, reply: string) =>
     invoke<NoteCard[]>("note_reply", { text, ...n, author, reply }),
   notesPaste: (reply: string, author: string) => invoke<Merged>("notes_paste", { reply, author }),

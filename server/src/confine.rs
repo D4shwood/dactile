@@ -161,6 +161,7 @@ pub const WRITES: &[&str] = &[
     "build",
     "note_add",
     "note_set",
+    "note_set_many",
     "note_reply",
     "notes_paste",
     "note_fix",
@@ -199,7 +200,7 @@ pub const WRITES: &[&str] = &[
 /// Of `WRITES`, those one who only reads a play still runs there: they
 /// write its notes (a note, a reply; deleting one's own, which the
 /// backend checks), never the play.
-pub const NOTE_WRITES: &[&str] = &["note_add", "note_reply", "note_set"];
+pub const NOTE_WRITES: &[&str] = &["note_add", "note_reply", "note_set", "note_set_many"];
 
 /// The commands that write nothing where they are pointed: they read, or
 /// write only in the person's own folder.

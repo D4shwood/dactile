@@ -304,20 +304,43 @@ pub fn note_set(
     let reads_only = a.open_reads_only();
     a.change_notes(|n| {
         let i = notes::which(n, id.as_deref(), i)?;
-        // One who only reads a play deletes their own notes, and changes
-        // no one's.
         if reads_only {
-            let mine = n.list[i].author == notes::author("");
-            anyhow::ensure!(
-                state == "delete" && mine,
-                "{}",
-                dactile::lang::l(
-                    "Bu oyunu yalnızca okuyabiliyorsun: not düşüp yanıt yazabilir, kendi notunu silebilirsin.",
-                    "You may only read this play: you can add notes, reply, and delete your own.",
-                )
-            );
+            theirs_to_delete(n, &[i], &state)?;
         }
         notes::set_state(n, i, &state)
+    })?;
+    Ok(notes::cards(&text, &a.notes))
+}
+
+/// One who only reads a play deletes their own notes, and changes no one's.
+fn theirs_to_delete(n: &Notes, which: &[usize], state: &str) -> anyhow::Result<()> {
+    let me = notes::author("");
+    anyhow::ensure!(
+        state == "delete" && which.iter().all(|&i| n.list[i].author == me),
+        "{}",
+        dactile::lang::l(
+            "Bu oyunu yalnızca okuyabiliyorsun: not düşüp yanıt yazabilir, kendi notunu silebilirsin.",
+            "You may only read this play: you can add notes, reply, and delete your own.",
+        )
+    );
+    Ok(())
+}
+
+/// `note_set` of several notes at once, in one write: all of them or none.
+pub fn note_set_many(
+    app: &Shared,
+    text: String,
+    ids: Vec<String>,
+    state: String,
+) -> Res<Vec<NoteCard>> {
+    let mut a = app.lock();
+    let reads_only = a.open_reads_only();
+    a.change_notes(|n| {
+        if reads_only {
+            let which: Vec<usize> = ids.iter().filter_map(|id| n.find(id)).collect();
+            theirs_to_delete(n, &which, &state)?;
+        }
+        notes::set_many(n, &ids, &state)
     })?;
     Ok(notes::cards(&text, &a.notes))
 }
@@ -1231,6 +1254,7 @@ commands! {
         notes_list(text: String);
         note_add(text: String, at: usize, author: String, body: String);
         note_set(text: String, id: Option<String>, i: Option<usize>, state: String);
+        note_set_many(text: String, ids: Vec<String>, state: String);
         note_reply(text: String, id: Option<String>, i: Option<usize>, author: String, reply: String);
         notes_paste(reply: String, author: String);
         note_fix(text: String, id: Option<String>, i: Option<usize>);

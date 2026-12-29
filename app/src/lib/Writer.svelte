@@ -1449,6 +1449,7 @@
         pick={notes.pick}
         unpick={notes.unpick}
         set={notes.set}
+        setMany={notes.setMany}
         add={notes.add}
         reply={notes.reply}
         fix={notes.fix}

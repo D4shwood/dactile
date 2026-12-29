@@ -1,6 +1,6 @@
 // The look, and every screen in it.
 
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { type Locator, type Page } from "@playwright/test";
 import { clickIn, expect, onDisk, PLAY, set, sheet, test } from "./site";
 
@@ -221,6 +221,40 @@ test("one scene shows alone, and what is hidden is safe", async ({ site }) => {
   await expect(near).toHaveCount(0);
   await expect(text).toContainText("Olur.");
   await expect(text).toContainText("Son söz bu.");
+});
+
+test("several notes are chosen and deleted together", async ({ site }, info) => {
+  const path = site.play("ada", "kar-masali");
+  const file = path.replace(/\.tex$/, ".notlar.md");
+  writeFileSync(file, ["Bir", "İki", "Üç", "Dört", "Beş"].map((t) => `- [ ] 1 · **Ada** · ${t} numaralı not.\n`).join(""));
+  const page = await site.enter("ada");
+  await wear(page, { tone: "day" });
+  await page.getByRole("button", { name: /Kar Masalı.*Yazmaya devam/ }).click();
+  await page.getByRole("button", { name: /^Notlar/ }).click();
+  await page.getByRole("button", { name: /^Hepsi/ }).click();
+  const notes = page.locator("aside.notes article");
+  const note = (t: string) => notes.filter({ hasText: `${t} numaralı` });
+  const foot = page.locator("aside.notes footer");
+  await expect(notes).toHaveCount(5);
+
+  // From one to another with Shift; Esc lets them go.
+  await note("Bir").click();
+  await note("Üç").click({ modifiers: ["Shift"] });
+  await expect(foot).toContainText("3 not seçili");
+  await foot.getByRole("button", { name: "Vazgeç" }).click();
+  await expect(foot.getByRole("button", { name: "Yeni not" })).toBeVisible();
+
+  // By touch: Seç, then a tap on each.
+  await foot.getByRole("button", { name: "Seç", exact: true }).click();
+  for (const t of ["Bir", "Üç", "Dört", "Beş", "Beş"]) await note(t).click();
+  await expect(foot).toContainText("3 not seçili");
+  await page.screenshot({ path: info.outputPath("chosen.png") });
+  await foot.getByRole("button", { name: "Sil" }).click();
+  await expect(page.getByText("3 not silinsin mi?")).toBeVisible();
+  await page.screenshot({ path: info.outputPath("ask.png") });
+  await page.getByRole("alertdialog").getByRole("button", { name: "Sil" }).click();
+  await expect(notes).toHaveCount(2);
+  await expect.poll(() => readFileSync(file, "utf8").match(/\S+ numaralı/g)).toEqual(["İki numaralı", "Beş numaralı"]);
 });
 
 test("notes stand beside their lines, and a word on the page picks its own", async ({ site }) => {

@@ -27,6 +27,7 @@
     pick,
     unpick,
     set,
+    setMany,
     add,
     reply,
     fix,
@@ -56,6 +57,7 @@
     pick: (i: number) => void;
     unpick: () => void;
     set: (i: number, state: string) => void;
+    setMany: (ids: string[], state: string) => Promise<void>;
     add: (author: string, body: string) => void;
     reply: (i: number, author: string, text: string) => void;
     fix: (i: number) => void;
@@ -214,9 +216,73 @@
     if (picked !== i) more = false;
     pick(i);
   }
+  // -------------------------------------------------------- several at once
+
+  /// Notes are being chosen, not picked: Seç, or a click with Ctrl or Shift.
+  let choosing = $state(false);
+  /// The chosen ones, by id: their places change as others come and go.
+  let chosen = $state<string[]>([]);
+  /// The last one clicked: Shift chooses from it.
+  let anchor: string | null = null;
+  const whole = $derived((beside ? open : shown).filter(mayDelete));
+  const some = $derived(whole.filter((c) => chosen.includes(c.id)));
+
+  function stop() {
+    choosing = false;
+    chosen = [];
+    anchor = null;
+  }
+  /// `one` is the note clicked, if one was.
+  function start(one?: NoteCard) {
+    const from = cards.find((c) => c.i === picked);
+    choosing = true;
+    chosen = one && from && mayDelete(from) ? [from.id] : [];
+    anchor = one && from ? from.id : null;
+    replying = null;
+    unpick();
+  }
+  function all() {
+    if (!choosing) start();
+    chosen = some.length === whole.length ? [] : whole.map((c) => c.id);
+  }
+  function clicked(c: NoteCard, e: MouseEvent) {
+    const several = e.ctrlKey || e.metaKey || e.shiftKey;
+    if (!choosing && !(several && !looks)) return picked === c.i || choose(c.i);
+    if (!choosing) start(c);
+    if (!mayDelete(c)) return;
+    const a = whole.findIndex((x) => x.id === anchor);
+    if (e.shiftKey && a >= 0) {
+      const b = whole.findIndex((x) => x.id === c.id);
+      const run = whole.slice(Math.min(a, b), Math.max(a, b) + 1).map((x) => x.id);
+      chosen = [...new Set([...chosen, ...run])];
+    } else {
+      chosen = chosen.includes(c.id) ? chosen.filter((x) => x !== c.id) : [...chosen, c.id];
+      anchor = c.id;
+    }
+  }
+  async function setSome(state: string) {
+    const ids = some.map((c) => c.id);
+    stop();
+    await setMany(ids, state);
+  }
+  async function removeSome(at: Event) {
+    const n = some.length;
+    if (!n) return;
+    const title = n === 1 ? l("Bu not silinsin mi?", "Delete this note?") : l(`${n} not silinsin mi?`, `Delete ${n} notes?`);
+    if (await ask({ title, detail: l("Silinen not geri gelmez.", "A deleted note doesn't come back."), yes: l("Sil", "Delete"), no: l("Vazgeç", "Cancel"), danger: true, at })) await setSome("delete");
+  }
+
   const answer = (i: number) => ((replying = i), (replyText = ""));
-  const keys = (e: KeyboardEvent) =>
-    e.target === list && noteKeys(e, { shown, picked, reader, pick: choose, set, fix, fixMany, reply: (i) => looks || answer(i), draft: () => looks || (draft = draft ?? ""), back });
+  function keys(e: KeyboardEvent) {
+    const ours = !looks && ((e.ctrlKey || e.metaKey) && e.key === "a" ? all : choosing && { Escape: stop, Delete: () => void removeSome(e) }[e.key]);
+    if (ours && !(e.target as Element).closest("textarea")) {
+      e.preventDefault();
+      e.stopPropagation();
+      ours();
+    } else if (e.target === list && !choosing) deeds(e);
+  }
+  const deeds = (e: KeyboardEvent) =>
+    noteKeys(e, { shown, picked, reader, pick: choose, set, fix, fixMany, reply: (i) => looks || answer(i), draft: () => looks || (draft = draft ?? ""), back });
   async function remove(c: NoteCard, e: MouseEvent) {
     if (await ask({ title: l("Bu not silinsin mi?", "Delete this note?"), yes: l("Sil", "Delete"), no: l("Vazgeç", "Cancel"), danger: true, at: e })) set(c.i, "delete");
   }
@@ -252,10 +318,12 @@
 {/snippet}
 
 {#snippet note(c: NoteCard)}
-  {const on = $derived(picked === c.i)}
+  {const on = $derived(!choosing && picked === c.i)}
+  {const taken = $derived(choosing && chosen.includes(c.id))}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-  <article class={["note", { on, done: c.state !== "open" }]} aria-current={on} onclick={() => on || choose(c.i)}>
+  <article class={["note", { on, taken, done: c.state !== "open" }]} aria-current={on} onmousedown={(e) => e.shiftKey && e.preventDefault()} onclick={(e) => clicked(c, e)}>
     <header>
+      {#if choosing && mayDelete(c)}<input type="checkbox" checked={taken} aria-label={l("Seç", "Choose")} />{/if}
       <b title={c.author}>{c.author || l("Adsız", "No name")}</b>
       {#if !beside && c.line}<span>{l(`satır ${c.line}`, `line ${c.line}`)}</span>{/if}
       {#if c.state !== "open"}<span>{c.state === "done" ? l("yapıldı", "done") : l("gizli", "hidden")}</span>{/if}
@@ -312,7 +380,7 @@
 <aside class="notes" aria-label={l("Notlar", "Notes")}>
   <nav>
     {#each TABS as [id, name, n] (id)}
-      <button aria-pressed={show === id} onclick={() => (show = id)}>{name} {n || ""}</button>
+      <button aria-pressed={show === id} onclick={() => (stop(), (show = id))}>{name} {n || ""}</button>
     {/each}
     <button class="close" onclick={close}>{l("Kapat", "Close")}</button>
   </nav>
@@ -363,6 +431,18 @@
   </section>
 
   <footer>
+   {#if choosing}
+    <span class="all" role="status">{some.length ? l(`${some.length} not seçili`, `${some.length} notes chosen`) : l("Seçmek için notlara dokun", "Tap the notes to choose them")}</span>
+    <button onclick={all}>{some.length && some.length === whole.length ? l("Hiçbirini seçme", "Choose none") : l("Tümünü seç", "Choose all")}</button>
+    {#if some.length}
+      {#if !reader}
+        {#if some.some((c) => c.state === "open")}<button onclick={() => setSome("done")}>{l("Yapıldı", "Done")}</button>{/if}
+        <button onclick={() => setSome(show === "archive" ? "unarchive" : "archive")}>{show === "archive" ? l("Arşivden çıkar", "Unarchive") : l("Arşivle", "Archive")}</button>
+      {/if}
+      <button onclick={removeSome}>{l("Sil", "Delete")}</button>
+    {/if}
+    <button onclick={stop}>{l("Vazgeç", "Cancel")}</button>
+   {:else}
     {#if away}
       <button onclick={() => (show = "all")}>{l(`${away} not bu sayfada görünmüyor`, `${away} not shown on this page`)}</button>
     {/if}
@@ -374,6 +454,8 @@
       <button title={l("Bir cevaptaki numaralı maddeleri not yapar", "Makes notes of a reply's numbered items")} onclick={() => (pasting = pasting ?? "")}>{l("Yapıştır", "Paste")}</button>
       <button title={l("Olan notlar iki kez gelmez", "Notes already here don't come twice")} onclick={fromFile}>{l("Dosyadan al", "From a file")}</button>
     {/if}
+    {#if whole.length > 1}<button title={l("Ctrl ya da Shift ile tıklamak da seçer", "Clicking with Ctrl or Shift chooses too")} onclick={() => start()}>{l("Seç", "Choose")}</button>{/if}
+   {/if}
   </footer>
 </aside>
 
@@ -489,6 +571,20 @@
   .note.on {
     border-color: var(--chrome-fg);
     cursor: auto;
+  }
+  .note.taken {
+    border-color: var(--chrome-fg);
+    background: var(--chrome-2);
+  }
+  /* The note takes the click. */
+  header input {
+    flex: none;
+    align-self: center;
+    width: 15px;
+    height: 15px;
+    margin: 0;
+    accent-color: var(--chrome-fg);
+    pointer-events: none;
   }
   .note.done:not(.on) > * {
     color: var(--muted);

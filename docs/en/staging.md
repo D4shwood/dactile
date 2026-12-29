@@ -62,7 +62,8 @@ closing notes and applying corrections are for those who write.
 **Ctrl+N** opens the notes, each beside its line; **Alt+N** starts one on the selection.
 A note's own buttons apply its correction (`“wrong” → right`; Ctrl+Z undoes it), reply,
 mark it done, and under **More** archive, hide or delete it. **Apply all** makes every
-correction together. With the list of notes in hand, keys work too: ↑↓ go between them,
+correction together. **Choose** takes several notes at once (so does a click with Ctrl or
+Shift), to mark done, archive or delete together. With the list of notes in hand, keys work too: ↑↓ go between them,
 `n` is a new one, `r` reply, ␣ done, `u` apply, `h` hide, `a` archive, Esc back to the play.
 
 Under the top line's **More**:
