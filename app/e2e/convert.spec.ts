@@ -3,7 +3,7 @@
 import { expect } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { PLAY, sheet, test } from "./site";
+import { clickIn, PLAY, sheet, test } from "./site";
 
 const resume = { name: /Kar Masalı.*Yazmaya devam/ };
 const inFile = (path: string) => (existsSync(path) ? execFileSync("unzip", ["-p", path, "play.txt"]).toString() : "");
@@ -50,4 +50,21 @@ test("a play kept old isn't asked about again, and the menu still converts it", 
   await page.keyboard.press("Enter");
   await expect(page.getByText(/Oyun yeni biçimde/)).toBeVisible();
   expect(inFile(path.replace(/\.tex$/, ".dakt"))).toContain("ADA");
+});
+
+test("what is typed right after Ctrl+P goes to the search, not into the play", async ({ site }) => {
+  const path = site.play("ada", "kar", PLAY);
+  const page = await site.enter("ada");
+  // A slow machine: the next frame is long in coming.
+  await page.evaluate(() => {
+    const frame = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (f) => (setTimeout(() => frame(f), 400), 0);
+  });
+  await page.getByRole("button", resume).click();
+  await clickIn(page, "Kapıyı kim açık bıraktı?");
+  await page.keyboard.press("Control+p");
+  await page.keyboard.type("yeni");
+  await expect(page.getByPlaceholder("Komut ara")).toHaveValue("yeni");
+  expect(readFileSync(path, "utf8")).toBe(PLAY);
+  await expect(sheet(page)).toContainText("Kapıyı kim açık bıraktı?");
 });

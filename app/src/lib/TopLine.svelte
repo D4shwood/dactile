@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { flushSync } from "svelte";
   // The one line at the top: where one is (the play, its cards,
   // its characters) on the left, what is used while writing on the right,
   // in words. Every other command is under "Daha", a list with a
@@ -72,8 +73,10 @@
   export function focusSearch(type = true) {
     open = true;
     query = "";
-    // The box is there once the panel is drawn.
-    if (type) requestAnimationFrame(() => box?.focus());
+    if (!type) return;
+    // At once: a letter typed before the next frame would go into the play.
+    flushSync();
+    box?.focus();
   }
   function press(b: Command) {
     open = false;
