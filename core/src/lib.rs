@@ -22,6 +22,7 @@ pub mod lang;
 pub mod lex;
 pub mod library;
 pub mod memorize;
+pub mod merge;
 pub mod notes;
 pub mod outline;
 pub mod outputs;
