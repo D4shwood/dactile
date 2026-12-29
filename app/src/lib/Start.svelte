@@ -3,6 +3,7 @@
   // The start screen: one line of words along the top, and under it the
   // plays, a new one, the files, the projects or the settings.
   import { untrack } from "svelte";
+  import Logo from "./Logo.svelte";
   import { ask, notify, shown as said, type Where } from "./asking.svelte";
   import { onScreen } from "./pointer";
   import { api, onlyReads, type Archived, type Door, type Files, type Home, type Look, type PlayCard, type Preview, type Shown } from "./api";
@@ -431,7 +432,7 @@
 
 <div class="start">
   <header class="top">
-    <strong>Dactile</strong>
+    <div class="logo"><Logo height={22} /></div>
     <nav aria-label="Dactile">
       {#each TOP.filter(([id]) => isHere(id) && (id !== "site" || linked || !local || section === "site")) as [id, t, e] (id)}
         <button aria-current={section === id} onclick={() => (id === "new" ? void begin() : (section = id))}>{l(t, e)}</button>
@@ -863,7 +864,7 @@
     font-size: 15px;
     border-bottom: 1px solid var(--chrome-line);
   }
-  .top strong,
+  .top .logo,
   .top .me {
     align-self: center;
   }

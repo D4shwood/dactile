@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <title>Dactile</title>
+  <path d="M0 0H108V108H0Z" fill="#E63E1E"/>
+  <path d="M20.25 13.5H33.75V33.75H20.25ZM40.5 13.5H50.6A40.5 40.5 0 0 1 85.67 33.75H40.5Z" fill="#FFFFFF"/>
+  <path d="M20.25 40.5H33.75V67.5H20.25ZM40.5 40.5H88.78A40.5 40.5 0 0 1 88.78 67.5H40.5Z" fill="#111111"/>
+  <path d="M20.25 74.25H33.75V94.5H20.25ZM40.5 74.25H85.67A40.5 40.5 0 0 1 50.6 94.5H40.5Z" fill="#FFFFFF"/>
+</svg>

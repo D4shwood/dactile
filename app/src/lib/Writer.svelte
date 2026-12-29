@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Logo from "./Logo.svelte";
   import { ask, notify } from "./asking.svelte";
   import { converted } from "./converted";
   import { onDestroy, onMount, tick, untrack } from "svelte";
@@ -1530,7 +1531,7 @@
     <div class="modal" role="dialog" tabindex="-1" onclick={() => (about = false)} onkeydown={() => {}}>
       <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
       <div class="sheet" onclick={(e) => e.stopPropagation()}>
-        <h2>Dactile</h2>
+        <div class="logo"><Logo height={44} /></div>
         <p>{l("Tiyatro oyunu yazmak için bir uygulama.", "An app for writing stage plays.")}</p>
         <p class="muted">{version} · GPL-3.0-or-later</p>
       </div>
@@ -1539,6 +1540,9 @@
 </div>
 
 <style>
+  .logo {
+    margin: 10px 0 22px;
+  }
   .lost {
     position: fixed;
     inset: 15% 20%;
@@ -1710,9 +1714,5 @@
     padding: 20px 28px;
     min-width: 420px;
     border: 1px solid var(--chrome-fg);
-  }
-  .sheet h2 {
-    margin-top: 0;
-    color: var(--accent-ink);
   }
 </style>

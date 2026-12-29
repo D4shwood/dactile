@@ -3,6 +3,7 @@
   // taken up, a forgotten password, an address checked. Which of them, the
   // address says. Turkish: the site is.
   import { onMount } from "svelte";
+  import Logo from "../../src/lib/Logo.svelte";
 
   type Way = { google: boolean; mail: boolean };
   let { way }: { way: Way } = $props();
@@ -147,10 +148,7 @@
 </script>
 
 <main>
-  <header class="brand" aria-label="Dactile">
-    <div class="name">D A C T I L E<span class="caret"></span></div>
-    <div class="what">Dynamic Stagewright</div>
-  </header>
+  <header class="brand"><Logo height={56} /></header>
 
   <section class="card">
     {#if gone}
@@ -334,85 +332,30 @@
 
 <style>
   :global(body) {
-    margin: 0;
     min-height: 100vh;
-    background:
-      radial-gradient(1200px 500px at 50% -10%, color-mix(in srgb, var(--claret) 14%, transparent), transparent 70%),
-      var(--chrome);
-    color: var(--chrome-fg);
-    font-family: var(--sans);
+    overflow: auto;
+    user-select: auto;
+    background: var(--page);
+    color: var(--fg);
   }
   main {
-    max-width: 400px;
+    max-width: 392px;
     margin: 0 auto;
-    padding: 9vh 16px 40px;
+    padding: 14vh 16px 40px;
   }
   .brand {
-    padding: 18px 24px 14px;
-    font-family: var(--mono);
-    background: #151515;
-    border-radius: 14px 14px 0 0;
-  }
-  .brand .name {
-    color: #d8cfc0;
-    font-weight: 700;
-    font-size: 21px;
-    white-space: nowrap;
-  }
-  .caret {
-    display: inline-block;
-    width: 0.6em;
-    height: 1.05em;
-    margin-left: 0.35em;
-    vertical-align: -0.15em;
-    background: #c4505a;
-    animation: blink 1.2s steps(1) infinite;
-  }
-  .brand .what {
-    margin-top: 4px;
-    color: #8f877b;
-    font-size: 12px;
-    white-space: nowrap;
-    overflow: hidden;
-    width: 19ch;
-    animation: type 0.55s steps(19) 0.15s both;
-  }
-  @keyframes blink {
-    50% {
-      opacity: 0;
-    }
-  }
-  @keyframes type {
-    from {
-      width: 0;
-    }
-  }
-  /* The cursor blinks all the same. */
-  @media (prefers-reduced-motion: reduce) {
-    .brand .what {
-      animation: none;
-    }
-  }
-  .card {
-    padding: 24px 24px 20px;
-    background: var(--page);
-    border: 1px solid var(--chrome-line);
-    border-top: 3px solid var(--claret);
-    border-radius: 0 0 14px 14px;
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.12);
+    margin-bottom: 44px;
   }
   h1 {
-    font-family: var(--serif);
-    font-weight: 600;
-    font-size: 26px;
+    font-weight: 700;
+    font-size: 22px;
     margin: 0 0 16px;
     color: var(--fg);
   }
   .code {
     margin: 4px 0 10px;
-    color: var(--accent-ink);
+    color: var(--fg);
     font: 600 26px var(--mono);
-    letter-spacing: 0.12em;
     text-align: center;
   }
   .lead {
@@ -433,18 +376,14 @@
     font: inherit;
     font-size: 15px;
     color: var(--fg);
-    background: color-mix(in srgb, var(--page) 85%, #fff);
-    border: 1px solid var(--chrome-line);
-    border-radius: 8px;
+    background: var(--page);
+    border: 1px solid var(--faint);
     padding: 9px 12px;
-    transition:
-      border-color 0.12s,
-      box-shadow 0.12s;
   }
   input:focus {
     outline: none;
-    border-color: var(--accent-ink);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-ink) 18%, transparent);
+    border-color: var(--fg);
+    box-shadow: inset 0 0 0 1px var(--fg);
   }
   small {
     font-size: 12px;
@@ -458,7 +397,6 @@
     font: inherit;
     font-size: 15px;
     padding: 10px 14px;
-    border-radius: 8px;
     border: 1px solid var(--chrome-line);
     background: var(--chrome-2);
     color: var(--chrome-fg);
@@ -467,13 +405,13 @@
     text-decoration: none;
   }
   .primary {
-    background: var(--claret);
-    border-color: var(--claret);
-    color: #fff;
+    background: var(--fg);
+    border-color: var(--fg);
+    color: var(--page);
     font-weight: 600;
   }
   .primary:hover:not(:disabled) {
-    background: var(--claret-deep);
+    background: color-mix(in srgb, var(--fg) 85%, var(--page));
   }
   button:disabled {
     opacity: 0.6;
@@ -488,8 +426,7 @@
     box-sizing: border-box;
     padding: 10px 14px;
     border: 1px solid var(--chrome-line);
-    border-radius: 8px;
-    background: color-mix(in srgb, var(--page) 85%, #fff);
+    background: var(--page);
     color: var(--fg);
     text-decoration: none;
     font-size: 15px;
@@ -517,7 +454,7 @@
     border: 0;
     padding: 0;
     margin-top: 14px;
-    color: var(--accent-ink);
+    color: var(--fg);
     font-size: 14px;
     text-decoration: underline;
   }
@@ -532,14 +469,12 @@
   .error {
     margin: 0;
     padding: 8px 12px;
-    color: var(--accent-ink);
+    color: var(--danger);
     font-size: 14px;
-    background: color-mix(in srgb, var(--claret) 10%, transparent);
-    border-left: 3px solid var(--claret);
-    border-radius: 6px;
+    border: 1px solid var(--danger);
   }
   .foot {
-    margin: 16px 2px 0;
+    margin: 16px 0 0;
     font-size: 13px;
     line-height: 1.45;
     color: var(--chrome-muted);

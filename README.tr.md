@@ -1,4 +1,6 @@
-# Dactile — Dynamic Stagewright
+# <picture><source media="(prefers-color-scheme: dark)" srcset="docs/logo/gece.svg"><img alt="Dactile" src="docs/logo/gunduz.svg" height="72"></picture>
+
+**Dynamic Stagewright**
 
 [English](README.md)
 
