@@ -3,7 +3,7 @@
 # here, so the owner runs it one time and never again. After it, Dactile is
 # put up and kept running by the `dactile` user, who has no sudo.
 #
-#   sudo bash setup.sh <domain> <dactile.pub> [<pbe domain>] [<backup repository>]
+#   sudo bash setup.sh <domain> <dactile.pub> [<pbe domain>] [<backup repository>] [<old domain>]
 #
 # With a second domain, the machine has two sites: the live one, for the
 # people who use Dactile, and the PBE (a test site) where every change goes
@@ -13,6 +13,9 @@
 # made (deploy/yedek/anahtar.sh), the sites are closed and sent off this
 # machine every hour, by a user of its own.
 #
+# With an old domain, the one the site had before: its pages lead to the new
+# one, and what the desktops connected to it ask for is still answered there.
+#
 # Ubuntu 24.04 or later on an Ampere (ARM) machine. Safe to run again.
 
 set -euo pipefail
@@ -21,6 +24,7 @@ domain=${1:?the domain of the site, e.g. ornek.duckdns.org}
 key=${2:?the public key the dactile user is reached with}
 pbe=${3:-}
 depot=${4:-}
+old=${5:-}
 here=$(cd "$(dirname "$0")" && pwd)
 [ "$(id -u)" = 0 ] || { echo "run it with sudo"; exit 1; }
 grep -q '^ssh-' "$key" || { echo "$key is not a public key"; exit 1; }
@@ -86,7 +90,8 @@ fi
 
 # Caddy: HTTPS with its own Let's Encrypt certificate, renewed by itself, in
 # front of Dactile, which listens on this machine alone.
-# Each site: its domain, the port its gate listens on, and any header more.
+# Each site: its domain, the port its gate listens on, any header more, and
+# any other line.
 site() {
   cat <<EOF
 $1 {
@@ -102,6 +107,7 @@ $1 {
 		-Server
 		${3:-}
 	}
+	${4:-}
 	reverse_proxy 127.0.0.1:$2
 }
 EOF
@@ -110,8 +116,18 @@ EOF
   site "$domain" 1430
   # The PBE: no search engine is to list it.
   [ -z "$pbe" ] || site "$pbe" 1431 'X-Robots-Tag "noindex, nofollow"'
-} > /etc/caddy/Caddyfile
-caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null
+  # A domain of one's own (ornek.app) is also asked for with www.
+  case $domain in
+    *.*.*) ;;
+    *) printf 'www.%s {\n\tredir https://%s{uri} 302\n}\n' "$domain" "$domain" ;;
+  esac
+  # The old domain. A browser would keep a permanent answer for good, so it
+  # is told each time.
+  [ -z "$old" ] || site "$old" 1430 '' "@pages not path /api/* /indir/*
+	redir @pages https://$domain{uri} 302"
+} > /etc/caddy/Caddyfile.new
+caddy validate --config /etc/caddy/Caddyfile.new --adapter caddyfile >/dev/null
+mv /etc/caddy/Caddyfile.new /etc/caddy/Caddyfile
 systemctl enable caddy >/dev/null
 systemctl reload caddy || systemctl restart caddy
 

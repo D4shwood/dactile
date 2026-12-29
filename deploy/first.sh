@@ -8,6 +8,7 @@
 #   IP=...          the machine's reserved public IP
 #   DOMAIN=...      e.g. ornek.duckdns.org
 #   PBE_DOMAIN=...  the test site's, e.g. ornek-pbe.duckdns.org; optional
+#   OLD_DOMAIN=...  the one the site had before DOMAIN; optional
 #   OWNER_KEY=...   the private key Oracle was given for the machine
 #   OWNER=ubuntu    the image's own user
 #   YEDEK_DEPO=...  git@github.com:<user>/<private repository>.git, for the
@@ -35,4 +36,4 @@ fi
 there=$(ssh "${opts[@]}" "$to" 'mktemp -d')
 scp -q -r "${opts[@]}" "$box/." "$to:$there/"
 rm -r -- "$box"
-ssh -t "${opts[@]}" "$to" "sudo bash $there/setup.sh '$DOMAIN' $there/dactile_oracle.pub '${PBE_DOMAIN:-}' '${YEDEK_DEPO:-}'; done=\$?; rm -r $there; exit \$done"
+ssh -t "${opts[@]}" "$to" "sudo bash $there/setup.sh '$DOMAIN' $there/dactile_oracle.pub '${PBE_DOMAIN:-}' '${YEDEK_DEPO:-}' '${OLD_DOMAIN:-}'; done=\$?; rm -r $there; exit \$done"

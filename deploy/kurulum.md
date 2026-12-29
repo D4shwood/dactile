@@ -18,6 +18,8 @@ Sahip yalnızca Oracle panelinde makineyi açar ve bir kez `bash deploy/first.sh
 
 [duckdns.org](https://www.duckdns.org)'da bir ad al (ör. `ornek.duckdns.org`) ve sabit IP'yi yaz. IP değişmeyeceği için güncelleyici gerekmez. Deneme sitesi için ikinci bir ad (ör. `ornek-pbe.duckdns.org`), aynı IP'ye.
 
+Kendi alan adın (ör. `ornek.app`) sonradan gelirse: DNS'inde `@` ve `www` için sabit IP'ye birer A kaydı (Cloudflare'da "DNS only", yoksa Caddy sertifikasını alamayabilir). Kayıtlar yayılınca `site.env`'de `DOMAIN` yeni ad, `OLD_DOMAIN` eskisi olur; önce `first.sh`, sonra `deploy.sh live`. Eski adın sayfaları yenisine gider, `/api` ve `/indir` orada da çalışır: bağlı masaüstleri kopmaz. Tarayıcıdakiler yeni adreste bir kez giriş yapar. Google ile giriş açıksa dönüş adresi de değişir.
+
 ## 3. Bu bilgisayarda, bir kez
 
 Claude `deploy/site.env` dosyasını doldurur (git'e girmez):
