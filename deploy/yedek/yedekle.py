@@ -10,7 +10,8 @@ runs as can't read. setup.sh puts it on the machine.
     /etc/dactile-yedek/siteler      a site a line: its name, its data folder
     ~/depo                          the closed files; its `origin` is a
                                     private repository, pushed to every hour
-    rclone's remote `drive`         a dated copy a day, the last five kept
+    rclone's remote `drive`         all of it in one file a day, the last
+                                    five kept
     ~/durum/<site>/backup           how it went, for the start screen
 
 Each goes only once it is set up. Only what changed is closed again, and the
@@ -24,10 +25,13 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 import shutil
 import subprocess
 import sys
+import tarfile
+import tempfile
 import time
 from pathlib import Path
 
@@ -119,7 +123,8 @@ def push(repo):
 
 
 def drive(repo):
-    """Today's folder on the Drive, made once a day; None with none set."""
+    """Today's copy on the Drive, made once a day; None with none set. It is
+    one file: the Drive takes a second or more for each, however small."""
     try:
         said = subprocess.run(["rclone", "listremotes"], capture_output=True, text=True)
     except FileNotFoundError:
@@ -130,13 +135,18 @@ def drive(repo):
     marker = HOME / "drive-son"
     if marker.exists() and marker.read_text() == today:
         return True
-    if subprocess.run(["rclone", "copy", str(repo), f"{root}/{today}", "--exclude", ".git/**"]).returncode:
-        return False
+    with tempfile.TemporaryDirectory(dir=HOME) as tmp:
+        pack = Path(tmp, f"{today}.tar")
+        with tarfile.open(pack, "w") as t:
+            t.add(repo, arcname=f"dactile-yedek-{today}", filter=lambda f: None if "/.git" in f.name else f)
+        if subprocess.run(["rclone", "copyto", str(pack), f"{root}/{pack.name}"]).returncode:
+            return False
     marker.write_text(today)
-    dirs = subprocess.run(["rclone", "lsf", "--dirs-only", root], capture_output=True, text=True).stdout.split()
-    dated = sorted(d for d in dirs if len(d) == 11 and d[:4].isdigit())
+    there = subprocess.run(["rclone", "lsf", root], capture_output=True, text=True).stdout.split()
+    dated = sorted(n for n in there if re.fullmatch(r"\d{4}-\d\d-\d\d(\.tar|/)", n))
     for old in dated[:-KEEP]:
-        subprocess.run(["rclone", "purge", f"{root}/{old.rstrip('/')}"])
+        # A folder is from when each file went by itself.
+        subprocess.run(["rclone", "purge" if old.endswith("/") else "deletefile", f"{root}/{old.rstrip('/')}"])
     return True
 
 
@@ -186,14 +196,21 @@ def main():
     git(repo, "add", "-A")
     if git(repo, "diff", "--cached", "--quiet").returncode:
         git(repo, "commit", "-q", "-m", time.strftime("Yedek %Y-%m-%d %H:%M"))
-    gone = {"GitHub": push(repo), "Drive": drive(repo)}
+    gone = {}
+    for where, send in (("GitHub", push), ("Drive", drive)):
+        gone[where] = send(repo)
+        # Said after each: the second may take long.
+        tell(sites, errors, gone)
+    return any(any(e) for e in errors.values()) or False in gone.values()
+
+
+def tell(sites, errors, gone):
     lost = [f"{where}'a gitmedi" for where, went in gone.items() if went is False]
     away = any(gone.values())
     for name, _ in sites:
         error = ", ".join(errors[name] + lost).replace("\n", " ")
         say(name, not error, away, error)
-        print(f"{name}: {error or 'tamam'}")
-    return any(errors.values()) or bool(lost)
+        print(f"{', '.join(gone)} sonrası, {name}: {error or 'tamam'}", flush=True)
 
 
 if __name__ == "__main__":

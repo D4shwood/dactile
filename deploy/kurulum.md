@@ -66,7 +66,7 @@ Ne olduğu `docs/web.md`'de. Sahip sırayla:
 5. `bash deploy/yedek/cek.sh kur`: haftalık şifresiz kopya bu bilgisayara, `~/Dactile-yedek`.
 6. Siteler bir kez daha kurulur (`deploy.sh`): yedek kötü giderse ana ekran söyler.
 
-Geri yükleme: depo klonlanır, `python3 geri-yukle.py . asil anahtar.txt geri-gelen`; çıkan klasör sitenin `data` klasörünün yerine konur. Oturumlar ve paylaşma linkleri yedekte yoktur: herkes yeniden girer, linkler yeniden açılır.
+Geri yükleme: depo klonlanır, `python3 geri-yukle.py . asil anahtar.txt geri-gelen`; çıkan klasör sitenin `data` klasörünün yerine konur. Oturumlar, parolalar ve paylaşma linkleri yedekte yoktur: sahip herkese yeni parola bağlantısı verir (`people.sh ... reset`), linkler yeniden açılır.
 
 `yedekle.py` değişince sunucuya yalnızca `first.sh` götürür: Dactile'ın kullanıcısı onu değiştiremez.
 

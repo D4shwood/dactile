@@ -6,6 +6,9 @@ yaygın bir biçim). İki anahtar vardır; herhangi biri tek başına hepsini a�
 Anahtar "AGE-SECRET-KEY-" ile başlayan tek satırdır; parola yöneticisinde ve
 kâğıtta durur, burada durmaz.
 
+Google Drive'dan alındıysa her günün yedeği tek bir .tar dosyasıdır; önce onu
+aç (tar -xf ya da herhangi bir arşiv programı). İçinden bu klasör çıkar.
+
 Açmak için:
 
   1. age'i kur (Linux paketlerinde, Homebrew'da ve Windows'ta "age" adıyla var).
