@@ -66,7 +66,7 @@ function freePort(): Promise<number> {
 }
 
 /// A setting changed as the interface does it.
-export async function set(page: Page, key: string, value: string | boolean) {
+export async function set(page: Page, key: string, value: string | boolean | number) {
   const status = await page.evaluate(
     ([key, value]) =>
       fetch("/api/call/set_setting", {

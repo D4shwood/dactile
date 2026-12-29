@@ -141,6 +141,9 @@
     user-select: text;
     --edge: 8.5em;
     padding-bottom: 45vh;
+    /* Beside a wide PDF the text needs the margins more than the page. */
+    padding-left: clamp(24px, 50% - 240px, 3.6em * var(--z));
+    padding-right: clamp(12px, 50% - 240px, 3.6em * var(--z));
   }
   /* ---- the page's text ---- */
   .page :global(.cm-editor) {

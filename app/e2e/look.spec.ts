@@ -861,3 +861,42 @@ test("a play is written on a tablet", async ({ site, browser }) => {
   await page.getByRole("button", { name: "Notlar", exact: true }).tap();
   await expect(page.getByText("Yeni not'a dokun")).toBeVisible();
 });
+
+test("a PDF left wide on a computer leaves the text its room on a tablet", async ({ site, browser }) => {
+  site.play("ada", "kar-masali");
+  const desk = await site.enter("ada");
+  await set(desk, "pdf_width", 1500);
+  const signedIn = await desk.context().storageState();
+  const tablet = await browser.newContext({ locale: "tr-TR", viewport: { width: 1200, height: 740 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, storageState: signedIn });
+  const page = await tablet.newPage();
+  await page.goto(site.url);
+  await page.getByRole("button", { name: /Yazmaya devam/ }).tap();
+  const bar = page.getByRole("toolbar", { name: "Yazı çubuğu" });
+  await expect(bar).toBeVisible();
+  await page.getByRole("button", { name: "PDF", exact: true }).tap();
+  const pdf = page.locator("aside.pdf");
+  await expect(pdf).toBeVisible();
+  const right = async (of: Locator) => {
+    const b = (await of.boundingBox())!;
+    return Math.round(b.x + b.width);
+  };
+  expect(await page.evaluate(() => [innerWidth, document.documentElement.scrollWidth])).toEqual([1200, 1200]);
+  expect((await pdf.boundingBox())!.x).toBeGreaterThanOrEqual(360);
+  expect([await right(pdf), await right(bar)]).toEqual([1200, 1200]);
+  // No line reaches under the PDF.
+  const edge = (await pdf.boundingBox())!.x;
+  await expect.poll(async () => right(page.locator(".cm-line", { hasText: "Rüzgâr açtı" }))).toBeLessThanOrEqual(edge);
+  // And none is cut at its end.
+  expect(await page.locator(".cm-scroller").first().evaluate((e) => [e.scrollWidth <= e.clientWidth, e.scrollLeft])).toEqual([true, 0]);
+  if (process.env.SHOT) { await expect(page.locator("aside.pdf canvas").first()).toBeVisible({ timeout: 30000 }); await page.waitForTimeout(1500); await page.screenshot({ path: `${process.env.SHOT}-yatay.png`, scale: "css" }); }
+
+  // Turned upright and narrow, the PDF lies over the text: no writing bar.
+  await page.setViewportSize({ width: 960, height: 1200 });
+  await expect.poll(async () => (await pdf.boundingBox())!.x).toBe(360);
+  await page.setViewportSize({ width: 740, height: 1200 });
+  await expect(bar).toBeHidden();
+  expect(await right(pdf)).toBe(740);
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-dik.png` });
+  await page.getByRole("toolbar", { name: "PDF araçları" }).getByRole("button", { name: "Kapat" }).tap();
+  await expect(bar).toBeVisible();
+});

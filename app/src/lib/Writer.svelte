@@ -126,7 +126,12 @@
   let pdfWidth = $state(first.pdf_width || 0);
   /// While the PDF's edge is dragged.
   let pdfDrag = $state(0);
-  const pdfShown = $derived(pdfDrag || pdfWidth);
+  /// How wide it stands. A width chosen in a big window comes along to a
+  /// smaller screen: the text keeps its room there.
+  const pdfShown = $derived.by(() => {
+    const w = pdfDrag || pdfWidth;
+    return w ? `max(320px, min(${w}px, 100% - 360px))` : "";
+  });
   /// The cover panel, at the part `part` (or the last one).
   function openCoverPanel(part: string | null) {
     board = false;
@@ -1296,7 +1301,7 @@
     />
   {/if}
 
-  <main class={["body", { split: side !== "" || backstage, noted: backstage || ["notes", "cover", "look", "keys"].includes(side) }]} style={side === "pdf" && pdfShown && !backstage ? `--pdf-col:${pdfShown}px` : ""}>
+  <main class={["body", { split: side !== "" || backstage, noted: backstage || ["notes", "cover", "look", "keys"].includes(side) }]} style={side === "pdf" && pdfShown && !backstage ? `--pdf-col:${pdfShown}` : ""}>
     <div class={["left", { listed: listed && sceneList, railed: listed && !sceneList, mapped }]} style:--list-w="{sceneListWidth || 220}px">
       {#if listed}
         <SceneList
@@ -1381,7 +1386,7 @@
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div
         class="pdf-edge"
-        style={`right:${pdfShown ? pdfShown + "px" : "max(320px, 40%)"}`}
+        style={`right:${pdfShown || "max(320px, 40%)"}`}
         title={l("Sürükle; çift tık: varsayılan", "Drag; double click: its own width")}
         onpointerdown={dragPdf}
         ondblclick={() => {
@@ -1616,6 +1621,10 @@
       grid-template-columns: minmax(0, 1fr);
     }
     .pdf-edge {
+      display: none;
+    }
+    /* The PDF lies over the text: there is nothing to write in. */
+    .writer:has(> .body > :global(.pdf)) > :global(.writebar) {
       display: none;
     }
   }
