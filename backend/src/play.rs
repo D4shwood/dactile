@@ -3,13 +3,15 @@
 //! and scenes on the board. The commands in `lib.rs` only pass these on.
 
 use crate::page;
+use crate::people::diffs;
 use crate::view;
 use dactile::build;
 use dactile::config::{self, Config};
-use dactile::dakt::{self, disk};
+use dactile::dakt::{self, Pack, disk};
 use dactile::file::{self, Lock, LockState};
 use dactile::lang::{self, Lang};
 use dactile::library;
+use dactile::merge::{Clash, merge};
 use dactile::render::Doc;
 use dactile::shelf::{self, UnitKind};
 use dactile::structure;
@@ -446,6 +448,13 @@ pub enum Saved {
     ChangedElsewhere {
         text: String,
     },
+    /// Written elsewhere too (by the site, or in another window), and both
+    /// are on disk now: what the page has to change to say the same, and
+    /// what both sides had changed.
+    Merged {
+        changes: Vec<Change>,
+        clashes: Vec<Clash>,
+    },
 }
 
 /// What a `.dakt` play calls itself.
@@ -504,6 +513,9 @@ impl Open {
         if self.lock.is_none() {
             return Ok(Saved::ReadOnly);
         }
+        if disk::is(&self.path) {
+            return self.save_dakt(text);
+        }
         let now = file::modified(&self.path);
         if !force && now.is_some() && now != self.disk_time {
             let theirs = file::read(&self.path)?;
@@ -519,11 +531,47 @@ impl Open {
         self.disk_time = file::modified(&self.path);
         self.last = text.to_string();
         let _ = file::keep_version(&self.history, &self.path, false);
-        if disk::is(&self.path) {
-            return Ok(Saved::Saved);
-        }
         let _ = build::seed(&self.path, &build::casts(&build::outline_of(text)), false);
         Ok(Saved::Saved)
+    }
+
+    /// Another may have written the play since: a site's copy come in, a
+    /// second window. The text goes in under the file's own lock, merged
+    /// with theirs by what this page last had.
+    fn save_dakt(&mut self, text: &str) -> anyhow::Result<Saved> {
+        let there = self.path.exists();
+        let elsewhere = |now: &str, last: &str| there && now != last && now != text;
+        if there && elsewhere(&file::read(&self.path)?, &self.last) {
+            // Both as they were before they are one.
+            let _ = file::keep_version(&self.history, &self.path, true);
+            let _ = file::snapshot(&self.history, text, true);
+        }
+        let last = self.last.as_str();
+        let clashes = disk::change(&self.path, |p| {
+            if !elsewhere(&p.text, last) {
+                p.set_text(text);
+                return Ok(None);
+            }
+            let of = |text: &str| Pack {
+                text: text.to_string(),
+                ..Pack::default()
+            };
+            let both = merge(&of(last), &of(text), &of(&p.text))?;
+            p.set_text(&both.pack.text);
+            Ok(Some((both.pack.text, both.clashes)))
+        })?;
+        self.disk_time = file::modified(&self.path);
+        // Until the page says it has what came in, what it sent is what it
+        // had: the next save is merged from there.
+        self.last = text.to_string();
+        let _ = file::keep_version(&self.history, &self.path, false);
+        Ok(match clashes {
+            Some((new, clashes)) if new != text || !clashes.is_empty() => Saved::Merged {
+                changes: diffs(text, &new),
+                clashes,
+            },
+            _ => Saved::Saved,
+        })
     }
 }
 
@@ -917,6 +965,48 @@ mod tests {
         std::fs::write(printed.with_extension("pdf"), "%PDF").unwrap();
         open(&printed).leave();
         assert!(printed.exists());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A site's copy written over the file while the page has the play.
+    #[test]
+    fn what_came_in_while_it_was_open_is_merged_as_it_is_saved() {
+        let dir = std::env::temp_dir().join(format!("dactile-app-both-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("kar.dakt");
+        let text = "Kar\n\n## Meydan\nADA: Kar 😀.\nBARAN: Evet.\nADA: Yol.\n";
+        file::write_play(&path, text).unwrap();
+        let (mut open, _) = open_at(&path, "tr", dir.join("history"), Opening::Own).unwrap();
+        let theirs = text
+            .replace("Yol.", "Yol uzun.")
+            .replace("Kar\n", "Kar\nYazan: Ece\n");
+        file::write_play(&path, &theirs).unwrap();
+        let mine = text.replace("Evet.", "Hayır 😀.");
+        let apply = |text: &str, changes: &[Change]| {
+            let mut u: Vec<u16> = text.encode_utf16().collect();
+            for c in changes.iter().rev() {
+                u.splice(c.from..c.to, c.insert.encode_utf16());
+            }
+            String::from_utf16(&u).unwrap()
+        };
+        let Saved::Merged { changes, clashes } = open.save(&mine, false).unwrap() else {
+            panic!()
+        };
+        assert!(clashes.is_empty());
+        let both = theirs.replace("Evet.", "Hayır 😀.");
+        assert_eq!(file::read(&path).unwrap(), both);
+        assert_eq!(apply(&mine, &changes), both);
+        // Written on before the page took them in: nothing is lost either.
+        let on = mine.replace("Kar 😀.", "Kar yağıyor.");
+        let Saved::Merged { changes, .. } = open.save(&on, false).unwrap() else {
+            panic!()
+        };
+        let all = both.replace("Kar 😀.", "Kar yağıyor.");
+        assert_eq!(apply(&on, &changes), all);
+        assert!(matches!(open.save(&all, false).unwrap(), Saved::Saved));
+        assert!(matches!(open.save(text, false).unwrap(), Saved::Saved));
+        assert_eq!(file::read(&path).unwrap(), text);
+        drop(open);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { api, type Home, type Opened } from "./lib/api";
   import { applyLook } from "./lib/look";
   import Start from "./lib/Start.svelte";
@@ -10,6 +10,7 @@
   import { openFrom } from "./lib/opening";
   import { ask, notify } from "./lib/asking.svelte";
   import { converted } from "./lib/converted";
+  import { askStep, lookAtStep, step, wordOf } from "./lib/site/step.svelte";
 
   let home = $state<Home | null>(null);
   let opened = $state<Opened | null>(null);
@@ -30,8 +31,16 @@
     if (home.notice) error = home.notice;
   }
 
-  async function open(path: string) {
+  /// `here`: this computer's file, even when the play is shared on the site.
+  async function open(path: string, here = false) {
     try {
+      // Shared there, it is written live there: this computer's file is only
+      // what it was before that.
+      const word = here || isOnSite() ? null : wordOf(path);
+      if (word?.kind === "shared") {
+        await useSite(true);
+        path = word.why;
+      }
       let play = await api.open(path);
       if (play.ask_convert) play = await inNewFormat(play);
       // The play's language may differ from the home screen's.
@@ -72,6 +81,11 @@
     return now;
   }
 
+  // What came from the site is on the list at once.
+  $effect(() => {
+    if (step.rounds && untrack(() => !opened)) untrack(() => void reload());
+  });
+
   onMount(async () => {
     // A linked site let this computer go while one of its plays was open.
     window.addEventListener(SITE_OUT, async () => {
@@ -103,7 +117,10 @@
       })
       .catch(() => {});
     const first = await api.startup();
-    if (first) open(first);
+    if (first) return open(first);
+    // Linked before there was anything to ask: asked once.
+    await lookAtStep();
+    if (step.now?.can && !step.now.asked && !opened) await askStep(tr);
   });
 </script>
 

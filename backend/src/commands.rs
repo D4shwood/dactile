@@ -10,6 +10,7 @@ use crate::{
 };
 use dactile::config::Config;
 use dactile::dakt::is_text;
+use dactile::merge::Clash;
 use dactile::notes::Notes;
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -249,6 +250,35 @@ pub fn save(app: &Shared, text: String, force: bool) -> Res<Saved> {
         .into());
     }
     open.save(&text, force).map_err(err)
+}
+
+/// One side's words, or others, where both had changed the play: in the
+/// text, what the page has to change; in what is beside it, done in the
+/// file. `found`: false when it isn't there any more.
+#[derive(serde::Serialize, ts_rs::TS)]
+#[ts(export)]
+pub struct Chosen {
+    pub found: bool,
+    pub changes: Vec<Change>,
+}
+
+pub fn clash_choose(app: &Shared, text: String, clash: Clash, words: String) -> Res<Chosen> {
+    if let dactile::merge::Place::Text(_) = clash.place {
+        let mut page = dactile::dakt::Pack {
+            text: text.clone(),
+            ..Default::default()
+        };
+        let found = clash.choose(&mut page, &words).map_err(err)?;
+        return Ok(Chosen {
+            found,
+            changes: people::diffs(&text, &page.text),
+        });
+    }
+    let found = dactile::dakt::disk::change(&open_path(app)?, |p| clash.choose(p, &words));
+    Ok(Chosen {
+        found: found.map_err(err)?,
+        changes: Vec::new(),
+    })
 }
 
 pub fn save_template(_app: &Shared, text: String, name: String) -> Res<String> {
@@ -1260,6 +1290,7 @@ commands! {
         close();
         leave();
         save(text: String, force: bool);
+        clash_choose(text: String, clash: Clash, words: String);
         follow_title();
         begin(folder: Option<String>);
         save_template(text: String, name: String);

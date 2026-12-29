@@ -354,6 +354,29 @@ fn hunks(old: &[&str], new: &[&str]) -> Vec<Hunk> {
     out
 }
 
+/// What turns `old` into `new`, stretch by stretch: where in `old`, in
+/// bytes, and what goes there.
+pub fn changes(old: &str, new: &str) -> Vec<(Range<usize>, String)> {
+    let o: Vec<&str> = old.split('\n').collect();
+    let n: Vec<&str> = new.split('\n').collect();
+    let at = starts(old);
+    let change = |h: Hunk| {
+        let side = &n[h.side];
+        if h.base.end < o.len() {
+            let words = side.iter().map(|l| format!("{l}\n")).collect();
+            return (at[h.base.start]..at[h.base.end], words);
+        }
+        // To the end, where the last line has no end of its own.
+        if h.base.start == 0 {
+            return (0..old.len(), side.join("\n"));
+        }
+        let from = at.get(h.base.start).map_or(old.len(), |a| a - 1);
+        let words = side.iter().map(|l| format!("\n{l}")).collect();
+        (from..old.len(), words)
+    };
+    hunks(&o, &n).into_iter().map(change).collect()
+}
+
 /// The most lines a stretch may have, times the other's, to be compared one
 /// by one where no line of it tells the place.
 const MOST: usize = 4_000_000;

@@ -190,6 +190,23 @@ pub fn diff(old: &str, new: &str) -> Change {
     }
 }
 
+/// As `diff`, but each place by itself, so a cursor between them stays.
+pub fn diffs(old: &str, new: &str) -> Vec<Change> {
+    dactile::merge::changes(old, new)
+        .into_iter()
+        .map(|(range, words)| {
+            let before = unit_at(old, range.start);
+            let c = diff(&old[range], &words);
+            Change {
+                from: before + c.from,
+                to: before + c.to,
+                at: before + c.at,
+                insert: c.insert,
+            }
+        })
+        .collect()
+}
+
 #[derive(Debug, Clone, Serialize, ts_rs::TS)]
 #[ts(export)]
 pub struct Made {

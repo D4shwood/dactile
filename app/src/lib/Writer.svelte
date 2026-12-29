@@ -4,7 +4,7 @@
   import { converted } from "./converted";
   import { onDestroy, onMount, tick, untrack } from "svelte";
   import { getVersion } from "@tauri-apps/api/app";
-  import { Annotation, Compartment, EditorState, type Extension } from "@codemirror/state";
+  import { Annotation, Compartment, EditorState, Transaction, type Extension } from "@codemirror/state";
   import { EditorView, keymap } from "@codemirror/view";
   import * as Y from "yjs";
   import { yCollab, ySyncAnnotation, yUndoManagerKeymap } from "y-codemirror.next";
@@ -15,6 +15,10 @@
   import { focus, neighbours, selectShown, setCards, setDim, setFocus, type Unit } from "./focus";
   import { readAnew, readIn } from "./reader";
   import Share from "./Share.svelte";
+  import Clashes from "./Clashes.svelte";
+  import type { Clash } from "./bindings/Clash";
+  import type { Change } from "./bindings/Change";
+  import { onStep, stepClashes, stepSettled } from "./site/step.svelte";
   import { keepSharing, takeSharing } from "./sharing";
   import { direction, speakerAt, speakerIs, extensions, insertSnippet, typeBackslash, coverClicked, openCover, pasteText, wrapSelection, unwrapSelection, setNumbers, setSource } from "./editor";
   import { centre } from "./band";
@@ -283,6 +287,7 @@
   let viewTimer: ReturnType<typeof setTimeout> | undefined;
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
   let unclose: (() => void) | undefined;
+  let unstep: (() => void) | undefined;
 
   /// Since when the view has waited: others typing on shouldn't keep the
   /// page from ever catching up.
@@ -356,7 +361,8 @@
 
   // ------------------------------------------------------------ saving
 
-  async function save(force = false): Promise<boolean> {
+  /// `again`: how many times in a row what came from elsewhere was put in.
+  async function save(force = false, again = 0): Promise<boolean> {
     if (locked) {
       say(held(), true);
       return false;
@@ -376,6 +382,15 @@
         if (dakt) await rename();
         return true;
       }
+      if (r.kind === "merged") {
+        for (const c of r.clashes) clashes.push(c);
+        // Typed on meanwhile: the next save is merged from here.
+        if (view.state.doc.toString() === text) takeIn(r.changes);
+        void notes.refresh().catch(() => {});
+        say(l("Başka yerde yazılanlar da oyunda.", "What was written elsewhere is in the play too."));
+        // The file and the page say the same now, and both know it.
+        return again < 5 ? save(false, again + 1) : true;
+      }
       if (r.kind === "changed-elsewhere") {
         const keep = await ask({
           title: l("Oyun bu arada başka bir yerde değişmiş.", "The play changed elsewhere meanwhile."),
@@ -389,6 +404,55 @@
       say(String(e), true);
     }
     return false;
+  }
+
+  /// Written elsewhere too, and put together in the file: spots where both
+  /// had changed the same thing.
+  let clashes = $state<Clash[]>([]);
+
+  /// What the file has and the page doesn't. Not one's own doing, so not
+  /// what Ctrl+Z takes back.
+  function takeIn(changes: Change[]) {
+    if (!changes.length) return;
+    view.dispatch({
+      changes: changes.map(({ from, to, insert }) => ({ from, to, insert })),
+      annotations: [fromRoom.of(true), Transaction.addToHistory.of(false)],
+    });
+  }
+
+  /// The file may have been written by another (a site's copy come in, a
+  /// second window): saved, the page gets what it has.
+  async function catchUp() {
+    if (!dakt || locked || opened.live || !view) return;
+    if (navigator.onLine === false && !dirty) return;
+    await save();
+  }
+
+  async function choose(c: Clash, words: string) {
+    try {
+      await inFile();
+      for (let n = 0; n < 5; n++) {
+        const doc = view.state.doc;
+        const got = await api.clashChoose(doc.toString(), c, words);
+        if (view.state.doc !== doc) continue;
+        if (!got.found) say(l("Orası bu arada yeniden yazılmış; olduğu gibi kaldı.", "It was written over meanwhile, and stays as it is."), true);
+        if (got.changes.length)
+          view.dispatch({ changes: got.changes.map(({ from, to, insert }) => ({ from, to, insert })), userEvent: "input.choose" });
+        if (c.place.kind !== "text") {
+          refresh(true);
+          await notes.refresh();
+        }
+        return await chosen(c);
+      }
+    } catch (e) {
+      say(String(e), true);
+    }
+  }
+
+  async function chosen(c: Clash) {
+    const plain = $state.snapshot(c);
+    clashes = clashes.filter((x) => x !== c);
+    await stepSettled(opened.path, plain).catch(() => {});
   }
 
   /// The file takes the name written on the page, once the cursor has left
@@ -1245,6 +1309,16 @@
     // The window closed within the few seconds before the save of its own.
     void beforeClose(async () => (await settled()) && (await out().catch(() => {}), true)).then((off) => (unclose = off));
     document.addEventListener("visibilitychange", saveHidden);
+    window.addEventListener("focus", catchUp);
+    const unchosen = () => stepClashes(opened.path).then((all) => (clashes = all), () => {});
+    void unchosen();
+    void onStep((changed) => {
+      if (!changed.length) return;
+      void catchUp().then(unchosen);
+      // Its notes and its corkboard may be what changed.
+      refresh(true);
+      void notes.refresh().catch(() => {});
+    }).then((off) => (unstep = off));
     // For trying the app out from a script (DACTILE_DEV_EVAL).
     if (import.meta.env.DEV) (window as any).__dactile = { view, key, run, move, openBoard, build, setZoom: look.setZoom };
     if (!opened.live && !rehearsing) toFirst();
@@ -1252,6 +1326,8 @@
 
   onDestroy(() => {
     unclose?.();
+    unstep?.();
+    window.removeEventListener("focus", catchUp);
     rehearsing?.stop();
     if (view) keepPlace(opened.path, view.state.selection.main.head);
     document.removeEventListener("visibilitychange", saveHidden);
@@ -1289,6 +1365,10 @@
     />
   {#if shareOpen}
     <Share {tr} path={opened.path} old={!dakt} {start} convert={() => void intoNewFormat()} close={() => ((shareOpen = false), toPage())} />
+  {/if}
+
+  {#if clashes.length && !locked}
+    <Clashes {tr} {clashes} {choose} leave={chosen} />
   {/if}
 
   {#if files?.temporary && !tempSeen}

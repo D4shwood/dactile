@@ -359,6 +359,12 @@ fn nothing_written_is_lost() {
             v
         };
         let (mine, theirs) = (write("ECE"), write("DENİZ"));
+        let (from, to) = (base.join("\n"), mine.join("\n"));
+        let mut made = from.clone();
+        for (range, words) in changes(&from, &to).into_iter().rev() {
+            made.replace_range(range, &words);
+        }
+        assert_eq!(made, to, "{round}: {from:?}");
         let mut packs = [&base, &mine, &theirs].map(|v| play(&v.join("\n")));
         for p in &mut packs {
             let places: Vec<usize> = p.text.match_indices("## Yer").map(|(i, _)| i).collect();

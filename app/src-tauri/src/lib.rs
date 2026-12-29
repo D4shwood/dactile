@@ -4,6 +4,7 @@
 //! programs, its printer, its screen.
 
 mod site;
+mod sync;
 mod typeset;
 
 use dactile_backend::{Ctx, Res, err, importing, play};
@@ -21,7 +22,11 @@ async fn call(
     args: serde_json::Value,
 ) -> Res<serde_json::Value> {
     tauri::async_runtime::spawn_blocking(move || {
-        dactile_backend::dispatch(handle.state::<Ctx>().inner(), &name, args)
+        let done = dactile_backend::dispatch(handle.state::<Ctx>().inner(), &name, args);
+        if done.is_ok() && sync::writes(&name) {
+            handle.state::<sync::Sync>().wake();
+        }
+        done
     })
     .await
     .map_err(|e| e.to_string())?
@@ -216,11 +221,13 @@ pub fn run() {
     tauri::Builder::default()
         .manage(Ctx::default())
         .manage(site::Linking::default())
+        .manage(sync::Sync::default())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             dactile_backend::spell::load(app.state::<Ctx>().spell.clone());
             dev_eval(app.handle().clone());
             site::tidy();
+            sync::start(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -255,7 +262,20 @@ pub fn run() {
             site::site_room,
             site::site_update,
             site::site_update_install,
+            sync::sync_status,
+            sync::sync_agree,
+            sync::sync_now,
+            sync::sync_here,
+            sync::sync_own,
+            sync::sync_erase,
+            sync::sync_clashes,
+            sync::sync_settled,
         ])
-        .run(tauri::generate_context!())
-        .expect("the window could not open");
+        .build(tauri::generate_context!())
+        .expect("the window could not open")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                sync::last(app);
+            }
+        });
 }

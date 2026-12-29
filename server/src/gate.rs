@@ -423,9 +423,16 @@ async fn door_kind(State(g): State<Shared>) -> Json<Value> {
         "mail": g.mail.is_some(),
         "joins": g.mail.is_some() && has_room(&g),
         "stage": g.stage,
+        "sync": if syncs(&g) { dactile::sync::SPEAKS } else { 0 },
         "version": env!("CARGO_PKG_VERSION"),
         "api": crate::API,
     }))
+}
+
+/// Whether people's computers keep their plays in step with this site: the
+/// real one's alone. To the trial site a play goes only as it is sent there.
+fn syncs(g: &Gate) -> bool {
+    g.stage != "pbe"
 }
 
 async fn no_such_way() -> Response {
@@ -1441,6 +1448,9 @@ async fn pass(
             );
         }
     };
+    if req.uri().path().starts_with("/esle") && !syncs(&g) {
+        return fail(StatusCode::NOT_FOUND, "no plays are kept in step here");
+    }
     // Under /api here, under /api there.
     let rest = req
         .uri()

@@ -248,6 +248,12 @@ pub fn holder(play: &Path) -> Option<String> {
     living.then(|| format!("{pid} {lock_host} {since}").trim().to_string())
 }
 
+/// Whether the play is open to be written, here or in another Dactile.
+pub fn is_open(play: &Path) -> bool {
+    let path = lock_path(play);
+    ours().iter().any(|(p, _)| *p == path) || holder(play).is_some()
+}
+
 /// Locks a lock file just made (not on Windows). Someone looking at it (`held_open`) has it
 /// for an instant; a folder on a network may not lock at all.
 fn keep_locked(f: &fs::File) -> bool {

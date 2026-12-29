@@ -8,6 +8,7 @@
   import type { Home, PlayCard } from "./api";
   import { ask, notify } from "./asking.svelte";
   import { API, SignedOut } from "./site/commands";
+  import { askStep, lookAtStep, step, stepAgree } from "./site/step.svelte";
   import {
     site,
     siteConnect,
@@ -104,6 +105,8 @@
       code = "";
       notify({ text: l(`${link.name} olarak bağlandın.`, `Linked as ${link.name}.`) });
       await load();
+      await lookAtStep();
+      if (local && step.now?.can && !step.now.agreed) await askStep(tr);
     } catch (e) {
       code = "";
       trouble = String(e);
@@ -124,6 +127,22 @@
     if (!yes) return;
     await siteForget();
     link = door = home = null;
+    await lookAtStep();
+  }
+
+  async function stop(e: MouseEvent) {
+    const yes = await ask({
+      title: l("Oyunların artık siteye gitmesin mi?", "Stop keeping your plays on the site?"),
+      detail: l(
+        "Siteye giden kopyalar orada, buradakiler burada kalır; yazdıkların birbirine geçmez.",
+        "The copies there stay there and yours stay here; what is written no longer goes across.",
+      ),
+      yes: l("Gitmesin", "Stop"),
+      no: l("Vazgeç", "Cancel"),
+      danger: false,
+      at: e,
+    });
+    if (yes) await stepAgree(false);
   }
 
   async function openThere(p: PlayCard) {
@@ -209,6 +228,19 @@
     <button class="ui-btn small" onclick={load}>{l("Yenile", "Refresh")}</button>
     <button class="ui-btn small danger" onclick={forget}>{l("Bağlantıyı kaldır", "Unlink")}</button>
   </div>
+  {#if local && step.now?.can}
+    <p class="steps">
+      {#if step.now.agreed}
+        {step.now.away
+          ? l("Bu bilgisayardaki oyunların siteye ulaşınca gidecek: ", "This computer's plays go once the site can be reached: ") + step.now.away
+          : l("Bu bilgisayardaki oyunların siteye de kaydediliyor.", "This computer's plays are kept on the site too.")}
+        <button class="ui-btn small" onclick={stop}>{l("Durdur", "Stop")}</button>
+      {:else}
+        {l("Bu bilgisayardaki oyunların yalnızca burada.", "This computer's plays are here alone.")}
+        <button class="ui-btn small" onclick={(e) => askStep(tr, e)}>{l("Siteye de kaydet…", "Keep them on the site too…")}</button>
+      {/if}
+    </p>
+  {/if}
   {#if trouble}
     <p class="error">{trouble}</p>
   {:else if door && !fits}
@@ -274,6 +306,12 @@
   }
   .grow {
     flex: 1;
+  }
+  .steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    align-items: baseline;
   }
   .shelf {
     max-width: 900px;

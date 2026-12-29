@@ -23,6 +23,17 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
+/// How the two sides speak: a site says this at its door, and a computer of
+/// another number leaves it alone until one of them is updated.
+pub const SPEAKS: u32 = 1;
+
+/// Where a computer keeps what it knows of its sites, beside the plays'
+/// history.
+pub fn root() -> PathBuf {
+    let data = dirs::data_dir().unwrap_or_else(|| PathBuf::from("."));
+    data.join("dactile/esleme")
+}
+
 /// The site, from here.
 pub trait Far {
     fn list(&self) -> Result<List, Fault>;
@@ -59,10 +70,12 @@ impl From<std::io::Error> for Fault {
 pub struct State {
     /// Its writer was told their plays go there, and said yes.
     pub agreed: bool,
+    /// They were asked, whatever they said.
+    pub asked: bool,
     /// Those that were in the archive on both sides.
     pub archived: BTreeSet<String>,
-    /// In a shared project there.
-    pub shared: BTreeSet<String>,
+    /// In a shared project there: where.
+    pub shared: BTreeMap<String, String>,
     /// To be erased there as soon as it can be reached.
     pub erase: BTreeSet<String>,
     /// Why a play couldn't be done.
@@ -80,8 +93,9 @@ pub enum Word {
     Waiting,
     /// Kept on this computer alone; `true`: the site has an older copy.
     Here(bool),
-    /// Written live on the site by those it is shared with.
-    Shared,
+    /// Written live on the site by those it is shared with: where it is
+    /// there.
+    Shared(String),
     /// The same play in another file here too: that one is kept in step.
     Twin,
     Trouble(String),
@@ -129,6 +143,16 @@ impl Mine {
             archived,
             bytes,
         })
+    }
+}
+
+/// The round's lock, let go by itself: a program started meanwhile may
+/// have the file open too, and closing ours would not be enough.
+struct Alone(std::fs::File);
+
+impl Drop for Alone {
+    fn drop(&mut self) {
+        let _ = self.0.unlock();
     }
 }
 
@@ -236,8 +260,8 @@ impl Near {
             let base = self.base(&id);
             let word = if here.contains(&id) {
                 Word::Here(base.is_some())
-            } else if state.shared.contains(&id) {
-                Word::Shared
+            } else if let Some(at) = state.shared.get(&id) {
+                Word::Shared(at.clone())
             } else if let Some(why) = state.trouble.get(&id) {
                 Word::Trouble(why.clone())
             } else if base.is_some_and(|b| Pack::read(&b).is_ok_and(|b| b == m.pack)) {
@@ -266,6 +290,25 @@ impl Near {
         archive::erase(at)
     }
 
+    /// What is still to be chosen in the play at `path`.
+    pub fn clashes(&self, path: &Path) -> Vec<Clash> {
+        let id = disk::load(path).map(|p| p.id).unwrap_or_default();
+        self.state().clashes.remove(&id).unwrap_or_default()
+    }
+
+    /// Chosen, or gone from the play since.
+    pub fn settled(&self, path: &Path, clash: &Clash) -> Result<()> {
+        let id = disk::load(path)?.id;
+        self.change(|s| {
+            if let Some(all) = s.clashes.get_mut(&id) {
+                all.retain(|c| c != clash);
+                if all.is_empty() {
+                    s.clashes.remove(&id);
+                }
+            }
+        })
+    }
+
     /// One time over all the plays.
     pub fn round(&self, far: &dyn Far) -> Result<Round, Fault> {
         std::fs::create_dir_all(&self.dir)?;
@@ -274,6 +317,7 @@ impl Near {
         if one.try_lock().is_err() {
             return Ok(Round::default());
         }
+        let _one = Alone(one);
         // With no folder of plays there is nothing to tell: a disk that
         // isn't in, not plays thrown away.
         if !self.plays.is_dir() {
@@ -289,18 +333,18 @@ impl Near {
             })?;
         }
         let list = far.list()?;
-        let shared: BTreeSet<String> = list
+        let shared: BTreeMap<String, String> = list
             .plays
             .iter()
             .filter(|p| p.shared)
-            .map(|p| p.id.clone())
+            .map(|p| (p.id.clone(), p.at.clone()))
             .collect();
         self.change(|s| s.shared.clone_from(&shared))?;
         let (mut mine, _) = self.mine();
         let here = self.only_here();
         let mut ids: BTreeSet<String> = mine.keys().cloned().collect();
         // Those of the site after ours, a play before its drafts.
-        ids.retain(|id| !here.contains(id) && !shared.contains(id));
+        ids.retain(|id| !here.contains(id) && !shared.contains_key(id));
         let theirs = list.plays.iter().filter(|p| !p.shared);
         let mut new: Vec<&String> = theirs
             .filter(|p| !here.contains(&p.id) && !mine.contains_key(&p.id))
@@ -427,7 +471,7 @@ impl Near {
                 // Put away there, written on here: it is in use.
                 far.archive(id, false)?;
             } else if theirs.archived {
-                archive::keep(&mine.path, &self.plays)?;
+                archive::keep_closed(&mine.path, &self.plays)?;
                 mine.archived = true;
                 out.changed.push(mine.path);
             } else {

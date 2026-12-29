@@ -20,6 +20,8 @@ import type { Preview } from "./bindings/Preview";
 import type { Opened } from "./bindings/Opened";
 import type { Converted } from "./bindings/Converted";
 import type { Saved } from "./bindings/Saved";
+import type { Chosen } from "./bindings/Chosen";
+import type { Clash } from "./bindings/Clash";
 import type { Mark } from "./bindings/Mark";
 import type { Block } from "./bindings/Block";
 import type { CastRow } from "./bindings/CastRow";
@@ -343,6 +345,9 @@ export const api = {
   /// `close`, with nothing written: a play only begun goes. A site older
   /// than this closes it.
   leave: () => invoke<void>("leave").catch(() => invoke<void>("close")),
+  /// One side's words where both had changed the play: what the page has to
+  /// change for it, when it is in the text.
+  clashChoose: (text: string, clash: Clash, words: string) => invoke<Chosen>("clash_choose", { text, clash, words }),
   save: (text: string, force = false) => invoke<Saved>("save", { text, force }),
   saveTemplate: (text: string, name: string) => invoke<string>("save_template", { text, name }),
   view: (text: string) => invoke<View>("view", { text }),

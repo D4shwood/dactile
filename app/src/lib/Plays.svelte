@@ -14,6 +14,7 @@
     shared,
     open,
     menu,
+    word,
     shelves,
   }: {
     tr: boolean;
@@ -25,6 +26,8 @@
     shared: (p: PlayCard) => boolean;
     open: (path: string) => void;
     menu: (p: PlayCard, e: MouseEvent) => void;
+    /// How it stands with the site this computer is linked to.
+    word: (p: PlayCard) => { text: string; why?: string } | null;
     /// Which plays, between the first and the rest.
     shelves: Snippet;
   } = $props();
@@ -75,7 +78,7 @@
       <button onclick={() => open(p.path)} oncontextmenu={(e) => menu(p, e)} aria-label="{p.title}: {reads(p) ? l('Oku', 'Read') : l('Yazmaya devam', 'Keep writing')}">
         {reads(p) ? l("Oku", "Read") : l("Yazmaya devam", "Keep writing")}
       </button>
-      <span>{[left?.scene, when(p.modified), shared(p) ? l("paylaşılıyor", "shared") : ""].filter(Boolean).join(", ")}</span>
+      <span title={word(p)?.why}>{[left?.scene, when(p.modified), shared(p) ? l("paylaşılıyor", "shared") : "", word(p)?.text].filter(Boolean).join(", ")}</span>
     </div>
   </section>
 {/if}
@@ -83,7 +86,7 @@
 {@render shelves()}
 {#each plays as p (p.path)}
   <button class="play" data-play={p.path} style:padding-left="{p.depth * 28}px" onclick={() => open(p.path)} oncontextmenu={(e) => menu(p, e)}>
-    <b><span data-title>{p.title}</span>{#if p.draft}<em>{p.draft}</em>{/if}{#if p.book}<em>{l("kitap", "book")}</em>{/if}{#if shared(p)}<em>{l("paylaşılıyor", "shared")}</em>{/if}</b>
+    <b><span data-title>{p.title}</span>{#if p.draft}<em>{p.draft}</em>{/if}{#if p.book}<em>{l("kitap", "book")}</em>{/if}{#if shared(p)}<em>{l("paylaşılıyor", "shared")}</em>{/if}{#if word(p)}<em title={word(p)?.why} data-word>{word(p)?.text}</em>{/if}</b>
     <span class="t">{p.minutes} {l("dk", "min")}</span>
     {#if p.shape.length}{@render shape(p, Math.max(0.02, secs(p) / longest))}{/if}
     <span class="t">{when(p.modified)}</span>

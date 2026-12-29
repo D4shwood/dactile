@@ -179,6 +179,21 @@ pub fn keep(play: &Path, plays: &Path) -> Result<Kept> {
     })
 }
 
+/// `keep`, by a site or another computer and not by one who is looking at
+/// the play: not from under a page that has it open.
+pub fn keep_closed(play: &Path, plays: &Path) -> Result<Kept> {
+    if file::is_open(play) {
+        bail!(
+            "{}",
+            lang::l(
+                "Oyun şu an açık; kapanınca arşive gider.",
+                "The play is open now; it goes to the archive once it is closed.",
+            )
+        );
+    }
+    keep(play, plays)
+}
+
 /// A folder of its own in the archive, named after the play.
 fn new_place(archive: &Path, play: &Path) -> Result<PathBuf> {
     fs::create_dir_all(archive)?;

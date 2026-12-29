@@ -17,6 +17,7 @@ pub mod people;
 pub mod projects;
 pub mod room;
 pub mod share;
+mod sync;
 
 use axum::body::Bytes;
 use axum::extract::{DefaultBodyLimit, Path as Url, Query, Request, State};
@@ -214,6 +215,7 @@ pub fn router(server: Shared, web: Option<PathBuf>) -> Router {
         .route("/lang", get(lang))
         .route("/logout", post(logout))
         .route("/me", get(me))
+        .merge(sync::routes())
         .route_layer(middleware::from_fn_with_state(server.clone(), guard))
         .route("/login", post(login))
         .route("/door", get(door_kind))
@@ -366,12 +368,18 @@ async fn call(
     }
     let home = name == "home";
     let archive = name == "archive";
+    let erased = (name == "archive_erase")
+        .then(|| sync::id_at(&s, args["path"].as_str()?))
+        .flatten();
     let root = s.root.clone();
     let server = s.clone();
     let done =
         tokio::task::spawn_blocking(move || dactile_backend::dispatch(&s.ctx, &name, args)).await;
     match done {
         Ok(Ok(mut v)) => {
+            if let Some(id) = erased {
+                sync::remember(&server, &id);
+            }
             if archive && let Value::Array(all) = &mut v {
                 all.extend(server.projects_archive());
                 all.sort_by_key(|a| std::cmp::Reverse(a["when"].as_u64()));
@@ -569,6 +577,16 @@ pub fn fits(root: &Path, more: u64, room: u64) -> bool {
     bytes_under(root).saturating_add(more) <= room
 }
 
+fn too_full() -> Response {
+    fail(
+        StatusCode::PAYLOAD_TOO_LARGE,
+        dactile::lang::l(
+            "Yerin doldu: yeni bir dosya yüklemeden önce eski oyunlardan ya da belgelerden yer aç.",
+            "Your space is full: make room among the old plays or documents before uploading another file.",
+        ),
+    )
+}
+
 /// A file from the browser: a play (`.tex`) gets its own folder among the
 /// plays, a document to import waits in the uploads. The answer is its path.
 async fn upload(
@@ -601,13 +619,7 @@ async fn upload(
     if let Some(room) = quota()
         && !fits(&s.root, body.len() as u64, room)
     {
-        return fail(
-            StatusCode::PAYLOAD_TOO_LARGE,
-            dactile::lang::l(
-                "Yerin doldu: yeni bir dosya yüklemeden önce eski oyunlardan ya da belgelerden yer aç.",
-                "Your space is full: make room among the old plays or documents before uploading another file.",
-            ),
-        );
+        return too_full();
     }
     let to = match kind.as_str() {
         "play" if ext == dactile::dakt::EXTENSION => {

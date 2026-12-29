@@ -15,6 +15,7 @@
   import Projects from "./Projects.svelte";
   import SiteShelf from "./SiteShelf.svelte";
   import { localPlays, siteLink } from "./site/desk";
+  import { step, stepHere, stepOwn, wordFor, wordOf } from "./site/step.svelte";
   import { applyLook, lookSeed, pickLook } from "./look";
   import Plays from "./Plays.svelte";
   import { isDakt } from "./dakt";
@@ -27,7 +28,7 @@
     open,
     reload,
     at = "home",
-  }: { home: Home; tr: boolean; open: (path: string) => void; reload: () => Promise<void>; at?: "home" | "new" } = $props();
+  }: { home: Home; tr: boolean; open: (path: string, here?: boolean) => void; reload: () => Promise<void>; at?: "home" | "new" } = $props();
 
   type Section = "home" | "new" | "open" | "projects" | "site" | "archive" | "settings" | "keys";
   let section = $state<Section>(untrack(() => at));
@@ -268,7 +269,33 @@
   async function reloadArchive() {
     if (local) archived = await api.archive();
   }
-  void reloadArchive().catch(() => {});
+  $effect(() => {
+    void step.rounds;
+    void reloadArchive().catch(() => {});
+  });
+
+  /// On this computer alone, or on the site too.
+  async function keepHere(p: PlayCard, on: boolean, at: Where) {
+    const word = wordOf(p.path);
+    const there = word?.kind === "online" || (word?.kind === "waiting" && step.now?.agreed);
+    if (
+      on &&
+      there &&
+      !(await ask({
+        title: l(`«${p.title}» yalnızca bu bilgisayarda mı kalsın?`, `Keep «${p.title}» on this computer alone?`),
+        detail: l(
+          "Bundan sonra yazdıkların siteye gitmez. Sitede kopyası varsa orada kalır; oradan arşivleyip silebilirsin.",
+          "What you write from now on doesn't go to the site. A copy that is there stays; you can archive and erase it there.",
+        ),
+        yes: l("Burada kalsın", "Keep it here"),
+        no: l("Vazgeç", "Cancel"),
+        danger: false,
+        at,
+      }))
+    )
+      return;
+    await stepHere(p.path, on).catch((e) => (error = String(e)));
+  }
 
   /// Plays to the archive, asked where it was asked for; Undo brings them
   /// back.
@@ -468,6 +495,7 @@
         shared={(p) => mineShared.includes(p)}
         {open}
         menu={rightClick}
+        word={(p) => wordFor(p.path, tr)}
       >
         {#snippet shelves()}
           {#if projects.length || withMe.length || importedCount || everyPlay.length > 8}
@@ -599,7 +627,7 @@
               {#if p.lead.length}
                 <span class="lead" aria-hidden="true">{#each p.lead as cell}<i class={cell}></i>{/each}</span>
               {/if}
-              <span class="t">{p.title}{#if p.draft}<em> · {p.draft}</em>{/if}{#if p.book}<em> · {l("kitap", "book")}</em>{/if}{#if mineShared.includes(p)}<em> · {l("paylaşılıyor", "shared")}</em>{/if}</span>
+              <span class="t">{p.title}{#if p.draft}<em> · {p.draft}</em>{/if}{#if p.book}<em> · {l("kitap", "book")}</em>{/if}{#if mineShared.includes(p)}<em> · {l("paylaşılıyor", "shared")}</em>{/if}{#if wordFor(p.path, tr)}<em title={wordFor(p.path, tr)?.why}> · {wordFor(p.path, tr)?.text}</em>{/if}</span>
               <span class="m">{p.acts ? `${p.acts} ${l("perde", "acts")}` : l("Tek Perde", "One act")} · {p.scenes} {l("sahne", "scenes")} · ~{p.minutes} {l("dk", "min")}</span>
               <span class="d">{ago(p.modified)}{p.elsewhere ? " · " + l("dışarıda", "elsewhere") : ""}</span>
             </button>
@@ -694,6 +722,7 @@
       <Archive
         {tr}
         web={!!door}
+        steps={!door && !!step.now?.agreed}
         plays={archived}
         back={async (path) => {
           await reload();
@@ -742,6 +771,18 @@
         <button role="menuitem" onclick={pick(() => moveShelf(p))}>
           {p.imported ? l("Oyunlarıma taşı", "Move to my plays") : l("İçe aktarılanlara taşı", "Move to imported")}
         </button>
+      {/if}
+      {#if step.now?.can && isDakt(p.path)}
+        {const w = $derived(wordOf(p.path))}
+        {#if w?.kind === "shared"}
+          <button role="menuitem" onclick={pick(() => open(p.path, true))}>{l("Bu bilgisayardaki eski hâlini aç", "Open this computer's older copy")}</button>
+        {:else if w?.kind === "twin"}
+          <button role="menuitem" onclick={pick(() => stepOwn(p.path).catch((e) => (error = String(e))))}>{l("Ayrı bir oyun yap", "Make it a play of its own")}</button>
+        {:else if w?.kind === "here"}
+          <button role="menuitem" onclick={pick(() => keepHere(p, false, null))}>{l("Siteye de kaydedilsin", "Keep it on the site too")}</button>
+        {:else}
+          <button role="menuitem" onclick={(e) => ((menu = null), void keepHere(p, true, e))}>{l("Yalnızca bu bilgisayarda", "On this computer alone")}</button>
+        {/if}
       {/if}
       {#if mayArchive(p)}<button role="menuitem" onclick={(e) => ((menu = null), void archive([p.path], e))}>{l("Arşivle", "Archive")}</button>{/if}
     {/if}

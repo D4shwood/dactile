@@ -156,6 +156,7 @@ impl Roots {
 pub const WRITES: &[&str] = &[
     "play_imported",
     "save",
+    "clash_choose",
     "begin",
     "follow_title",
     "leave",

@@ -108,7 +108,7 @@ fn computer() -> String {
     format!("Dactile · {host}")
 }
 
-fn agent() -> ureq::Agent {
+pub fn agent() -> ureq::Agent {
     ureq::Agent::config_builder()
         .http_status_as_error(false)
         .timeout_global(Some(Duration::from_secs(120)))
@@ -117,7 +117,7 @@ fn agent() -> ureq::Agent {
         .into()
 }
 
-fn unreachable(e: impl std::fmt::Display) -> String {
+pub fn unreachable(e: impl std::fmt::Display) -> String {
     format!(
         "{}: {e}",
         l("Siteye ulaşılamadı", "The site can't be reached")
@@ -126,7 +126,7 @@ fn unreachable(e: impl std::fmt::Display) -> String {
 
 /// The answer's body; the site's error as its message; "signed out" when
 /// the site no longer lets this computer in.
-fn answer(mut r: ureq::http::Response<ureq::Body>) -> Result<Vec<u8>, String> {
+pub fn answer(mut r: ureq::http::Response<ureq::Body>) -> Result<Vec<u8>, String> {
     let status = r.status().as_u16();
     let body = r
         .body_mut()
@@ -532,7 +532,7 @@ pub async fn site_update_install(app: tauri::AppHandle) -> Res<()> {
 }
 
 /// Percent-encoding for a path's query or a header: all but the plainest.
-fn encode(s: &str) -> String {
+pub fn encode(s: &str) -> String {
     s.bytes()
         .map(|b| match b {
             b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {

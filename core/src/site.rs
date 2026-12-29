@@ -17,7 +17,8 @@ use std::path::{Component, Path, PathBuf};
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Held {
     pub id: String,
-    /// Its file among the plays (`kar/kar.dakt`).
+    /// Its file among the plays (`kar/kar.dakt`); of a shared one, where it
+    /// is on the site.
     pub at: String,
     pub stamp: String,
     pub archived: bool,
@@ -139,7 +140,7 @@ impl Site {
             if !id.is_empty() && plays.iter().all(|p| p.id != id) {
                 plays.push(Held {
                     id,
-                    at: String::new(),
+                    at: f.display().to_string(),
                     stamp: String::new(),
                     archived: false,
                     shared: true,
@@ -192,7 +193,7 @@ impl Site {
     pub fn archive(&self, id: &str, on: bool) -> Result<()> {
         let f = self.find(id).context("no such play")?;
         match (f.archived, on) {
-            (false, true) => drop(archive::keep(&f.path, &self.plays)?),
+            (false, true) => drop(archive::keep_closed(&f.path, &self.plays)?),
             (true, false) => drop(archive::bring_back(folder(&f.path)?)?),
             _ => {}
         }
@@ -208,7 +209,7 @@ impl Site {
             None => None,
             Some(f) if f.archived => Some(folder(&f.path)?.to_path_buf()),
             // Held open: not erased, and not said to be.
-            Some(f) => Some(archive::keep(&f.path, &self.plays)?.at),
+            Some(f) => Some(archive::keep_closed(&f.path, &self.plays)?.at),
         };
         // Remembered first: stopped in between, it is still not taken again.
         self.remember(id)?;

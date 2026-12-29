@@ -2,10 +2,12 @@
   // The archive: the plays taken off the list, to bring back or to erase.
   import { api, type Archived } from "./api";
   import { ask, notify } from "./asking.svelte";
+  import { stepErase } from "./site/step.svelte";
 
   let {
     tr,
     web,
+    steps,
     plays,
     back,
     changed,
@@ -13,6 +15,8 @@
     tr: boolean;
     /// On a site, whose backups hold a copy for a while.
     web: boolean;
+    /// On a computer whose plays are kept on a site too.
+    steps: boolean;
     plays: Archived[];
     /// One came back: where it is.
     back: (path: string) => Promise<void>;
@@ -49,7 +53,13 @@
       detail: [
         l("Oyun, notları ve eski hâlleri silinir. Geri alınamaz.", "The play, its notes and its earlier versions go. It can't be undone."),
         p.shared ? l("Paylaştığın kişiler de bir daha açamaz.", "Nobody you shared it with can open it again.") : "",
-        web ? l("Şifreli yedeklerde bir kopyası kalabilir.", "A copy may stay in the encrypted backups.") : "",
+        steps
+          ? l(
+              "Sitede kopyası varsa o da silinir; başka bilgisayarlardaki kopyalara dokunulmaz.",
+              "A copy on the site goes too; copies on other computers are left alone.",
+            )
+          : "",
+        web || steps ? l("Şifreli yedeklerde bir kopyası kalabilir.", "A copy may stay in the encrypted backups.") : "",
       ]
         .filter(Boolean)
         .join(" "),
@@ -60,7 +70,7 @@
     });
     if (yes)
       await run(async () => {
-        await api.archiveErase(p.path);
+        await (steps ? stepErase(p.path) : api.archiveErase(p.path));
         await changed();
       });
   }

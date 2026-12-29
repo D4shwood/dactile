@@ -401,7 +401,8 @@ fn a_play_shared_there_is_left_to_its_room() {
     write(&kar, &PLAY.replace("Kar.", "Buz."));
     w.settle();
     assert_eq!(text(&project.join("kar.dakt")), PLAY);
-    assert_eq!(w.a.words(), [(kar, Word::Shared)]);
+    let at = project.join("kar.dakt").display().to_string();
+    assert_eq!(w.a.words(), [(kar, Word::Shared(at))]);
     w.done();
 }
 
