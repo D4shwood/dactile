@@ -156,12 +156,10 @@ pub fn title_of(text: &str, path: &Path) -> String {
         })
 }
 
-/// The plays folder (one level of subfolders too) and the recent ones,
-/// most recently changed first.
-pub fn list(cfg: &Config) -> Vec<Play> {
+/// The plays' files in `dir`, and in its folders.
+pub fn files(dir: &Path) -> Vec<PathBuf> {
     let mut paths: Vec<PathBuf> = Vec::new();
-    let dir = cfg.plays_dir();
-    for e in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+    for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
         let p = e.path();
         if p.is_dir()
             && !p
@@ -176,6 +174,13 @@ pub fn list(cfg: &Config) -> Vec<Play> {
         }
     }
     paths.retain(|p| is_play_file(p));
+    paths
+}
+
+/// The plays folder (one level of subfolders too) and the recent ones,
+/// most recently changed first.
+pub fn list(cfg: &Config) -> Vec<Play> {
+    let paths = files(&cfg.plays_dir());
     let mut out: Vec<Play> = paths.iter().filter_map(|p| read(p, cfg.wpm)).collect();
     for r in &cfg.recent {
         let p = PathBuf::from(r);
@@ -561,7 +566,7 @@ pub fn untitled(path: &Path) -> Option<String> {
 
 /// A play as it was begun and no more: nothing is on its page but where the
 /// parts go, and nothing in its file or beside it.
-fn is_blank(path: &Path) -> anyhow::Result<bool> {
+pub fn is_blank(path: &Path) -> anyhow::Result<bool> {
     use crate::dakt::{Pack, disk};
     if untitled(path).is_none() {
         return Ok(false);

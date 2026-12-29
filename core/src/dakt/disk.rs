@@ -48,6 +48,43 @@ pub fn change<T>(path: &Path, f: impl FnOnce(&mut Pack) -> Result<T>) -> Result<
     Ok(out)
 }
 
+/// The play's id; one written before there were ids is given one.
+pub fn id(path: &Path) -> Result<String> {
+    let id = load(path)?.id;
+    if !id.is_empty() {
+        return Ok(id);
+    }
+    set_id(path, |id| id.is_empty())
+}
+
+/// A play that turned out to be another one of the same id: it gets its own.
+pub fn new_play(path: &Path) -> Result<String> {
+    set_id(path, |_| true)
+}
+
+fn set_id(path: &Path, new: impl Fn(&str) -> bool) -> Result<String> {
+    // Not made here if it isn't there.
+    load(path)?;
+    change(path, |p| {
+        if new(&p.id) {
+            p.id = new_id();
+        }
+        Ok(p.id.clone())
+    })
+}
+
+/// Puts `bytes` in the place of the play if it is still as `was`; false: it
+/// was written meanwhile, or is gone, and is left as it is.
+pub fn replace(path: &Path, was: &[u8], bytes: &[u8]) -> Result<bool> {
+    let name = path.file_name().context("no file name")?.to_string_lossy();
+    let _held = Held::take(&path.with_file_name(format!(".{name}")))?;
+    if !std::fs::read(path).is_ok_and(|b| b == was) {
+        return Ok(false);
+    }
+    write_atomic_bytes(path, bytes)?;
+    Ok(true)
+}
+
 /// The play on disk with `text` as it stands on the page, as TeX; a play
 /// that isn't here (a site's) has the look all begin with.
 pub fn tex_of(path: &Path, text: &str) -> Result<Tex> {

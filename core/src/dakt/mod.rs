@@ -43,7 +43,7 @@ mod to_tex;
 pub use cover::{get_field, set_field};
 pub use from_tex::{Converted, from_tex};
 pub use inline::{Inline, Piece, inline, plain};
-pub use pack::{Data, EXTENSION, Pack, Tied};
+pub use pack::{Data, EXTENSION, Pack, Tied, is_id};
 pub use read::{Block, Kind, Person, Play, read};
 pub use to_tex::{Tex, to_tex};
 

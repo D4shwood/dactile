@@ -436,6 +436,13 @@ pub fn keep_version(dir: &Path, play: &Path, force: bool) -> Result<bool> {
     keep_one(dir, crate::dakt::EXTENSION, &bytes, force, same)
 }
 
+/// Keeps a play's file as it is in `bytes`, not on this disk: another
+/// computer's, before it is merged.
+pub fn keep_bytes(dir: &Path, bytes: &[u8]) -> Result<bool> {
+    let same = |last: &Path| fs::read(last).is_ok_and(|b| b == bytes);
+    keep_one(dir, crate::dakt::EXTENSION, bytes, true, same)
+}
+
 /// Keeps a version of `text` unless it is the newest one already, or
 /// (unless `force`) the newest is younger than a few minutes. Returns
 /// whether one was written.

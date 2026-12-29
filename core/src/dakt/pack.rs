@@ -207,7 +207,7 @@ impl Pack {
 }
 
 /// 32 of a hex number's digits.
-fn is_id(bytes: &[u8]) -> bool {
+pub fn is_id(bytes: &[u8]) -> bool {
     bytes.len() == 32 && bytes.iter().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
