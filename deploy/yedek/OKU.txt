@@ -1,0 +1,30 @@
+Dactile'ın yedeği
+=================
+
+Buradaki dosyalar age ile şifrelidir (https://age-encryption.org, açık ve
+yaygın bir biçim). İki anahtar vardır; herhangi biri tek başına hepsini açar.
+Anahtar "AGE-SECRET-KEY-" ile başlayan tek satırdır; parola yöneticisinde ve
+kâğıtta durur, burada durmaz.
+
+Açmak için:
+
+  1. age'i kur (Linux paketlerinde, Homebrew'da ve Windows'ta "age" adıyla var).
+  2. Anahtar satırını bir metin dosyasına yaz: anahtar.txt
+  3. Bu klasörde:
+
+       python3 geri-yukle.py . asil anahtar.txt geri-gelen
+
+     Deneme sitesi için "asil" yerine "deneme".
+
+Oyunlar people/<kişi>/plays ve projects/<proje>/plays altında çıkar. .dakt
+dosyaları Dactile'la açılır; Dactile yoksa birer zip'tir, oyun içindeki
+play.txt'tedir.
+
+Python yoksa tek bir dosya şöyle açılır:
+
+       age -d -i anahtar.txt asil/icindekiler.age
+
+Bu, hangi dosyanın hangi oyun olduğunu söyler; oyunun dosyası da aynı komutla
+açılır.
+
+Eski haller git geçmişindedir: "git log", sonra "git checkout <kayıt>".

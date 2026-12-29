@@ -10,6 +10,9 @@
 #   PBE_DOMAIN=...  the test site's, e.g. ornek-pbe.duckdns.org; optional
 #   OWNER_KEY=...   the private key Oracle was given for the machine
 #   OWNER=ubuntu    the image's own user
+#   YEDEK_DEPO=...  git@github.com:<user>/<private repository>.git, for the
+#                   backup; optional
+# It can be run again: that is how the backup (deploy/yedek/) is added.
 
 set -euo pipefail
 here=$(dirname "$0")
@@ -19,5 +22,17 @@ key=$HOME/.ssh/dactile_oracle
 
 to="${OWNER:-ubuntu}@$IP"
 opts=(-i "$OWNER_KEY" -o StrictHostKeyChecking=accept-new)
-scp "${opts[@]}" "$here/setup.sh" "$key.pub" "$to:/tmp/"
-ssh -t "${opts[@]}" "$to" "sudo bash /tmp/setup.sh '$DOMAIN' /tmp/dactile_oracle.pub '${PBE_DOMAIN:-}' && rm /tmp/setup.sh /tmp/dactile_oracle.pub"
+# Everything in a folder only the owner can write, there and gone after.
+box=$(mktemp -d)
+cp "$here/setup.sh" "$key.pub" "$box/"
+public=$HOME/.config/dactile-release/yedek.pub
+if [ -s "$public" ]; then
+  cp -r "$here/yedek" "$box/yedek"
+  cp "$public" "$box/yedek/yedek.pub"
+else
+  echo "(no backup keys yet: bash deploy/yedek/anahtar.sh)"
+fi
+there=$(ssh "${opts[@]}" "$to" 'mktemp -d')
+scp -q -r "${opts[@]}" "$box/." "$to:$there/"
+rm -r -- "$box"
+ssh -t "${opts[@]}" "$to" "sudo bash $there/setup.sh '$DOMAIN' $there/dactile_oracle.pub '${PBE_DOMAIN:-}' '${YEDEK_DEPO:-}'; done=\$?; rm -r $there; exit \$done"

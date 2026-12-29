@@ -3,5 +3,5 @@ Description=Dactile's trial site's plays, backed up
 
 [Service]
 Type=oneshot
-Environment=DACTILE_DATA=%h/pbe/data DACTILE_DRIVE=Dactile-yedek-pbe
+Environment=DACTILE_DATA=%h/pbe/data
 ExecStart=/bin/bash %h/bin/backup.sh

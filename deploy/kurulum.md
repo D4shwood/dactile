@@ -53,7 +53,22 @@ MAIL_FROM=Dactile <dactile@ALAN-ADI>
 ```
 
   Posta yokken de site çalışır: davet ve parola bağlantılarını sahip üretir ve kendisi iletir.
-- Yedek: saatte bir `~/data` ve deneme sitesinin `~/pbe/data`'sı git'e commit'lenir (`backup.timer`, `backup-pbe.timer`). Özel GitHub deposu ve Google Drive (`rclone`, `drive.file`) bağlanınca oraya da gider; Drive'da son 5 gün kalır. Geri yükleme bir kez denenir.
+- Yedek: makinede her saat, iki sitenin de klasöründe bir git kaydı (`backup.timer`, `backup-pbe.timer`). Makinenin dışına çıkanı aşağıda, "Yedek"te.
+
+## Yedek (bir kez)
+
+Ne olduğu `docs/web.md`'de. Sahip sırayla:
+
+1. `sudo pacman -S age`, sonra `bash deploy/yedek/anahtar.sh`: iki anahtar yapar. Biri parola yöneticisine, öteki kâğıda.
+2. GitHub'da boş, **özel** bir depo açar ve `deploy/site.env`'e yazar: `YEDEK_DEPO=git@github.com:KULLANICI/DEPO.git`
+3. `bash deploy/first.sh` (yeniden çalışması zararsız): sunucuda `dactile-yedek` kullanıcısını, saatlik işi ve onun kendi SSH anahtarını kurar, açık anahtarı yazar. O, depoya "Deploy key" olarak, yazma izniyle eklenir.
+4. `bash deploy/yedek/drive.sh`: Google Drive'a bir kez izin. Yalnızca kendi koyduğu dosyaları görür.
+5. `bash deploy/yedek/cek.sh kur`: haftalık şifresiz kopya bu bilgisayara, `~/Dactile-yedek`.
+6. Siteler bir kez daha kurulur (`deploy.sh`): yedek kötü giderse ana ekran söyler.
+
+Geri yükleme: depo klonlanır, `python3 geri-yukle.py . asil anahtar.txt geri-gelen`; çıkan klasör sitenin `data` klasörünün yerine konur. Oturumlar ve paylaşma linkleri yedekte yoktur: herkes yeniden girer, linkler yeniden açılır.
+
+`yedekle.py` değişince sunucuya yalnızca `first.sh` götürür: Dactile'ın kullanıcısı onu değiştiremez.
 
 ## Google ile giriş (istenirse)
 
@@ -75,4 +90,4 @@ Yalnızca adresi bir hesabın doğrulanmış adresi olan girer; Google'ın doğr
 ## Bilinenler
 
 - Sunucuda Times New Roman yok; sayfalar TeX Gyre Termes ile çıkar. Masaüstündekiyle aynı görünüm istenirse `ttf-mscorefonts-installer` lisans onayıyla kurulur.
-- XeLaTeX şimdilik yalıtımsız çalışır: tek kullanıcı varken sorun değil. Başka biri girmeden önce derleme `bwrap` içine alınır; ayrıntısı `docs/web.md`'de.
+- XeLaTeX her zaman `bwrap` kutusunda çalışır. Kutu açılmazsa `deploy.sh` hiçbir şey kurmadan durur; ayrıntısı `docs/web.md`'de.

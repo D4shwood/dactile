@@ -1,0 +1,23 @@
+[Unit]
+Description=Dactile's sites, closed and sent off this machine
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=dactile-yedek
+ExecStart=/usr/bin/python3 /usr/local/lib/dactile-yedek/yedekle.py
+# It reads the sites' folders, which are Dactile's own user's, and writes
+# nowhere but its home.
+AmbientCapabilities=CAP_DAC_READ_SEARCH
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/lib/dactile-yedek
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+UMask=0077
+Nice=10

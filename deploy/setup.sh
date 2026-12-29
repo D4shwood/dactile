@@ -3,11 +3,15 @@
 # here, so the owner runs it one time and never again. After it, Dactile is
 # put up and kept running by the `dactile` user, who has no sudo.
 #
-#   sudo bash setup.sh <domain> <dactile.pub> [<pbe domain>]
+#   sudo bash setup.sh <domain> <dactile.pub> [<pbe domain>] [<backup repository>]
 #
 # With a second domain, the machine has two sites: the live one, for the
 # people who use Dactile, and the PBE (a test site) where every change goes
 # first. Each has its own folder, its own accounts and its own service.
+#
+# With deploy/yedek/ beside it, sent by first.sh once the backup's keys are
+# made (deploy/yedek/anahtar.sh), the sites are closed and sent off this
+# machine every hour, by a user of its own.
 #
 # Ubuntu 24.04 or later on an Ampere (ARM) machine. Safe to run again.
 
@@ -16,6 +20,8 @@ set -euo pipefail
 domain=${1:?the domain of the site, e.g. ornek.duckdns.org}
 key=${2:?the public key the dactile user is reached with}
 pbe=${3:-}
+depot=${4:-}
+here=$(cd "$(dirname "$0")" && pwd)
 [ "$(id -u)" = 0 ] || { echo "run it with sudo"; exit 1; }
 grep -q '^ssh-' "$key" || { echo "$key is not a public key"; exit 1; }
 
@@ -29,6 +35,7 @@ apt-get install -y -q --no-install-recommends \
   texlive-xetex texlive-latex-recommended texlive-latex-extra \
   texlive-lang-european texlive-lang-cyrillic \
   poppler-utils tesseract-ocr tesseract-ocr-tur bubblewrap \
+  age python3 \
   fontconfig fonts-texgyre fonts-liberation fonts-dejavu-core fonts-dejavu-extra
 
 # Fonts the page settings offer; one missing from this Ubuntu is no reason to
@@ -74,7 +81,7 @@ profile bwrap /usr/bin/bwrap flags=(unconfined) {
   include if exists <local/bwrap>
 }
 PROFILE
-  apparmor_parser -r /etc/apparmor.d/bwrap || echo "the bwrap profile didn't load: XeLaTeX will run unboxed"
+  apparmor_parser -r /etc/apparmor.d/bwrap || echo "the bwrap profile didn't load: deploy.sh will stop until bwrap starts"
 fi
 
 # Caddy: HTTPS with its own Let's Encrypt certificate, renewed by itself, in
@@ -107,6 +114,45 @@ EOF
 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null
 systemctl enable caddy >/dev/null
 systemctl reload caddy || systemctl restart caddy
+
+# The backup that leaves the machine: a user of its own, whose keys Dactile's
+# user can't read and whose program it can't change.
+if [ -s "$here/yedek/yedek.pub" ]; then
+  back=/var/lib/dactile-yedek
+  id dactile-yedek >/dev/null 2>&1 ||
+    useradd --system --home-dir "$back" --shell /usr/sbin/nologin dactile-yedek
+  install -d -m 711 -o dactile-yedek -g dactile-yedek "$back"
+  # How it went is all that others read here.
+  install -d -m 755 -o dactile-yedek -g dactile-yedek "$back/durum" "$back/durum/asil" "$back/durum/deneme"
+  install -d -m 700 -o dactile-yedek -g dactile-yedek "$back/.ssh"
+  install -d -m 755 /etc/dactile-yedek /usr/local/lib/dactile-yedek
+  install -m 644 "$here/yedek/yedek.pub" /etc/dactile-yedek/anahtarlar
+  {
+    echo "asil /home/dactile/data"
+    [ -z "$pbe" ] || echo "deneme /home/dactile/pbe/data"
+  } > /etc/dactile-yedek/siteler
+  install -m 644 "$here"/yedek/{yedekle.py,geri-yukle.py,OKU.txt} /usr/local/lib/dactile-yedek/
+  install -m 644 "$here"/yedek/dactile-yedek.{service,timer} /etc/systemd/system/
+  as() { sudo -u dactile-yedek env HOME="$back" "$@"; }
+  [ -f "$back/.ssh/id_ed25519" ] || as ssh-keygen -q -t ed25519 -N "" -C dactile-yedek -f "$back/.ssh/id_ed25519"
+  # GitHub's own key, as it publishes it: no one stands in for it.
+  echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$back/.ssh/known_hosts"
+  chown dactile-yedek:dactile-yedek "$back/.ssh/known_hosts"
+  if [ -n "$depot" ]; then
+    [ -d "$back/depo/.git" ] || as git init -q -b main "$back/depo"
+    as git -C "$back/depo" config user.name Dactile
+    as git -C "$back/depo" config user.email dactile@localhost
+    as git -C "$back/depo" remote remove origin 2>/dev/null || true
+    as git -C "$back/depo" remote add origin "$depot"
+  fi
+  systemctl daemon-reload
+  systemctl enable --now -q dactile-yedek.timer
+  systemctl start dactile-yedek.service || true
+  journalctl -u dactile-yedek -n 6 --no-pager -o cat
+  echo
+  echo "The backup's public key, for the private repository (deploy key, with write access):"
+  cat "$back/.ssh/id_ed25519.pub"
+fi
 
 echo
 echo "Done. Dactile is put up from now on as the dactile user."

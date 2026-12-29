@@ -1,0 +1,10 @@
+[Unit]
+Description=Dactile's sites, sent off this machine every hour
+
+[Timer]
+OnCalendar=*:30
+RandomizedDelaySec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

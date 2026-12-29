@@ -33,10 +33,15 @@ target/debug/dactile-gate                 # 1430'da dinler
 ## Mimari kararlar
 
 1. **Yazarken tarayıcı, dosyada sunucu.** Yalnızca metin okuyan komutlar tarayıcıda WebAssembly olarak çalışır; yazarken ağ beklenmez. Kayıt, PDF, içe aktarma ve OCR sunucudadır. Vekil katman (`shim/core.ts`) komutu adına göre birine yollar; arayüz bunu bilmez. Yazarken hâlâ sunucuya gidenler: yazım denetimi (sözlük sunucuda), özetler ve notlar (oyunun yanındaki dosyalarda).
-2. **Bir süreç bir kişi.** Çekirdek ayarların, önbelleğin ve çöpün yerini süreç genelinde bulur; kilit de süreç numarasına bakar. Bunları sökmek yerine her kişiye kendi süreci ve klasörü verilir; öndeki kapı isteği doğru sürece yollar. Bugünkü sınır: süreçlerin hepsi aynı sistem kullanıcısıyla çalışır. Kişileri ayıran, her sürecin yolları kendi klasöründe tutması ve XeLaTeX'in kutusudur; işletim sistemi düzeyinde ayrım (kişi başına sistem kullanıcısı ya da sürecin kendisinin de kutuda çalışması) sonraki iştir.
-3. **PDF sunucuda, kutu içinde.** Herkes aynı yazı tipleriyle aynı sayfaları görsün diye PDF tek yerde derlenir. `DACTILE_SANDBOX=bwrap` ile XeLaTeX ağsız, yalnızca oyunun klasörünü ve sınıfı gören bir `bwrap` kutusunda çalışır (`core/src/build.rs`, `tex`; testi `core/tests/sandbox.rs`). Kurulum betiği kutu çalışıyorsa açar, çalışmıyorsa bağırır. Başka biri sunucuya girmeden önce şarttır. İçe aktarmanın araçları da aynı kutuda, yalnızca kendilerine verilen belgeyi görerek çalışır (`build::tool`).
+2. **Bir süreç bir kişi.** Çekirdek ayarların, önbelleğin ve çöpün yerini süreç genelinde bulur; bir oyunun kilidini de süreç tutar. Bunları sökmek yerine her kişiye kendi süreci ve klasörü verilir; öndeki kapı isteği doğru sürece yollar. Her kişinin süreci kendi `bwrap` kutusundadır (`server/src/boxed.rs`): herkesin klasörü içinden yalnızca kendininkini ve projelerininkini görür, kapının parolalarını ve öteki süreçleri hiç görmez; `confine.rs`'in denetimi bunun önündeki ilk duvardır. XeLaTeX'in kutusu onun içinde açılır. Kutularda süreç numaraları bir şey söylemediği için oyunun kilit dosyasını sistem de kilitli tutar (`core/src/file.rs`): sahibi gidince kilit de gider. Sınırı: ağ ayrılmaz, kapı sürece makinenin kendi adresinden ulaşır.
+3. **PDF sunucuda, kutu içinde.** Herkes aynı yazı tipleriyle aynı sayfaları görsün diye PDF tek yerde derlenir. `DACTILE_SANDBOX=bwrap` ile XeLaTeX ağsız, yalnızca oyunun klasörünü ve sınıfı gören bir `bwrap` kutusunda çalışır (`core/src/build.rs`, `tex`; testi `core/tests/sandbox.rs`). Kurulum betiği iki kutuyu iç içe dener; açılmazlarsa hiçbir şey kurmadan durur. İçe aktarmanın araçları da aynı kutuda, yalnızca kendilerine verilen belgeyi görerek çalışır (`build::tool`).
 4. **Giriş: kullanıcı adı ve parolayla, ya da Google ile; hesap yalnızca davetle.** Davet, parola yenileme ve adres doğrulama postaları bir posta servisinin SMTP'siyle gider (`mail.rs`, sistemin `curl`'ü; parola komut satırına girmez). Posta yoksa sahip aynı bağlantıları kendisi üretip iletir. Google ile giriş (`google.rs`), siteye bir Google istemcisi tanıtılınca açılır: yalnızca bir hesabın doğrulanmış adresi olan ve Google'ın doğruladığı hesap girer. Google'a soruyu sistemin `curl`'ü sorar; sunucuya ayrı bir HTTPS kitaplığı eklenmedi. Gerçek Google'a karşı henüz denenmedi (sahte bir yanıtlayıcıya karşı testi var).
-5. **Yedek iki yere.** Oyunlar düz metin olarak saatte bir özel bir git deposuna, günde bir tarihli bir Drive klasörüne (son beşi kalır). Oyunların oralarda da durduğu ekibe söylenir. Yedek anahtarları Dactile'ı çalıştıran kullanıcıdan ayrı durur.
+5. **Yedek üç yere.** İki site de böyle yedeklenir:
+   - **Makinede** her saat bir git kaydı (`deploy/backup.sh`): dünkü hali bulmak için.
+   - **Dışarıda, şifreli** (`deploy/yedek/yedekle.py`): her saat özel bir GitHub deposuna, günde bir tarihli bir Drive klasörüne (son beşi kalır). Dosyalar sunucudan çıkmadan `age` ile iki açık anahtara birden kapanır; gizli anahtarlar sunucuda hiç bulunmaz, herhangi biri tek başına hepsini açar. Yalnızca değişen dosya yeniden kapanır, dosya adları hiçbir şey söylemez. Bunu yapan ayrı bir kullanıcıdır (`dactile-yedek`): siteleri okur, yazamaz; onun anahtarlarını Dactile'ın kullanıcısı okuyamaz. Yanında nasıl açılacağını anlatan bir not ve açan betik durur (`OKU.txt`, `geri-yukle.py`).
+   - **Sahibin bilgisayarında, şifresiz** (`deploy/yedek/cek.sh`): haftada bir, eskileri silinmeden. Sunucuyu ele geçiren buna ulaşamaz; iki anahtar da kaybolsa oyunlar buradan döner.
+
+   Oyunların oralarda da durduğu ekibe söylenir.
 
 ## Birlikte çalışma
 
@@ -80,9 +85,9 @@ Masaüstündeki Dactile bir siteye bağlanabilir; sitedeki oyunlar ve projeler o
 ## Sıra
 
 1. **Tek kişilik kurulum.** Bugünkü haliyle bir sunucuya; kurulum betikleri gerçek makinede sınanır.
-2. **Güvenlik ve yedek.** Yapılanlar: XeLaTeX kutusu (Ubuntu'da sınanacak), kötü giden yedeğin ana ekranda söylenmesi, yüklenen belgelerin temizliği, diskte duran süreli oturumlar, yanlış parola sınırı. Sonra eklenenler: içe aktarma araçları (`pdftotext`, `pdftoppm`, `tesseract`) da kutuda; kişi başına disk sınırı (`DACTILE_QUOTA_MB`, yalnızca yüklemeyi durdurur, yazmayı asla). Kalanlar: yedek anahtarlarının Dactile'ı çalıştıran kullanıcıdan ayrılması, bir kez gerçek geri yükleme.
+2. **Güvenlik ve yedek.** Yapılanlar: XeLaTeX kutusu, kötü giden yedeğin ana ekranda söylenmesi, yüklenen belgelerin temizliği, diskte duran süreli oturumlar, yanlış parola sınırı. Sonra eklenenler: içe aktarma araçları (`pdftotext`, `pdftoppm`, `tesseract`) da kutuda; kişi başına disk sınırı (`DACTILE_QUOTA_MB`, yalnızca yüklemeyi durdurur, yazmayı asla). Her kişinin süreci kutuda, sayfaların neyi çalıştırabileceği (CSP), şifreli yedek ve ayrı kullanıcısı da yazıldı. Kalanlar: bunların sunucuda açılması, bir kez gerçek geri yükleme.
 3. **Yazarken tarayıcı.** Metin komutları WebAssembly'de (yapıldı). Kalan: sözlük siteyle gelsin ki yazım denetimi de tarayıcıda çalışsın; özetler ve notlar metinle birlikte gelsin.
-4. **Çok kişi.** Yapılanlar: kişi başına süreç, giriş kapısı, hesaplar (kullanıcı adı ve parola, e-postayla davet, parolamı unuttum, adres doğrulama), ana ekranda kim olduğu ve çıkış, Ayarlar'da "Hesabım" ve sahibe "Kişiler" (davet, geri alma, parola bağlantısı, çıkarma). Google girişi de yazıldı (gerçek Google'a karşı denenecek). Kalanlar: işletim sistemi düzeyinde ayrım; herkes aynı sayfa (özgür bir yazı tipi iki tarafta varsayılan, sunucuda sabit TeX Live).
+4. **Çok kişi.** Yapılanlar: kişi başına süreç, giriş kapısı, hesaplar (kullanıcı adı ve parola, e-postayla davet, parolamı unuttum, adres doğrulama), ana ekranda kim olduğu ve çıkış, Ayarlar'da "Hesabım" ve sahibe "Kişiler" (davet, geri alma, parola bağlantısı, çıkarma). Google girişi de yazıldı (gerçek Google'a karşı denenecek). Kalan: herkes aynı sayfa (özgür bir yazı tipi iki tarafta varsayılan, sunucuda sabit TeX Live).
 5. **Ekip.** Yapılanlar: projeler ve proje başına roller (yönetici, yazar, okur), Projeler sayfası, ana ekranda proje sekmeleri, projeye yeni oyun, sırayla yazmada yazanın adı. Yapılanlar ayrıca: canlı yazma, sırayla ve birlikte arasında geçiş, okurun canlı görünümü. Kalanlar: notların canlı paylaşımı, notçu ve oyuncu rolleri, oyuncu görünümü, sürüm geçmişi ekranı.
 
 Sonraya: herkese açık site, kendi kurulum rehberi, çevrimdışı yazma, tarayıcıda derleme, uçtan uca şifreleme.
@@ -96,13 +101,14 @@ Sonraya: herkese açık site, kendi kurulum rehberi, çevrimdışı yazma, taray
   - Kalanlar: sekme yenilenince eski imleç bir süre hayalet kalıyor; imleçteki adı sunucu denetlemiyor; süresi dolan geçişte arayüz yenisini istemeli.
 - **Kutuda derleme çalışıyor:** `bwrap` içinde ağ, süreç ve kullanıcı alanları ayrı; `\input{/etc/passwd}`, ev klasörü, `/proc`, `\write18`, dışarıya yazma, sonsuz döngü, bellek ve disk doldurma denemelerinin hepsi durduruldu. 211 sayfalık oyun 22 saniyede, tepe bellek 350 MB.
   - **`openin_any=p` yeni TeX Live'da hiçbir şey yapmıyor:** okumaya karşı tek duvar kutu. Kutuya bağlanan her yer oyun tarafından okunabilir; oralarda gizli bir şey durmamalı.
-  - **Ubuntu 24.04 ve sonrası `bwrap`'ı engelleyebilir** (ayrıcalıksız kullanıcı alanları AppArmor ile kısıtlı). Sunucuda ilk denenecek şey bu.
+  - **Ubuntu 24.04 ve sonrası `bwrap`'ı engelleyebilir** (ayrıcalıksız kullanıcı alanları AppArmor ile kısıtlı). `setup.sh` ona izin veren profili kurar.
   - `xdvipdfmx`, `/etc/paperspecs` olmadan `a4`'ü tanımıyor.
   - Yazı tipleri makineye bağlı: sunucudaki paket sabitlenmeli. Toplam bellek sınırı `cgroup` ile konmalı.
 
 ## Güvenlik notları
 
 - Tarayıcıdan gelen her yol kişinin klasörüne göre denetlenir; dosya adı olan alanlar yalnızca düz ad olabilir. Yeni bir komut yol alıyorsa `confine.rs`'e eklenir.
+- Site, sayfalarına yalnızca kendi dosyalarını yükletir ve çalıştırır (`Content-Security-Policy`, `server/src/lib.rs`). Sayfa dışarıdan bir şey isteyecekse oraya eklenir.
 - Yazan her istek arayüzün kendi başlığını taşımak zorundadır; başka sitenin formu ekleyemez.
 - Site sahibi oyunları teknik olarak okuyabilir; ekibe söylenir. Kayıtlara oyun metni yazılmaz.
 - Gerçek ortam ile test ortamı ayrıdır. Testler yalnızca uydurma oyunlarla çalışır.
