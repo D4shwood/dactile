@@ -140,7 +140,7 @@ fn fits(home: &Path, from: &Path, coming: &[Person], shared: &[projects::Project
 fn plays(dir: &Path) -> Result<Vec<PathBuf>> {
     let mut out = Vec::new();
     each(dir, &mut |f| {
-        if library::is_play_file(f) && !f.components().any(|c| c.as_os_str() == "history") {
+        if library::is_play_file(f) && !f.ancestors().any(is_history) {
             out.push(f.to_path_buf());
         }
         Ok(())
@@ -172,6 +172,18 @@ fn each(dir: &Path, what: &mut impl FnMut(&Path) -> Result<()>) -> Result<()> {
 fn is_cache(dir: &Path) -> bool {
     let mut up = dir.iter().rev();
     up.next().is_some_and(|n| n == "cache") && up.nth(1).is_some_and(|n| n == "people")
+}
+
+/// Where earlier versions are kept, a project's or a person's, and not a
+/// play's folder that is called so.
+fn is_history(dir: &Path) -> bool {
+    let mut up = dir.iter().rev();
+    let is = |n: Option<&std::ffi::OsStr>, what: &str| n.is_some_and(|n| n == what);
+    if !is(up.next(), "history") {
+        return false;
+    }
+    let (over, above) = (up.next(), up.next());
+    is(above, "projects") || (is(over, "dactile") && is(above, "share"))
 }
 
 /// The folder and all in it, each file with the time it was written: the

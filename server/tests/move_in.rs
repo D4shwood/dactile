@@ -55,6 +55,11 @@ fn everyone_comes_with_their_plays_and_their_earlier_versions() {
     play(&kar, "Kar");
     let past = file::history_under(&ada.join("share"), &kar);
     file::snapshot(&past, "eski hali", true).unwrap();
+    // A play called as the folder of the earlier versions is.
+    let named = ada.join("plays/history/history.dakt");
+    play(&named, "History");
+    let past = file::history_under(&ada.join("share"), &named);
+    file::snapshot(&past, "onun eski hali", true).unwrap();
     let gone = ada.join("plays/eski/eski.dakt");
     play(&gone, "Eski");
     archive::keep(&gone, &ada.join("plays")).unwrap();
@@ -83,11 +88,11 @@ fn everyone_comes_with_their_plays_and_their_earlier_versions() {
     // Looked at, nothing changes.
     let here = all(&new);
     let m = move_in(&new, &old, true).unwrap();
-    assert_eq!((m.people.len(), m.projects.len(), m.plays), (2, 1, 3));
+    assert_eq!((m.people.len(), m.projects.len(), m.plays), (2, 1, 4));
     assert_eq!(all(&new), here);
 
     let m = move_in(&new, &old, false).unwrap();
-    assert_eq!((m.plays, m.histories, m.left), (3, 2, 0));
+    assert_eq!((m.plays, m.histories, m.left), (4, 3, 0));
     assert_eq!(all(&old), was, "the other site is as it was");
 
     // The people: Ada as she is here, with the address she had there.
@@ -110,6 +115,9 @@ fn everyone_comes_with_their_plays_and_their_earlier_versions() {
     let past = file::history_under(&new.join("people/ada/share"), &kar);
     let text = |dir: &Path| fs::read_to_string(&file::versions(dir)[0]).unwrap();
     assert_eq!(text(&past), "eski hali");
+    let named = new.join("people/ada/plays/history/history.dakt");
+    let past = file::history_under(&new.join("people/ada/share"), &named);
+    assert_eq!(text(&past), "onun eski hali");
     assert_eq!(archive::list(&new.join("people/ada/plays")).len(), 1);
     assert_eq!(
         fs::read_to_string(new.join("people/ada/config/dactile/config.toml")).unwrap(),
