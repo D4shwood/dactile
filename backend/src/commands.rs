@@ -682,9 +682,13 @@ pub fn notes_pdf(app: &Shared, text: String) -> Res<String> {
     let (path, notes) = with_notes(app)?;
     let (text, notes) = noted(&path, &text, notes)?;
     let doc = dactile::render::Doc::new(&text);
+    let out = dactile::notes::copy_path(&path);
+    let made = || dactile::typst::with_notes(&text, &doc, &notes, false);
+    if let Some(done) = dactile::typst::aside(&path, made, &out) {
+        return done.map(|()| out.display().to_string());
+    }
     let tex = dactile::notes::copy_tex(&text, &doc, &notes, false);
     let aux = dactile::build::casts(&doc.outline);
-    let out = dactile::notes::copy_path(&path);
     dactile::build::build_aside(&path, &tex, &aux, &out)
         .map(|b| b.pdf.display().to_string())
         .map_err(|e| e.message)

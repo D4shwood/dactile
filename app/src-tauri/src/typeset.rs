@@ -193,6 +193,19 @@ fn set(made: &dactile::typst::Made) -> Result<Set, String> {
     })
 }
 
+/// `set`, where a fault in the typesetter is this PDF's, not the window's.
+fn safe(made: &dactile::typst::Made) -> Result<Set, String> {
+    std::panic::catch_unwind(|| set(made)).unwrap_or_else(|_| {
+        Err(l("Typst bu oyunda takıldı.", "Typst failed on this play.").to_string())
+    })
+}
+
+/// What the backend makes from a play (the actors' copies, the one with
+/// notes, the scene table) is set here too.
+pub fn offer() {
+    dactile::typst::set_by(|made| safe(made).map(|s| s.pdf));
+}
+
 /// A play's own place in the cache, in `of`: apart from another play of the
 /// same name.
 fn here(play: &Path, of: &str) -> Result<PathBuf, String> {
@@ -261,12 +274,6 @@ fn build_tex(play: &Path, text: &str, tex: bool) -> Res<Typeset> {
     if tex && !left.is_empty() {
         return Ok(Typeset::Tex { left });
     }
-    // A fault in the typesetter is this PDF's, not the window's.
-    let safe = |made: &dactile::typst::Made| {
-        std::panic::catch_unwind(|| set(made)).unwrap_or_else(|_| {
-            Err(l("Typst bu oyunda takıldı.", "Typst failed on this play.").to_string())
-        })
-    };
     let preview = dactile::typst::preview(text);
     let (set, preview) = std::thread::scope(|s| {
         let other = s.spawn(|| preview.as_ref().map(safe));
@@ -425,6 +432,163 @@ mod tests {
             Typeset::Tex { .. }
         ));
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// An actor's copies, one with notes and the scene table of the example:
+    /// they are set, and `DACTILE_COPIES_OUT` keeps them to be looked at.
+    #[test]
+    fn what_is_made_from_a_play_is_set() {
+        use dactile::casting::{self, CopyKind};
+        let out = std::env::var("DACTILE_COPIES_OUT").map(PathBuf::from);
+        let keep = |name: &str, made: dactile::typst::Made| {
+            assert_eq!(made.left, []);
+            let set = set(&made).unwrap_or_else(|e| panic!("{name}: {e}"));
+            if let Ok(out) = &out {
+                std::fs::create_dir_all(out).unwrap();
+                std::fs::write(out.join(format!("{name}.pdf")), &set.pdf).unwrap();
+            }
+            set
+        };
+        let doc = dactile::render::Doc::new(EXAMPLE);
+        let stage = dactile::stage::read(EXAMPLE, &doc, &[]);
+        let table = casting::table(EXAMPLE, &doc, &stage);
+        let mut side = dactile::sidecar::Sidecar::default();
+        side.castings.push(dactile::sidecar::Casting {
+            name: "A".into(),
+            actors: [("oz".to_string(), "Deniz Ak".to_string())].into(),
+        });
+        keep("tablo", dactile::typst::table(&doc, EXAMPLE, &side, &table));
+        for copy in &mut casting::copies(&doc, &side, &table) {
+            for (kind, word) in [
+                (CopyKind::Full, "tam"),
+                (CopyKind::Rehearsal, "prova"),
+                (CopyKind::Light, "hafif"),
+            ] {
+                copy.kind = kind;
+                let made = dactile::typst::copy(EXAMPLE, &doc, &stage, &table, 130, copy);
+                keep(&format!("{}-{word}", copy.aliases.join("-")), made);
+            }
+        }
+        let mut md = String::from("- [ ] 5 · **Ece** · Kapakta bir not.\n");
+        for (i, l) in EXAMPLE.lines().enumerate() {
+            if ["\\se ", "\\oz ", "#sahne", "\\stagedir", "\\action"]
+                .iter()
+                .any(|a| l.starts_with(a))
+            {
+                md.push_str(&format!(
+                    "- [ ] {} · **Deniz Ak** · Burada ritim düşüyor; R3'e bak, söz bir önceki replikle çakışıyor.\n  - **Ece**: Olur, R1 ile birlikte düşünelim.\n",
+                    i + 1
+                ));
+            }
+        }
+        let listed = EXAMPLE.replacen("\\begin{document}", "\\icindekiler\n\\begin{document}", 1);
+        let parts = [("Kar Masalı", EXAMPLE), ("İkinci Oyun", listed.as_str())];
+        let book = dactile::typst::book(
+            "Kış Oyunları",
+            "Ada Yıldız",
+            &parts,
+            dactile::lang::Lang::Tr,
+        );
+        keep("kitap", book);
+        let notes = dactile::notes::Notes::parse(&md);
+        // Each line with three long ones: they stay on the page.
+        let mut many = String::new();
+        for (i, l) in EXAMPLE.lines().enumerate() {
+            if ["\\se ", "\\oz ", "\\ih "].iter().any(|a| l.starts_with(a)) {
+                let long = "Uzun bir not, satırlar boyunca sürer. ".repeat(9);
+                for who in ["Ece", "Can", "Deniz Ak"] {
+                    many.push_str(&format!("- [ ] {} · **{who}** · {long}\n", i + 1));
+                }
+            }
+        }
+        let many = dactile::notes::Notes::parse(&many);
+        keep(
+            "kalabalik",
+            dactile::typst::with_notes(EXAMPLE, &doc, &many, false),
+        );
+        let set = keep(
+            "notlu",
+            dactile::typst::with_notes(EXAMPLE, &doc, &notes, false),
+        );
+        assert!(set.pages > 3);
+    }
+
+    /// Everything made from each play of a folder, read and not written; only
+    /// numbers are said: `DACTILE_PLAYS=dir cargo test -p dactile-app -- --ignored
+    /// each_play_of_a_folder --nocapture`.
+    #[test]
+    #[ignore]
+    fn each_play_of_a_folder() {
+        use dactile::{casting, dakt::disk, notes::Notes, sidecar::Sidecar};
+        let dir = std::env::var("DACTILE_PLAYS").unwrap();
+        let mut wrong = 0;
+        let (mut folders, mut files) = (vec![PathBuf::from(dir)], Vec::new());
+        while let Some(f) = folders.pop() {
+            for p in std::fs::read_dir(f).unwrap().flatten().map(|e| e.path()) {
+                if p.is_dir() {
+                    folders.push(p);
+                } else if dactile::library::is_play_file(&p) {
+                    files.push(p);
+                }
+            }
+        }
+        assert!(!files.is_empty());
+        for (n, play) in files.into_iter().enumerate() {
+            let text = if disk::is(&play) {
+                disk::load(&play).unwrap().tex().text
+            } else {
+                std::fs::read_to_string(&play).unwrap()
+            };
+            let doc = dactile::render::Doc::new(&text);
+            let stage = dactile::stage::read(&text, &doc, &[]);
+            let table = casting::table(&text, &doc, &stage);
+            let side = Sidecar::default();
+            let notes: String = text
+                .lines()
+                .enumerate()
+                .filter(|(i, _)| i % 5 == 0)
+                .map(|(i, _)| format!("- [ ] {} · **Ada** · Bir not, R3 gibi.\n", i + 1))
+                .collect();
+            let notes = Notes::parse(&notes);
+            let mut all = vec![
+                ("table", dactile::typst::table(&doc, &text, &side, &table)),
+                (
+                    "notes",
+                    dactile::typst::with_notes(&text, &doc, &notes, false),
+                ),
+                (
+                    "book",
+                    dactile::typst::book(
+                        "A",
+                        "B",
+                        &[("A", &text), ("B", &text)],
+                        dactile::lang::Lang::Tr,
+                    ),
+                ),
+            ];
+            for copy in casting::copies(&doc, &side, &table).iter().take(3) {
+                all.push((
+                    "copy",
+                    dactile::typst::copy(&text, &doc, &stage, &table, 130, copy),
+                ));
+            }
+            for (what, made) in all {
+                let start = Instant::now();
+                match safe(&made) {
+                    Ok(s) => println!(
+                        "{n} {what}: {} pages, {} left, {:.1}s",
+                        s.pages,
+                        made.left.len(),
+                        start.elapsed().as_secs_f32()
+                    ),
+                    Err(e) => {
+                        wrong += 1;
+                        println!("{n} {what}: {e}");
+                    }
+                }
+            }
+        }
+        assert_eq!(wrong, 0);
     }
 
     /// Every line that is said is on a page, inside it and down it in order.

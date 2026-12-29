@@ -1,5 +1,6 @@
-// The look of tiyatro.cls, for Typst. `typst.rs` puts two lines before this
-// (`draft`, `body-size`) and the play after it, as one file.
+// The look of tiyatro.cls, for Typst. `typst.rs` puts a few lines before
+// this (`draft`, `body-size`, `mine`: whose copy it is, `noted`: a copy with
+// notes, `part-of`: which part of a book) and the play after it, as one file.
 //
 // The spaces above and below headings are what the class's PDF measures:
 // TeX's own come from glue this has no word for.
@@ -36,12 +37,20 @@
 
 // ---------------------------------------------------------------- lines
 
+// A place whose page something else says.
+#let spot(name) = [#metadata(none)#label(name)]
+#let page-of(name) = context {
+  let at = query(label(name))
+  if at.len() > 0 { str(counter(page).at(at.first().location()).first()) } else { "?" }
+}
+
 #let column = state("column", 0pt)     // the names' width
 #let gap = 0.5 * bls                   // \parskip in a scene
 #let entry(n, inset: 0pt, body) = block(width: 100%, above: 0pt, below: gap, inset: (y: inset), {
-  if draft and n != none {
-    place(left, dx: -38pt, box(width: 38pt - 8 * tp, align(right,
-      text(size: 6 * tp, font: ("DejaVu Sans Mono", "Liberation Mono", "Consolas"), str(n)))))
+  if n != none {
+    place(left, dx: -38pt, box(width: 38pt - 8 * tp, align(right, {
+      if noted { spot("line-" + str(n)) }
+      text(size: 6 * tp, font: ("DejaVu Sans Mono", "Liberation Mono", "Consolas"), str(n)) })))
   }
   body
 })
@@ -56,10 +65,87 @@
 #let beat(body) = entry(none, paren(body))
 #let cast-names(who) = who.map(a => namefont(people.at(a), people.at(a).script)).join(", ")
 
+// ---------------------------------------------------------------- an actor's copy
+
+// Their own lines, and all that isn't theirs.
+#let own(body) = { set text(weight: "bold"); body }
+#let faint(body) = { set text(fill: luma(58%)); body }
+// Where someone else's words were: the first of them, and lines to write on.
+#let room(head, lines) = {
+  head
+  "\u{a0}"
+  for _ in range(lines - 1) { linebreak(); "\u{a0}" }
+}
+
+// ---------------------------------------------------------------- a copy with notes
+
+#let margin-gap = 0.7cm
+#let margin-width = 5.2cm
+// A note's number at its place; its words go beside it (`margin-notes`).
+#let note(n, color, who, words) = {
+  [#metadata((n, color, who, words))<note>]
+  spot("note-" + str(n))
+  super(text(weight: "bold", fill: rgb(color), str(n)))
+}
+#let lit(color, body) = { set text(fill: rgb(color)); body }
+// This page's notes, each at its line's height or under the one before it, and
+// all of them up from the page's foot if they would pass it.
+#let margin-notes(left, height) = context {
+  let here-page = here().page()
+  let said = query(<note>).filter(m => m.location().page() == here-page).map(m => {
+    let (n, color, who, words) = m.value
+    let body = block(width: margin-width, {
+      set par(justify: false, leading: 0pt, spacing: 0pt)
+      set text(size: 8 * tp, ..edges(9.5 * tp))
+      text(weight: "bold", fill: rgb(color), str(n) + "\u{a0}" + who)
+      if words != "" { linebreak(); words }
+    })
+    (body: body, y: m.location().position().y - 0.7 * bls, h: measure(body).height)
+  })
+  let at = ()
+  let free = 0pt
+  for s in said {
+    at.push(calc.max(s.y, free))
+    free = at.last() + s.h + 2pt
+  }
+  let foot = height - 1cm
+  for i in range(said.len()).rev() {
+    at.at(i) = calc.min(at.at(i), foot - said.at(i).h)
+    foot = at.at(i) - 2pt
+  }
+  for (i, s) in said.enumerate() { place(top + std.left, dx: left, dy: at.at(i), s.body) }
+}
+// All of them after the play's end, each with where it is and its answers.
+#let notes-list(title, items) = {
+  pagebreak(weak: true)
+  set par(justify: false)
+  align(center, sized("large", text(weight: "bold", title)))
+  v(1.5em)
+  for (color, n, who, place, words, answers) in items {
+    block(width: 100%, above: 0pt, below: 0.6em + gap, {
+      block(above: 0pt, below: 0pt, sticky: true, {
+        text(weight: "bold", fill: rgb(color), str(n) + "\u{a0}" + who)
+        h(1em)
+        sized("small", it(place))
+      })
+      block(above: 0pt, below: 0pt, words)
+      for (color, who, words) in answers {
+        block(above: 0.2em, below: 0pt, inset: (left: 1.5em), {
+          text(fill: rgb(color), it(who + ":"))
+          "\u{a0}"
+          words
+        })
+      }
+    })
+  }
+}
+
 // ---------------------------------------------------------------- headings
 
 // For the contents and the PDF's own outline; prints nothing here.
-#let mark(level, body) = { show heading: none; heading(level: level, body) }
+// A book's outline has its plays, and its pages are numbered through.
+#let mark(level, body) = { show heading: none; heading(level: level, bookmarked: part-of == none, body) }
+#let from-one() = if part-of == none { counter(page).update(1) }
 #let curtain(body) = block(width: 100%, above: 0pt, below: gap,
   inset: (top: 1.6 * ex), align(center, smallcaps(body)))
 
@@ -111,7 +197,27 @@
   parts.pos().join()
   v(-4.07pt)
   pagebreak()
-  counter(page).update(1)
+  from-one()
+}
+// On an actor's copy: whose it is, and where they are on.
+#let whose(actor, who, what, listed, page-word, scenes, said) = {
+  set align(center)
+  set par(justify: false)
+  v(1.5cm)
+  if actor != "" {
+    block(above: 0pt, below: 0.3cm, sized("LARGE", text(weight: "bold", actor)))
+  }
+  block(above: 0pt, below: 0.8cm, sized("Large", cast-names(who)))
+  sized("small", {
+    if what != "" { block(above: 0pt, below: 6 * tp, it(what)) }
+    block(above: 0pt, below: 6 * tp, if listed {
+      grid(columns: 3, column-gutter: 12pt, align: (left, left, right),
+        ..scenes.map(((name, place, at)) => (name, place, { page-word; "\u{a0}"; page-of(at) })).flatten())
+    } else {
+      scenes.map(((name, place, at)) => { name; " ("; page-word; "\u{a0}"; page-of(at); ")" }).join(" · ")
+    })
+    said
+  })
 }
 #let brace(height) = box(width: 5pt, height: height, {
   let (w, m, h) = (5pt, height / 2, height)
@@ -152,16 +258,20 @@
   show outline.entry.where(level: 2): e => block(width: 100%, above: 0pt, below: 0pt,
     link(e.element.location(), { h(1.5 * body-size * tp); e.body(); h(6pt)
       box(width: 1fr, repeat(gap: 5pt, ".")); h(6pt); e.page() }))
-  outline(title: none)
+  outline(title: none, target: if part-of == none { heading } else {
+    selector(heading).after(label("from-" + str(part-of.at(0)))).before(label("to-" + str(part-of.at(0))))
+  })
   pagebreak()
-  counter(page).update(1)
+  from-one()
 }
 
 // ---------------------------------------------------------------- the page
 
 #let play(title: "", author: "", fonts: (), lang: "tr", body) = {
-  set document(title: title, author: author)
-  set page("a4", margin: (x: 3cm, y: 2.5cm), header-ascent: 25 * tp - 9.45pt,
+  set document(title: title, author: author) if part-of == none
+  set page("a4", margin: if noted { (left: 2.2cm, right: 6.6cm, y: 2.5cm) } else { (x: 3cm, y: 2.5cm) },
+    background: if noted { margin-notes(21cm - 6.6cm + margin-gap, 29.7cm) },
+    header-ascent: 25 * tp - 9.45pt,
     header: context if query(<quiet>).all(q => q.location().page() != here().page()) {
       align(right, counter(page).display())
     })
@@ -171,7 +281,16 @@
   set smartquote(enabled: false)
   show footnote.entry: set text(size: 10 * tp, ..edges(12 * tp))
   context column.update(calc.min(
-    calc.max(0pt, ..people.values().map(p => measure(namefont(p, p.speaker)).width)) + 1.5 * body-size * tp,
-    0.3 * 15cm))
-  body
+    calc.max(0pt, ..people.pairs().map(((a, p)) =>
+      measure(text(weight: if a in mine { "bold" } else { "regular" }, namefont(p, p.speaker))).width))
+      + 1.5 * body-size * tp,
+    0.3 * if noted { 12.2cm } else { 15cm }))
+  if part-of == none { body } else {
+    let (i, name) = part-of
+    [#{ show heading: none; heading(level: 1, bookmarked: true, name) }]
+    spot("part-" + str(i))
+    spot("from-" + str(i))
+    body
+    spot("to-" + str(i))
+  }
 }

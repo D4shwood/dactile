@@ -6,15 +6,22 @@
 //! play can't run anything here.
 
 use crate::cast::{self, Cast, Row};
+use crate::casting::{self, Presence, SCENES_LISTED, Sheet};
 use crate::info::{self, Side};
 use crate::lang;
 use crate::lex::{self, Inline, Kind, Section};
+use crate::notes::{self, Notes, Place, Printed};
 use crate::outline::roman;
 use crate::render::Doc;
+use crate::sidecar::Sidecar;
 use crate::tex;
 use std::ops::Range;
+use std::path::Path;
+use std::sync::OnceLock;
 
 const LOOK: &str = include_str!("typst/tiyatro.typ");
+const BOOK: &str = include_str!("typst/book.typ");
+const TABLE: &str = include_str!("typst/table.typ");
 /// The class's fonts, the first one installed.
 const FONTS: [&str; 4] = [
     "Times New Roman",
@@ -282,6 +289,12 @@ struct Writer<'a> {
     words: Vec<(String, String)>,
     /// The contents and the PDF's outline have no footnotes.
     bare: bool,
+    /// An actor's copy: what it has of the play.
+    sheet: Option<&'a Sheet<'a>>,
+    /// A copy with notes: them, those beside a line first, and how many of
+    /// them have their number in the play so far.
+    notes: &'a [Printed<'a>],
+    noted: usize,
 }
 
 impl Writer<'_> {
@@ -298,6 +311,69 @@ impl Writer<'_> {
             .map(|(_, w)| w.as_str())
             .or_else(|| WORDS.iter().find(|(n, _)| *n == name).map(|(_, w)| *w))
             .unwrap_or_default()
+    }
+
+    /// Where the next note's number goes in the play, if that is in `to`.
+    fn next_note(&self, to: usize) -> Option<usize> {
+        let at = self.notes.get(self.noted)?.at?;
+        (at < to).then_some(at)
+    }
+
+    /// The numbers of the notes up to `to`, where the text stands.
+    fn note_marks(&mut self, run: &mut Run, to: usize) {
+        let first = self.noted;
+        while self.next_note(to).is_some() {
+            let n = &self.notes[self.noted];
+            if self.noted > first {
+                // 1 and 2, not 12.
+                run.call("h(2pt)");
+            }
+            self.noted += 1;
+            run.call(&format!(
+                "note({}, {}, {}, {})",
+                self.noted,
+                quoted(n.color),
+                quoted(n.who),
+                quoted(&n.margin)
+            ));
+            run.spaced = false;
+        }
+    }
+
+    /// Text of the play's own, with the notes in it: their numbers, and the
+    /// words they are about in their colour.
+    fn noted_text(&mut self, run: &mut Run, span: Range<usize>, line: usize) {
+        let text = self.text;
+        let mut at = span.start;
+        let line_at = |at: usize| line + text[span.start..at].matches('\n').count();
+        while let Some(next) = self.next_note(span.end) {
+            run.text(&text[at..next.max(at)]);
+            at = next.max(at);
+            let from = self.noted;
+            self.note_marks(run, at + 1);
+            let lit = self.notes[from..self.noted]
+                .iter()
+                .find_map(|n| Some((n.color, n.lit.clone()?)));
+            if let Some((color, lit)) = lit
+                && lit.start == at
+                && lit.end <= span.end
+            {
+                let mut words = self.run(line_at(at));
+                words.spaced = run.spaced;
+                // Another's note may start inside these.
+                while let Some(next) = self.next_note(lit.end) {
+                    words.text(&text[at..next.max(at)]);
+                    at = next.max(at);
+                    self.note_marks(&mut words, at + 1);
+                }
+                words.text(&text[at..lit.end]);
+                run.spaced = words.spaced;
+                run.call(&format!("lit({}, {})", quoted(color), words.done()));
+                at = lit.end;
+            }
+            run.from.line = line_at(at);
+        }
+        run.text(&text[at..span.end]);
     }
 
     fn run(&self, line: usize) -> Run {
@@ -347,13 +423,26 @@ impl Writer<'_> {
         line: usize,
     ) {
         let mut at = range.start;
+        // Not a value out of the play, which has places of its own.
+        let own = std::ptr::eq(text, self.text) && !self.bare;
         // Again after a command whose group the pieces don't know as its own.
         'from: while at < range.end {
             for p in lex::inline(text, at..range.end, &self.doc.cast, dialogue) {
                 let line = line + text[range.start..p.span.start].matches('\n').count();
                 let s = &text[p.span.clone()];
                 run.from.line = line;
+                if own && !matches!(p.kind, Inline::Text) {
+                    // One inside it goes there, if it prints its own words.
+                    let to = match &p.kind {
+                        Inline::Ic { inner }
+                        | Inline::Under { inner }
+                        | Inline::Wrap { inner, .. } => inner.start,
+                        _ => p.span.end,
+                    };
+                    self.note_marks(run, to);
+                }
                 match p.kind {
+                    Inline::Text if own => self.noted_text(run, p.span.clone(), line),
                     Inline::Text => run.text(s),
                     Inline::Ref(alias) => {
                         let name = self.doc.cast.inline_name(&alias).unwrap_or(alias);
@@ -581,6 +670,9 @@ impl Writer<'_> {
             let own = ["center", "normal", "normal", "0.3cm", "0pt"];
             parts.push(self.part("coverstyle", "editedby", own, &body));
         }
+        if let Some(sheet) = self.sheet {
+            parts.push(self.whose(sheet));
+        }
         let stars: Vec<&cast::Character> = self
             .doc
             .cast
@@ -625,6 +717,117 @@ impl Writer<'_> {
             }
         }
         format!("#cover(\n  {},\n)\n", parts.join(",\n  "))
+    }
+
+    /// On an actor's copy's cover: whose it is, their scenes with pages, and
+    /// how much they say.
+    fn whose(&mut self, sheet: &Sheet) -> String {
+        let doc = self.doc;
+        let page = quoted(lang::l("s.", "p."));
+        let mut scenes = String::new();
+        for &s in &sheet.scenes {
+            let scene = &doc.outline.scenes[s];
+            let line = doc.blocks[doc.body.start + scene.block].line + 1;
+            let place = self.value(&scene.place, line);
+            scenes.push_str(&format!(
+                "({}, {place}, {}),",
+                quoted(&casting::scene_name(doc, s)),
+                quoted(&format!("scene-{s}"))
+            ));
+        }
+        let who: String = sheet
+            .copy
+            .aliases
+            .iter()
+            .filter(|a| doc.cast.get(a).is_some())
+            .map(|a| format!("{},", quoted(a)))
+            .collect();
+        format!(
+            "whose({}, ({who}), {}, {}, {page}, ({scenes}), {})",
+            quoted(&sheet.copy.actor),
+            quoted(sheet.what.unwrap_or_default()),
+            sheet.scenes.len() <= SCENES_LISTED,
+            quoted(&sheet.said)
+        )
+    }
+
+    /// The notes at the end, on pages of their own, each with its line's
+    /// number, scene and page, and what was answered.
+    fn list_of_notes(&self) -> String {
+        if self.notes.is_empty() {
+            return String::new();
+        }
+        let last = notes::last_line(self.doc);
+        let page = lang::l("s.", "p.");
+        let said = |s: &str| {
+            let mut out = String::from("{");
+            for (part, line) in notes::line_refs(s, last) {
+                out.push_str(&quoted(part));
+                out.push(';');
+                if let Some(n) = line {
+                    let page = quoted(&format!("\u{a0}({page}\u{a0}"));
+                    out.push_str(&format!("{page}; page-of(\"line-{n}\"); \")\";"));
+                }
+            }
+            out + "}"
+        };
+        let mut items = String::new();
+        for (k, n) in self.notes.iter().enumerate() {
+            let place = match &n.place {
+                Place::Line {
+                    number,
+                    scene,
+                    heading,
+                } => {
+                    let line = number.map_or(String::new(), |n| {
+                        format!("{}\u{a0}{n} · ", lang::l("Replik", "Line"))
+                    });
+                    let scene = scene.as_deref().map(tex::unescape_text);
+                    let before = match scene {
+                        Some(s) if *heading => {
+                            format!("{}: {s} · {line}", lang::l("Sahne başı", "Scene heading"))
+                        }
+                        Some(s) => format!("{line}{s} · "),
+                        None => line,
+                    };
+                    let before = quoted(&format!("{before}{page}\u{a0}"));
+                    format!("{{{before}; page-of(\"note-{}\")}}", k + 1)
+                }
+                Place::Else(s) => quoted(s),
+            };
+            let answers: String = n
+                .replies
+                .iter()
+                .map(|(c, who, s)| format!("({}, {}, {}),", quoted(c), quoted(who), said(s)))
+                .collect();
+            items.push_str(&format!(
+                "\n  ({}, {}, {}, {place}, {}, ({answers})),",
+                quoted(n.color),
+                k + 1,
+                quoted(n.who),
+                said(n.text)
+            ));
+        }
+        let title = quoted(lang::l("Notlar", "Notes"));
+        format!("#notes-list({title}, ({items}))\n")
+    }
+
+    /// Whether this line or direction is the actor's own, or none of theirs;
+    /// what isn't said stays as it is.
+    fn whose_block(&self, b: usize) -> &'static str {
+        let Some(sheet) = self.sheet else { return "" };
+        let theirs = |a: &String| sheet.copy.aliases.contains(a);
+        match &self.doc.blocks[b].kind {
+            Kind::Line { alias, .. } if theirs(alias) => "own",
+            _ if sheet.marks.contains(&b) => "own",
+            Kind::Do { aliases, .. } if aliases.iter().any(theirs) => "",
+            Kind::Line { .. }
+            | Kind::Do { .. }
+            | Kind::Action { .. }
+            | Kind::Stage { .. }
+            | Kind::Move { .. } => "faint",
+            _ => "",
+        }
     }
 
     /// The cast page's `names` or `stars`, or its descriptions: only their
@@ -764,7 +967,8 @@ impl Writer<'_> {
     fn body(&mut self) -> String {
         let (text, doc) = (self.text, self.doc);
         let side = doc.scene_align.word();
-        let is_final = info::is_final(text);
+        // A copy with notes names lines by their numbers.
+        let is_final = info::is_final(text) && self.notes.is_empty();
         let without_notes = info::has_option(text, "nonotes");
         let mut out = String::new();
         // Prose: its source lines are one paragraph, up to a blank line.
@@ -793,8 +997,17 @@ impl Writer<'_> {
                 hiding = false;
             }
             if hiding {
+                // Its notes are in the list.
+                self.noted += self.notes[self.noted..]
+                    .iter()
+                    .take_while(|n| n.at.is_some_and(|at| at < block.span.end))
+                    .count();
                 continue;
             }
+            if self.sheet.is_some_and(|s| s.is_cut(block.span.start)) {
+                continue;
+            }
+            let from = out.len();
             if !matches!(
                 block.kind,
                 Kind::Other | Kind::Unknown { .. } | Kind::Comment
@@ -804,7 +1017,10 @@ impl Writer<'_> {
             }
             match &block.kind {
                 Kind::Line { alias, text: t } => {
-                    let said = self.said(b, t.clone());
+                    let said = match self.sheet.and_then(|s| s.gaps.get(&b)) {
+                        Some((head, lines)) => format!("room({}, {lines})", quoted(head)),
+                        None => self.said(b, t.clone()),
+                    };
                     out.push_str(&format!("#speak({}, {number}, {said})\n", quoted(alias)));
                 }
                 Kind::Do { aliases, text: t } => {
@@ -873,9 +1089,10 @@ impl Writer<'_> {
                     }
                 }
                 Kind::Scene { place, .. } => {
-                    let Some(scene) = doc.scene_of(b).map(|s| &doc.outline.scenes[s]) else {
+                    let Some(s) = doc.scene_of(b) else {
                         continue;
                     };
+                    let scene = &doc.outline.scenes[s];
                     let head = if scene.prologue {
                         self.word("prologuename").to_string()
                     } else {
@@ -897,6 +1114,11 @@ impl Writer<'_> {
                         .filter(|a| doc.cast.get(a).is_some())
                         .map(|a| format!("{},", quoted(a)))
                         .collect();
+                    let shown = if self.sheet.is_some() {
+                        format!("{{spot(\"scene-{s}\"); {shown}}}")
+                    } else {
+                        shown
+                    };
                     out.push_str(&format!("#sahne({side}, {plain}, {shown}, ({who}))\n"));
                 }
                 Kind::Section { which, title, .. } => {
@@ -931,12 +1153,20 @@ impl Writer<'_> {
                 }
                 Kind::Comment | Kind::Blank => {}
             }
+            let whose = self.whose_block(b);
+            if !whose.is_empty()
+                && let Some(at) = out[from..].find('#')
+            {
+                out.replace_range(from + at..from + at + 1, &format!("#{whose}("));
+                out.truncate(out.trim_end().len());
+                out.push_str(")\n");
+            }
         }
         end(&mut prose, &mut out);
         for word in ["curtainlocalizedtext", "scriptendlocalizedtext"] {
             out.push_str(&format!("#curtain({})\n", printed(self.word(word))));
         }
-        out
+        out + &self.list_of_notes()
     }
 }
 
@@ -961,25 +1191,164 @@ fn line_of(text: &str, at: usize) -> usize {
 
 /// The play as Typst source, as it is printed.
 pub fn source(text: &str) -> Made {
-    set_in(text, None)
+    set_in(text, &Doc::new(text), As::default())
 }
 
 /// The play as it is read on the screen; none for a play with a font of its
 /// own, which is read as it is printed.
 pub fn preview(text: &str) -> Option<Made> {
+    let how = As {
+        font: Some(SCREEN),
+        ..As::default()
+    };
     info::play_font(text)
         .is_empty()
-        .then(|| set_in(text, Some(SCREEN)))
+        .then(|| set_in(text, &Doc::new(text), how))
 }
 
-fn set_in(text: &str, first: Option<&str>) -> Made {
-    let doc = Doc::new(text);
+/// An actor's copy of the play, as `casting::copy_tex` has it.
+pub fn copy(
+    text: &str,
+    doc: &Doc,
+    stage: &crate::stage::Stage,
+    table: &[Vec<Presence>],
+    wpm: u32,
+    copy: &casting::ActorCopy,
+) -> Made {
+    let sheet = casting::sheet(text, doc, stage, table, wpm, copy);
+    let how = As {
+        sheet: Some(&sheet),
+        ..As::default()
+    };
+    set_in(text, doc, how)
+}
+
+/// The play with its notes in the margin, as `notes::copy_tex` has it.
+pub fn with_notes(text: &str, doc: &Doc, notes: &Notes, done: bool) -> Made {
+    let notes = notes::printed(text, doc, notes, done);
+    let how = As {
+        notes: &notes,
+        ..As::default()
+    };
+    set_in(text, doc, how)
+}
+
+/// Plays in one document, each given its title there: a cover, the contents,
+/// the plays, their pages numbered through.
+pub fn book(title: &str, author: &str, parts: &[(&str, &str)], lang: lang::Lang) -> Made {
+    let fonts: String = FONTS.map(|f| format!("{},", quoted(f))).concat();
+    let names: String = parts
+        .iter()
+        .map(|(name, _)| format!("{},", quoted(name)))
+        .collect();
+    let contents = match lang {
+        lang::Lang::Tr => "İçindekiler",
+        lang::Lang::En => "Contents",
+    };
+    let mut source = format!(
+        "{BOOK}\n#front(({fonts}), {}, {}, {}, ({names}))\n",
+        quoted(title),
+        quoted(author),
+        quoted(contents)
+    );
+    let mut left = Vec::new();
+    for (i, &(name, text)) in parts.iter().enumerate() {
+        let how = As {
+            part: Some((i, name)),
+            ..As::default()
+        };
+        let made = set_in(text, &Doc::new(text), how);
+        // The look is in each part's own brackets: a play's words and size
+        // are its own.
+        source.push_str(&format!("#[\n{}]\n", made.source));
+        left.extend(made.left);
+    }
+    Made {
+        source,
+        left,
+        lines: Vec::new(),
+    }
+}
+
+/// Who is on in which scene, as `casting::table_tex` has it.
+pub fn table(doc: &Doc, text: &str, side: &Sidecar, table: &[Vec<Presence>]) -> Made {
+    let plain = |s: &str| quoted(tex::unescape_text(s).trim());
+    let people = &doc.cast.characters;
+    let size = match people.len() {
+        0..=10 => 10.0,
+        11..=16 => 8.0,
+        _ => 6.0,
+    };
+    let casting = side.current().map(|c| c.name.trim()).unwrap_or_default();
+    let mut what = lang::l("sahne/rol tablosu", "scenes and roles").to_string();
+    if !casting.is_empty() {
+        what.push_str(&lang::f(" · {} dağıtımı", " · casting {}", &[&casting]));
+    }
+    let heads: String = people
+        .iter()
+        .map(|c| {
+            let actor = side.actor(&c.alias).unwrap_or_default();
+            format!("({}, {}),", plain(&c.script), quoted(actor))
+        })
+        .collect();
+    let mut act = None;
+    let mut rows = String::new();
+    for (s, row) in table.iter().enumerate() {
+        let scene = &doc.outline.scenes[s];
+        let first = s > 0 && scene.act != act;
+        act = scene.act;
+        let on: String = row
+            .iter()
+            .map(|p| match p {
+                Presence::Absent => "0,",
+                Presence::On => "1,",
+                Presence::Speaks => "2,",
+            })
+            .collect();
+        rows.push_str(&format!(
+            "\n  ({first}, {}, {}, ({on})),",
+            quoted(&casting::scene_name(doc, s)),
+            plain(&scene.place)
+        ));
+    }
+    let fonts: String = FONTS.map(|f| format!("{},", quoted(f))).concat();
+    let source = format!(
+        "{TABLE}\n#roles(({fonts}), {size}pt, {}, {}, ({}, {}), ({}, {}), ({heads}), ({rows}))\n",
+        plain(&doc.title(text).unwrap_or_default()),
+        quoted(&what),
+        quoted(lang::l("konuşur", "speaks")),
+        quoted(lang::l("sahnede", "on stage")),
+        quoted(lang::l("Sahne", "Scene")),
+        quoted(lang::l("Yer", "Place")),
+    );
+    Made {
+        source,
+        left: Vec::new(),
+        lines: Vec::new(),
+    }
+}
+
+/// What a play is set as, when it isn't the play itself.
+#[derive(Default)]
+struct As<'a> {
+    /// Before the class's own fonts.
+    font: Option<&'a str>,
+    sheet: Option<&'a Sheet<'a>>,
+    notes: &'a [Printed<'a>],
+    /// A part of a book: which, from 0, and its title there.
+    part: Option<(usize, &'a str)>,
+}
+
+fn set_in(text: &str, doc: &Doc, how: As) -> Made {
     let mut w = Writer {
         text,
-        doc: &doc,
+        doc,
         left: Vec::new(),
         words: Vec::new(),
         bare: false,
+        sheet: how.sheet,
+        notes: how.notes,
+        noted: 0,
     };
     w.preamble();
     let size = info::play_font_size(text)
@@ -990,7 +1359,7 @@ fn set_in(text: &str, first: Option<&str>) -> Made {
     let own = info::play_font(text);
     let fonts: String = std::iter::once(own.as_str())
         .filter(|f| !f.is_empty())
-        .chain(first)
+        .chain(how.font)
         .chain(FONTS)
         .map(|f| format!("{},", quoted(f)))
         .collect();
@@ -1001,10 +1370,21 @@ fn set_in(text: &str, first: Option<&str>) -> Made {
     // A name is where it is said, not where the cast has it.
     let (people, _) = strip(&w.people());
     let (body, mut lines) = strip(&w.body());
+    let mine: String = how
+        .sheet
+        .iter()
+        .flat_map(|s| &s.copy.aliases)
+        .map(|a| format!("{},", quoted(a)))
+        .collect();
     let mut source = format!(
-        "#let draft = {}\n#let body-size = {size}\n{people}{LOOK}\n\
+        "#let draft = {}\n#let body-size = {size}\n#let mine = ({mine})\n#let noted = {}\n#let part-of = {}\n{people}{LOOK}\n\
          #show: play.with(title: {}, author: {}, fonts: ({fonts}), lang: {})\n",
         !info::is_final(text),
+        !how.notes.is_empty(),
+        how.part.map_or("none".into(), |(i, name)| format!(
+            "({i}, {})",
+            quoted(name)
+        )),
         plain("title"),
         plain("author"),
         quoted(if lang::of_text(text) == lang::Lang::En {
@@ -1022,6 +1402,39 @@ fn set_in(text: &str, first: Option<&str>) -> Made {
         left: w.left,
         lines,
     }
+}
+
+/// Sets a source as a PDF. The desktop has Typst built in and says so here as
+/// it starts (`set_by`); the server and the browser have none.
+pub type Setter = fn(&Made) -> Result<Vec<u8>, String>;
+static SETTER: OnceLock<Setter> = OnceLock::new();
+
+pub fn set_by(setter: Setter) {
+    let _ = SETTER.set(setter);
+}
+
+/// A document made from `play` (an actor's copy, the scene table) set by
+/// Typst at `out`. Nothing when it is XeLaTeX's to make: no Typst here, or
+/// something in it that only TeX reads and a XeLaTeX to read it.
+pub fn aside(play: &Path, made: impl FnOnce() -> Made, out: &Path) -> Option<Result<(), String>> {
+    let setter = SETTER.get()?;
+    let made = made();
+    let tex = crate::build::has_tex();
+    if tex && (!made.left.is_empty() || play.with_file_name("tiyatro.cls").exists()) {
+        return None;
+    }
+    match setter(&made) {
+        Err(_) if tex => None,
+        Err(e) => Some(Err(e)),
+        Ok(pdf) => Some(save(out, &pdf).map_err(|e| format!("{e:#}"))),
+    }
+}
+
+fn save(out: &Path, pdf: &[u8]) -> anyhow::Result<()> {
+    if let Some(dir) = out.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    crate::file::write_atomic_bytes(out, pdf)
 }
 
 /// What was left as it is, in a line for the person; nothing if nothing was.
@@ -1174,5 +1587,47 @@ mod tests {
         assert!(m.source.contains("Kar Yağarken"));
         // A clean copy has no line numbers.
         assert!(m.source.contains(r#"#speak("se", none,"#));
+    }
+
+    #[test]
+    fn an_actors_copy_and_one_with_notes() {
+        let play = "\\documentclass{tiyatro}\n\\karakter{SELİN}{se}\n\\karakter{OZAN}{oz}\n\\begin{document}\n\\maketitle\n#perde\n#sahne Ev\n\\girer{se,oz}\n\\se Kar \\ic{usulca} yağıyor.\n\\oz Yağsın.\n#sahne Meydan\n\\oz Kimse yok.\n\\end{document}\n";
+        let doc = Doc::new(play);
+        let stage = crate::stage::read(play, &doc, &[]);
+        let table = casting::table(play, &doc, &stage);
+        let mut its = casting::ActorCopy {
+            actor: "Deniz \"Ak\"".into(),
+            aliases: vec!["se".into()],
+            kind: casting::CopyKind::Rehearsal,
+        };
+        let made = copy(play, &doc, &stage, &table, 130, &its);
+        assert_eq!(made.left, []);
+        let b = body(&made);
+        assert!(b.contains("#own(direction(1, "), "{b}");
+        assert!(b.contains("#own(speak(\"se\", 2, "), "{b}");
+        assert!(b.contains("#faint(speak(\"oz\", 3, room(\"\", 2)))"), "{b}");
+        assert!(b.contains("Meydan") && !b.contains("Kimse yok"), "{b}");
+        assert!(
+            b.contains("whose(\"Deniz \\\"Ak\\\"\", (\"se\",), \"Prova"),
+            "{b}"
+        );
+        its.kind = casting::CopyKind::Full;
+        assert!(body(&copy(play, &doc, &stage, &table, 130, &its)).contains("Yağsın"));
+
+        // On a word, inside an aside, and two on one place.
+        let md = "- [ ] 9 · **Ece** · “yağıyor” güzel, R3 de\n  - **Can**: Evet #1\n- [ ] 9 · **Can** · “usulca” mı?\n- [ ] 10 · **Can** · bir\n- [ ] 10 · **Ece** · iki\n";
+        let made = with_notes(play, &doc, &Notes::parse(md), false);
+        assert_eq!(made.left, []);
+        let b = body(&made);
+        assert_eq!(b.matches("note(").count(), 4, "{b}");
+        assert!(b.contains("lit(\"B0444A\", {\"yağıyor\";})"), "{b}");
+        assert!(b.contains("h(2pt);note(4, "), "{b}");
+        assert!(
+            b.contains("güzel, R3\";\"\u{a0}(s.\u{a0}\"; page-of(\"line-3\"); \")\";"),
+            "{b}"
+        );
+        assert!(b.contains("\"Evet #1\""), "{b}");
+        // Without notes and without a copy, the play is as it was.
+        assert!(!body(&source(play)).contains("note"));
     }
 }

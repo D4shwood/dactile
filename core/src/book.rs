@@ -1,6 +1,7 @@
 //! A book of plays: a file of its own for its title, and anything that
 //! stands before the plays, with the plays under it in the list the way
-//! drafts are. Its PDF is one document: a cover, the contents, the parts.
+//! drafts are. Its PDF is one document: a cover, the contents, the parts;
+//! Typst's, or where there is none, XeLaTeX's of each part bound together.
 
 use crate::buffer::escape_pasted;
 use crate::build;
@@ -153,6 +154,18 @@ pub fn pdf(book: &Path, setting: &str) -> Result<PathBuf> {
     }
     let all: String = sources.iter().map(|s| s.2.as_str()).collect();
     let lang = lang::resolve(setting, Some(&all));
+    let stem = book.file_stem().unwrap_or_default().to_string_lossy();
+    let out = book.with_file_name(format!("{stem}-kitap.pdf"));
+    let made = || {
+        let parts: Vec<(&str, &str)> = sources
+            .iter()
+            .map(|(title, _, tex)| (title.as_str(), tex.as_str()))
+            .collect();
+        crate::typst::book(&own.title, &own.author, &parts, lang)
+    };
+    if let Some(done) = crate::typst::aside(book, made, &out) {
+        return done.map(|()| out).map_err(anyhow::Error::msg);
+    }
     let work = std::env::temp_dir().join(format!("dactile-book-{}", std::process::id()));
     fs::create_dir_all(&work)?;
     let done = (|| -> Result<PathBuf> {
@@ -204,10 +217,8 @@ pub fn pdf(book: &Path, setting: &str) -> Result<PathBuf> {
             }
             tries += 1;
         }
-        let stem = book.file_stem().unwrap_or_default().to_string_lossy();
-        let out = book.with_file_name(format!("{stem}-kitap.pdf"));
         fs::copy(work.join("book.pdf"), &out)?;
-        Ok(out)
+        Ok(out.clone())
     })();
     let _ = fs::remove_dir_all(&work);
     done

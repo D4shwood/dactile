@@ -212,6 +212,7 @@ pub fn run() {
     // left at the binary's name, the window gets the generic W icon.
     #[cfg(target_os = "linux")]
     glib::set_prgname(Some("io.github.d4shwood.dactile"));
+    typeset::offer();
     tauri::Builder::default()
         .manage(Ctx::default())
         .manage(site::Linking::default())

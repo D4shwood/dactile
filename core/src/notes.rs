@@ -1243,15 +1243,53 @@ const TEXT_CHARS: usize = 60;
 /// At most this much of a note in the margin; the list has the rest.
 const MARGIN_MAX: usize = 220;
 
-/// The play with its open notes (and the done ones, with `done`) in the
-/// margin, each beside its line and numbered by where it is; at the end
-/// all of them with their replies, each with its line's number, scene and
-/// page as the PDF has them. A note on a heading or on text that is no
-/// line goes beside the next line; one on the cover only in the list.
-/// Where notes crowd, the margin keeps only their numbers and names, so it
-/// never runs off the page; the list has every word.
-pub fn copy_tex(text: &str, doc: &crate::render::Doc, notes: &Notes, done: bool) -> String {
-    use crate::casting::tex_text;
+/// Where the list at the end says a note is.
+#[derive(Debug, PartialEq)]
+pub(crate) enum Place {
+    /// Beside a line of this number, in this scene (its name as the play has
+    /// it); `heading` when it was on the scene's heading.
+    Line {
+        number: Option<usize>,
+        scene: Option<String>,
+        heading: bool,
+    },
+    Else(String),
+}
+
+/// A note as the copy with notes has it. Its words are as they were written:
+/// each of the two that print them puts them its own way.
+#[derive(Debug)]
+pub(crate) struct Printed<'a> {
+    /// Where in the play its number goes, beside a line.
+    pub at: Option<usize>,
+    pub color: &'static str,
+    pub who: &'a str,
+    /// What the margin has room for; empty for the number and name alone.
+    pub margin: String,
+    /// The play's words it is about, put in its colour.
+    pub lit: Option<Range<usize>>,
+    pub place: Place,
+    pub text: &'a str,
+    pub replies: Vec<(&'static str, &'a str, &'a str)>,
+}
+
+/// The highest line number in the play: a note can name one up to it (R468).
+pub(crate) fn last_line(doc: &crate::render::Doc) -> usize {
+    let numbers = doc.outline.numbers.iter().flatten();
+    numbers.max().copied().unwrap_or(0)
+}
+
+/// The play's open notes (and the done ones, with `done`) as they are
+/// printed, each beside its line and numbered by where it is. A note on a
+/// heading or on text that is no line goes beside the next line; one on the
+/// cover only in the list. Where notes crowd, the margin keeps only their
+/// numbers and names, so it never runs off the page; the list has every word.
+pub(crate) fn printed<'a>(
+    text: &str,
+    doc: &crate::render::Doc,
+    notes: &'a Notes,
+    done: bool,
+) -> Vec<Printed<'a>> {
     use crate::lex::Kind;
     let ix = Index::new(text);
     let authors = notes.authors();
@@ -1259,13 +1297,7 @@ pub fn copy_tex(text: &str, doc: &crate::render::Doc, notes: &Notes, done: bool)
         let i = authors.iter().position(|x| x == a).unwrap_or(0);
         COLORS[i % COLORS.len()]
     };
-    let who = |a: &str| {
-        if a.is_empty() {
-            "?".to_string()
-        } else {
-            tex_text(a)
-        }
-    };
+    let who = |a: &'a str| if a.is_empty() { "?" } else { a };
     let body = &doc.parts.body;
     // A line's words: where a note can stand.
     let words_of = |b: usize| match &doc.blocks[b].kind {
@@ -1336,12 +1368,11 @@ pub fn copy_tex(text: &str, doc: &crate::render::Doc, notes: &Notes, done: bool)
     });
     let scene_name = |s: usize| {
         let s = &doc.outline.scenes[s];
-        let name = if s.place.trim().is_empty() {
+        if s.place.trim().is_empty() {
             s.title()
         } else {
             s.place.trim().to_string()
-        };
-        tex_text(&name)
+        }
     };
     // How tall the text is from one line with notes to the next, in lines:
     // the margin has that much room for the notes beside the first.
@@ -1377,39 +1408,12 @@ pub fn copy_tex(text: &str, doc: &crate::render::Doc, notes: &Notes, done: bool)
             (lines * MARGIN_CHARS).min(MARGIN_MAX)
         })
         .collect();
-    // R468 in a note's words: that printed line, with its page in the list.
-    let last = doc
-        .outline
-        .numbers
-        .iter()
-        .flatten()
-        .max()
-        .copied()
-        .unwrap_or(0);
-    let mut wanted = std::collections::BTreeSet::new();
-    let mut refs = |s: &str| {
-        let (out, found) = line_refs(s, last);
-        wanted.extend(found);
-        out
-    };
-    let mut edits: Vec<Edit> = Vec::new();
     let mut lit: Vec<Range<usize>> = Vec::new();
-    let mut list = String::new();
+    let mut out = Vec::new();
     for (k, p) in taken.iter().enumerate() {
-        let num = k + 1;
         let n = p.note;
-        let c = color(&n.author);
-        let said = refs(&tex_text(&n.text));
+        let mut its = None;
         if let Some(at) = p.at {
-            let margin = if shown[k] >= MARGIN_CHARS {
-                tex_text(&excerpt(&n.text, shown[k]))
-            } else {
-                String::new()
-            };
-            let mut mark = format!(
-                "\\tiyatronote{{{c}}}{{{}}}{{{num}}}{{{margin}}}",
-                who(&n.author)
-            );
             // The words themselves in its colour, when that is safe: on one
             // line, nothing TeX would read inside, not inside another's.
             if let Some(a) = p
@@ -1424,34 +1428,18 @@ pub fn copy_tex(text: &str, doc: &crate::render::Doc, notes: &Notes, done: bool)
                     .iter()
                     .any(|r| r.start < a.range.end && a.range.start < r.end);
                 if plain && free {
-                    mark.push_str(&format!("\\tiyatronoted{{{c}}}{{"));
-                    edits.push(Edit::new(a.range.end..a.range.end, "}"));
                     lit.push(a.range.clone());
+                    its = Some(a.range.clone());
                 }
             }
-            edits.push(Edit::new(at..at, mark));
         }
         let place = match (p.at, p.block) {
-            (Some(_), Some(b)) => {
-                let line = format!(
-                    "{}~\\ref{{tiyatronote:{num}}}",
-                    crate::lang::l("Replik", "Line")
-                );
-                let page = format!(
-                    "{}~\\pageref{{tiyatronote:{num}}}",
-                    crate::lang::l("s.", "p.")
-                );
-                match (p.heading, doc.scene_of(b)) {
-                    (Some(s), _) => format!(
-                        "{}: {} · {line} · {page}",
-                        crate::lang::l("Sahne başı", "Scene heading"),
-                        scene_name(s)
-                    ),
-                    (None, Some(s)) => format!("{line} · {} · {page}", scene_name(s)),
-                    (None, None) => format!("{line} · {page}"),
-                }
-            }
-            _ => match (p.anchor.as_ref(), n.line) {
+            (Some(_), Some(b)) => Place::Line {
+                number: doc.outline.numbers[b - doc.body.start],
+                scene: p.heading.or(doc.scene_of(b)).map(scene_name),
+                heading: p.heading.is_some(),
+            },
+            _ => Place::Else(match (p.anchor.as_ref(), n.line) {
                 (Some(a), _) if a.range.start < body.start => {
                     crate::lang::l("Kapak", "Cover").to_string()
                 }
@@ -1462,18 +1450,95 @@ pub fn copy_tex(text: &str, doc: &crate::render::Doc, notes: &Notes, done: bool)
                     &[&l],
                 ),
                 (None, None) => String::new(),
-            },
+            }),
         };
+        out.push(Printed {
+            at: p.at,
+            color: color(&n.author),
+            who: who(&n.author),
+            margin: if p.at.is_some() && shown[k] >= MARGIN_CHARS {
+                excerpt(&n.text, shown[k])
+            } else {
+                String::new()
+            },
+            lit: its,
+            place,
+            text: &n.text,
+            replies: n
+                .replies
+                .iter()
+                .map(|r| (color(&r.author), who(&r.author), r.text.as_str()))
+                .collect(),
+        });
+    }
+    out
+}
+
+/// The play with its notes (`printed`) in the margin; at the end all of them
+/// with their replies, each with its line's number, scene and page as the PDF
+/// has them.
+pub fn copy_tex(text: &str, doc: &crate::render::Doc, notes: &Notes, done: bool) -> String {
+    use crate::casting::tex_text;
+    let taken = printed(text, doc, notes, done);
+    let last = last_line(doc);
+    let mut wanted = std::collections::BTreeSet::new();
+    // R468 in a note's words: that printed line, with its page in the list.
+    let mut refs = |s: &str| -> String {
+        let page = crate::lang::l("s.", "p.");
+        line_refs(s, last)
+            .into_iter()
+            .map(|(part, line)| match line {
+                Some(n) => {
+                    wanted.insert(n);
+                    format!("{}~({page}~\\pageref{{tiyatroline:{n}}})", tex_text(part))
+                }
+                None => tex_text(part),
+            })
+            .collect()
+    };
+    let mut edits: Vec<Edit> = Vec::new();
+    let mut list = String::new();
+    for (k, p) in taken.iter().enumerate() {
+        let (num, c, who) = (k + 1, p.color, tex_text(p.who));
+        if let Some(at) = p.at {
+            let margin = tex_text(&p.margin);
+            let mut mark = format!("\\tiyatronote{{{c}}}{{{who}}}{{{num}}}{{{margin}}}");
+            if let Some(lit) = &p.lit {
+                mark.push_str(&format!("\\tiyatronoted{{{c}}}{{"));
+                edits.push(Edit::new(lit.end..lit.end, "}"));
+            }
+            edits.push(Edit::new(at..at, mark));
+        }
+        let place = match &p.place {
+            Place::Line { scene, heading, .. } => {
+                let line = format!(
+                    "{}~\\ref{{tiyatronote:{num}}}",
+                    crate::lang::l("Replik", "Line")
+                );
+                let page = format!(
+                    "{}~\\pageref{{tiyatronote:{num}}}",
+                    crate::lang::l("s.", "p.")
+                );
+                match scene.as_deref().map(tex_text) {
+                    Some(s) if *heading => format!(
+                        "{}: {s} · {line} · {page}",
+                        crate::lang::l("Sahne başı", "Scene heading")
+                    ),
+                    Some(s) => format!("{line} · {s} · {page}"),
+                    None => format!("{line} · {page}"),
+                }
+            }
+            Place::Else(s) => s.clone(),
+        };
+        let said = refs(p.text);
         list.push_str(&format!(
-            "\\tiyatronoteitem{{{c}}}{{{num}}}{{{}}}{{{place}}}{{{said}}}\n",
-            who(&n.author)
+            "\\tiyatronoteitem{{{c}}}{{{num}}}{{{who}}}{{{place}}}{{{said}}}\n"
         ));
-        for r in &n.replies {
+        for (c, who, said) in &p.replies {
             list.push_str(&format!(
-                "\\tiyatronotereply{{{}}}{{{}}}{{{}}}\n",
-                color(&r.author),
-                who(&r.author),
-                refs(&tex_text(&r.text))
+                "\\tiyatronotereply{{{c}}}{{{}}}{{{}}}\n",
+                tex_text(who),
+                refs(said)
             ));
         }
     }
@@ -1491,18 +1556,17 @@ pub fn copy_tex(text: &str, doc: &crate::render::Doc, notes: &Notes, done: bool)
     if !list.is_empty() {
         let title = crate::lang::l("Notlar", "Notes");
         edits.push(Edit::new(
-            body.end..body.end,
+            doc.parts.body.end..doc.parts.body.end,
             format!("\n\\tiyatronoteslist{{{title}}}{{\n{list}}}\n"),
         ));
     }
     crate::tex::apply(text, &edits)
 }
 
-/// `R468` in a note's (escaped) words, when 468 is a printed line: the same
-/// words with the line's page after it, and the lines it named.
-fn line_refs(s: &str, last: usize) -> (String, Vec<usize>) {
-    let mut out = String::new();
-    let mut found = Vec::new();
+/// A note's words in pieces: each that ends in the number of a line there is
+/// (R468, up to `last`) with that number.
+pub(crate) fn line_refs(s: &str, last: usize) -> Vec<(&str, Option<usize>)> {
+    let mut out = Vec::new();
     let b = s.as_bytes();
     let mut i = 0;
     let mut from = 0;
@@ -1523,12 +1587,7 @@ fn line_refs(s: &str, last: usize) -> (String, Vec<usize>) {
                 if let Ok(n) = s[i + 1..end].parse::<usize>()
                     && (1..=last).contains(&n)
                 {
-                    out.push_str(&s[from..end]);
-                    out.push_str(&format!(
-                        "~({}~\\pageref{{tiyatroline:{n}}})",
-                        crate::lang::l("s.", "p.")
-                    ));
-                    found.push(n);
+                    out.push((&s[from..end], Some(n)));
                     from = end;
                 }
                 i = end;
@@ -1537,8 +1596,8 @@ fn line_refs(s: &str, last: usize) -> (String, Vec<usize>) {
         }
         i += 1;
     }
-    out.push_str(&s[from..]);
-    (out, found)
+    out.push((&s[from..], None));
+    out
 }
 
 fn words(s: &str) -> Vec<(usize, &str)> {

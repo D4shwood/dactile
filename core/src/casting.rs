@@ -392,22 +392,130 @@ fn first_words(words: &str) -> usize {
     (h % 3) as usize + 1
 }
 
-/// What a rehearsal copy puts where someone else's line was.
-fn rehearsal_line(text: &str, range: std::ops::Range<usize>, doc: &Doc, kind: CopyKind) -> String {
+/// What a rehearsal copy puts where someone else's line was: its first words,
+/// if any, and how many lines' room.
+fn rehearsal_line(
+    text: &str,
+    range: std::ops::Range<usize>,
+    doc: &Doc,
+    kind: CopyKind,
+) -> (String, usize) {
     let words = crate::memorize::plain(text, range, &doc.cast);
-    let gap = format!("\\tiyatrogap{{{}}}", gap_lines(&words));
-    if kind != CopyKind::Light {
-        return gap;
-    }
+    let gap = gap_lines(&words);
     let all: Vec<&str> = words.split_whitespace().collect();
     // Never the whole line.
     let n = first_words(&words).min(all.len().saturating_sub(1));
-    if n == 0 {
-        return gap;
+    if kind != CopyKind::Light || n == 0 {
+        return (String::new(), gap);
     }
     let head = all[..n].join(" ");
     let head = head.trim_end_matches(|c: char| !c.is_alphanumeric());
-    format!("{}…{gap}", tex_text(head))
+    (format!("{head}…"), gap)
+}
+
+/// So many scenes stand one under another on the cover; more run on.
+pub(crate) const SCENES_LISTED: usize = 24;
+
+/// What an actor's copy has of the play, for the two that print it: the
+/// class (`copy_tex`) and Typst (`typst::copy`).
+pub(crate) struct Sheet<'a> {
+    pub copy: &'a ActorCopy,
+    /// Scenes they are not in: all of each but its heading.
+    pub cut: Vec<std::ops::Range<usize>>,
+    /// In a rehearsal copy, the others' lines by their block: the first words
+    /// it keeps, and how many lines' room for notes.
+    pub gaps: std::collections::BTreeMap<usize, (String, usize)>,
+    /// The directions that are their entrance or exit. (In a line of their
+    /// own, the line stands out already.)
+    pub marks: std::collections::BTreeSet<usize>,
+    /// The scenes they are in.
+    pub scenes: Vec<usize>,
+    /// "Prova kopyası", for the cover.
+    pub what: Option<&'static str>,
+    /// How much they say, for the cover.
+    pub said: String,
+}
+
+impl Sheet<'_> {
+    pub fn is_cut(&self, at: usize) -> bool {
+        self.cut.iter().any(|r| r.contains(&at))
+    }
+}
+
+pub(crate) fn sheet<'a>(
+    text: &str,
+    doc: &Doc,
+    stage: &Stage,
+    table: &[Vec<Presence>],
+    wpm: u32,
+    copy: &'a ActorCopy,
+) -> Sheet<'a> {
+    let idx: Vec<usize> = copy
+        .aliases
+        .iter()
+        .filter_map(|a| doc.cast.index(a))
+        .collect();
+    let base = doc.body.start;
+    let scenes: Vec<usize> = (0..table.len())
+        .filter(|&s| idx.iter().any(|&i| table[s][i] != Presence::Absent))
+        .collect();
+    let cut = doc
+        .outline
+        .scenes
+        .iter()
+        .enumerate()
+        .filter(|(s, scene)| !scenes.contains(s) && scene.end > scene.block + 1)
+        .map(|(_, scene)| {
+            doc.blocks[base + scene.block].span.end..doc.blocks[base + scene.end - 1].span.end
+        })
+        .filter(|r| !r.is_empty())
+        .collect();
+    let roles = roles(text, doc, table, wpm);
+    let (lines, words, secs) = idx.iter().fold((0, 0, 0), |(l, w, t), &i| {
+        (l + roles[i].lines, w + roles[i].words, t + roles[i].secs)
+    });
+    let mut sheet = Sheet {
+        copy,
+        cut,
+        gaps: Default::default(),
+        marks: Default::default(),
+        scenes,
+        what: match copy.kind {
+            CopyKind::Full => None,
+            CopyKind::Rehearsal => Some(crate::lang::l("Prova kopyası", "Rehearsal copy")),
+            CopyKind::Light => Some(crate::lang::l(
+                "Prova kopyası (hafif)",
+                "Rehearsal copy (light)",
+            )),
+        },
+        said: crate::lang::f(
+            "{} replik · {} kelime · yaklaşık {}",
+            "{} lines · {} words · about {}",
+            &[&lines, &words, &crate::timing::format(secs)],
+        ),
+    };
+    if copy.kind != CopyKind::Full {
+        for b in doc.body.clone() {
+            let block = &doc.blocks[b];
+            if let Kind::Line { alias, text: t } = &block.kind
+                && !copy.aliases.contains(alias)
+                && !sheet.is_cut(block.span.start)
+            {
+                let kept = rehearsal_line(text, t.clone(), doc, copy.kind);
+                sheet.gaps.insert(b, kept);
+            }
+        }
+    }
+    for m in &stage.moves {
+        let b = &doc.blocks[m.block];
+        if !matches!(b.kind, Kind::Line { .. })
+            && m.who.iter().any(|w| copy.aliases.contains(w))
+            && !sheet.is_cut(b.span.start)
+        {
+            sheet.marks.insert(m.block);
+        }
+    }
+    sheet
 }
 
 /// The play as an actor's copy: the class told whose lines to put in bold,
@@ -422,118 +530,48 @@ pub fn copy_tex(
     wpm: u32,
     copy: &ActorCopy,
 ) -> String {
-    let tr = crate::lang::is_tr();
-    let idx: Vec<usize> = copy
-        .aliases
-        .iter()
-        .filter_map(|a| doc.cast.index(a))
-        .collect();
-    let base = doc.body.start;
-    let mut edits = Vec::new();
-    // Scenes without them: the heading and nothing else.
-    let mut cut: Vec<std::ops::Range<usize>> = Vec::new();
-    for (s, scene) in doc.outline.scenes.iter().enumerate() {
-        let absent = idx.iter().all(|&i| table[s][i] == Presence::Absent);
-        if absent && scene.end > scene.block + 1 {
-            let from = doc.blocks[base + scene.block].span.end;
-            let to = doc.blocks[base + scene.end - 1].span.end;
-            if to > from {
-                cut.push(from..to);
-                edits.push(crate::tex::Edit::new(from..to, ""));
-            }
+    use crate::tex::Edit;
+    let sheet = sheet(text, doc, stage, table, wpm, copy);
+    let mut edits: Vec<Edit> = sheet.cut.iter().map(|r| Edit::new(r.clone(), "")).collect();
+    for (&b, (head, lines)) in &sheet.gaps {
+        if let Kind::Line { text: t, .. } = &doc.blocks[b].kind {
+            let gap = format!("{}\\tiyatrogap{{{lines}}}", tex_text(head));
+            edits.push(Edit::new(t.clone(), gap));
         }
     }
-    // The others' words, in a rehearsal copy.
-    if copy.kind != CopyKind::Full {
-        for b in doc.body.clone() {
-            let block = &doc.blocks[b];
-            if let Kind::Line { alias, text: t } = &block.kind
-                && !copy.aliases.contains(alias)
-                && !cut.iter().any(|r| r.contains(&block.span.start))
-            {
-                edits.push(crate::tex::Edit::new(
-                    t.clone(),
-                    rehearsal_line(text, t.clone(), doc, copy.kind),
-                ));
-            }
-        }
-    }
-    // Their entrances and exits in directions (in a line of their own,
-    // the line is on the band already).
-    for m in &stage.moves {
-        let b = &doc.blocks[m.block];
-        if matches!(b.kind, Kind::Line { .. })
-            || !m.who.iter().any(|w| copy.aliases.contains(w))
-            || cut.iter().any(|r| r.contains(&b.span.start))
-        {
-            continue;
-        }
-        if !edits.iter().any(|e| e.range.start == b.span.start) {
-            edits.push(crate::tex::Edit::new(
-                b.span.start..b.span.start,
-                "\\tiyatromark ",
-            ));
-        }
+    for &b in &sheet.marks {
+        let at = doc.blocks[b].span.start;
+        edits.push(Edit::new(at..at, "\\tiyatromark "));
     }
     // The cover: their scenes with pages, and how much they say.
-    let roles = roles(text, doc, table, wpm);
-    let (lines, words, secs) = idx.iter().fold((0, 0, 0), |(l, w, t), &i| {
-        (l + roles[i].lines, w + roles[i].words, t + roles[i].secs)
-    });
-    let scenes: Vec<usize> = (0..table.len())
-        .filter(|&s| idx.iter().any(|&i| table[s][i] != Presence::Absent))
-        .collect();
-    let page = if tr { "s." } else { "p." };
+    let page = crate::lang::l("s.", "p.");
     let mut cover = String::from("\\small\n");
-    let what = match (copy.kind, tr) {
-        (CopyKind::Full, _) => None,
-        (CopyKind::Rehearsal, true) => Some("Prova kopyası"),
-        (CopyKind::Rehearsal, false) => Some("Rehearsal copy"),
-        (CopyKind::Light, true) => Some("Prova kopyası (hafif)"),
-        (CopyKind::Light, false) => Some("Rehearsal copy (light)"),
-    };
-    if let Some(what) = what {
+    if let Some(what) = sheet.what {
         cover.push_str(&format!("\\textit{{{what}}}\\par\\medskip\n"));
     }
-    if scenes.len() <= 24 {
+    let scenes = sheet.scenes.iter().map(|&s| {
+        let scene = &doc.outline.scenes[s];
+        let key = scene.key(&doc.outline.acts);
+        (
+            scene_name(doc, s),
+            scene,
+            format!("{page}~\\pageref{{tiy@{key}}}"),
+        )
+    });
+    if sheet.scenes.len() <= SCENES_LISTED {
         cover.push_str("\\begin{tabular}{@{}l l r@{}}\n");
-        for &s in &scenes {
-            let scene = &doc.outline.scenes[s];
-            cover.push_str(&format!(
-                "{} & {} & {page}~\\pageref{{tiy@{}}}\\\\\n",
-                scene_name(doc, s),
-                scene.place,
-                scene.key(&doc.outline.acts)
-            ));
+        for (name, scene, page) in scenes {
+            cover.push_str(&format!("{name} & {} & {page}\\\\\n", scene.place));
         }
         cover.push_str("\\end{tabular}\\par\\medskip\n");
     } else {
-        let list: Vec<String> = scenes
-            .iter()
-            .map(|&s| {
-                format!(
-                    "{} ({page}~\\pageref{{tiy@{}}})",
-                    scene_name(doc, s),
-                    doc.outline.scenes[s].key(&doc.outline.acts)
-                )
-            })
-            .collect();
+        let list: Vec<String> = scenes.map(|(n, _, p)| format!("{n} ({p})")).collect();
         cover.push_str(&list.join(" · "));
         cover.push_str("\\par\\medskip\n");
     }
-    cover.push_str(&if tr {
-        format!(
-            "{lines} replik · {words} kelime · yaklaşık {}",
-            crate::timing::format(secs)
-        )
-    } else {
-        format!(
-            "{lines} lines · {words} words · about {}",
-            crate::timing::format(secs)
-        )
-    });
+    cover.push_str(&sheet.said);
     let at = doc.parts.preamble.end;
-    edits.push(crate::tex::Edit::new(
+    edits.push(Edit::new(
         at..at,
         format!(
             "\\tiyatrocopy{{{}}}{{{}}}\n\\tiyatrocopycover{{{}}}\n",

@@ -369,12 +369,16 @@ pub fn table_csv(text: &str, side: &Sidecar, play: &Path) -> anyhow::Result<Path
     Ok(path)
 }
 
-/// The table as a PDF beside the play (LaTeX runs: slow).
+/// The table as a PDF beside the play (slow where XeLaTeX makes it).
 pub fn table_pdf(text: &str, side: &Sidecar, play: &Path) -> Result<PathBuf, String> {
     let doc = Doc::new(text);
     let (table, _) = data(text, &doc, timing::WPM);
-    let tex = casting::table_tex(&doc, text, side, &table);
     let out = casting::table_path(play, "pdf");
+    let made = || dactile::typst::table(&doc, text, side, &table);
+    if let Some(done) = dactile::typst::aside(play, made, &out) {
+        return done.map(|()| out);
+    }
+    let tex = casting::table_tex(&doc, text, side, &table);
     build::build_aside(play, &tex, "", &out)
         .map(|b| b.pdf)
         .map_err(|e| e.to_string())
@@ -389,7 +393,7 @@ pub enum Kind {
 }
 
 /// A copy for each actor of the casting in use, and for each role on stage
-/// nobody is cast in (LaTeX runs for each: slow). The folder, and how many.
+/// nobody is cast in (slow where XeLaTeX makes them). The folder, and how many.
 pub fn copies(
     text: &str,
     side: &Sidecar,
@@ -415,8 +419,13 @@ pub fn copies(
     let aux = build::casts(&doc.outline);
     let dir = casting::copies_dir(play);
     for c in &all {
-        let tex = casting::copy_tex(text, &doc, &stage, &table, wpm, c);
         let out = dir.join(c.file_name(&doc, side));
+        let made = || dactile::typst::copy(text, &doc, &stage, &table, wpm, c);
+        if let Some(done) = dactile::typst::aside(play, made, &out) {
+            done?;
+            continue;
+        }
+        let tex = casting::copy_tex(text, &doc, &stage, &table, wpm, c);
         build::build_aside(play, &tex, &aux, &out).map_err(|e| e.to_string())?;
     }
     Ok((dir, all.len()))
