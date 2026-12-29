@@ -62,6 +62,15 @@ pub fn new_play(path: &Path) -> Result<String> {
     set_id(path, |_| true)
 }
 
+/// It is the play `id`, had elsewhere already.
+pub fn take_id(path: &Path, id: &str) -> Result<()> {
+    load(path)?;
+    change(path, |p| {
+        p.id = id.to_string();
+        Ok(())
+    })
+}
+
 fn set_id(path: &Path, new: impl Fn(&str) -> bool) -> Result<String> {
     // Not made here if it isn't there.
     load(path)?;

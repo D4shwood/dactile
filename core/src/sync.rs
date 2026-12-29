@@ -351,8 +351,11 @@ impl Near {
             .map(|p| (p.id.clone(), p.at.clone()))
             .collect();
         self.change(|s| s.shared.clone_from(&shared))?;
-        let (mut mine, _) = self.mine();
         let here = self.only_here();
+        let (mut mine, _) = self.mine();
+        if self.known_by_another_id(&mine, &list, &here, far)? {
+            mine = self.mine().0;
+        }
         let mut ids: BTreeSet<String> = mine.keys().cloned().collect();
         // Those of the site after ours, a play before its drafts.
         ids.retain(|id| !here.contains(id) && !shared.contains_key(id));
@@ -376,6 +379,60 @@ impl Near {
             })?;
         }
         Ok(out)
+    }
+
+    /// A play copied to the site by hand, before plays had ids, was given
+    /// one there and another here. While the two still say the same they are
+    /// one play, the site's; whether any was.
+    fn known_by_another_id(
+        &self,
+        mine: &BTreeMap<String, Mine>,
+        list: &List,
+        here: &BTreeSet<String>,
+        far: &dyn Far,
+    ) -> Result<bool, Fault> {
+        let there = |id: &String| {
+            here.contains(id)
+                || self.base_file(id).exists()
+                || list.erased.contains(id)
+                || list.plays.iter().any(|p| p.id == *id)
+        };
+        let mut lone: Vec<&Mine> = mine
+            .iter()
+            .filter(|(id, m)| !m.archived && !there(id))
+            .map(|(_, m)| m)
+            .collect();
+        let theirs = list.plays.iter().filter(|p| {
+            !p.shared
+                && !p.archived
+                && !here.contains(&p.id)
+                && !mine.contains_key(&p.id)
+                && !self.base_file(&p.id).exists()
+        });
+        let mut any = false;
+        for p in theirs {
+            if lone.is_empty() {
+                break;
+            }
+            let bytes = match far.get(&p.id) {
+                Ok(b) => b,
+                Err(Fault::Away(e)) => return Err(Fault::Away(e)),
+                Err(Fault::Here(_)) => continue,
+            };
+            let Ok(pack) = Pack::read(&bytes) else {
+                continue;
+            };
+            let same = |m: &&Mine| {
+                let mut ours = m.pack.clone();
+                ours.id.clone_from(&pack.id);
+                ours == pack
+            };
+            if let Some(i) = lone.iter().position(same) {
+                disk::take_id(&lone.remove(i).path, &p.id)?;
+                any = true;
+            }
+        }
+        Ok(any)
     }
 
     fn one(

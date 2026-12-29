@@ -375,6 +375,35 @@ fn two_files_of_one_play_are_not_merged() {
 
 /// Linked anew, with nothing known of what they had in common.
 #[test]
+fn a_copy_put_on_the_site_by_hand_is_the_same_play() {
+    let w = world("by-hand");
+    let site = &w.wire.site.plays;
+    // Copied before there were ids: each side gives its own.
+    let (here, there) = (w.a.plays.join("kar/kar.dakt"), site.join("kar/kar.dakt"));
+    let (deniz, theirs) = (w.a.plays.join("deniz.dakt"), site.join("deniz.dakt"));
+    for (path, text) in [
+        (&here, PLAY.to_string()),
+        (&there, PLAY.to_string()),
+        (&deniz, PLAY.replace("Kar.", "Deniz.")),
+        (&theirs, PLAY.replace("Kar.", "Deniz, sonra.")),
+    ] {
+        write(path, &text);
+        disk::new_play(path).unwrap();
+    }
+    w.settle();
+    let id = disk::id(&there).unwrap();
+    assert_eq!(disk::id(&here).unwrap(), id);
+    // The two that differ are two plays, on every side.
+    assert_eq!(library::files(&w.a.plays).len(), 3);
+    assert_eq!(library::files(site).len(), 3);
+    // From here on it is kept in step.
+    write(&here, &PLAY.replace("Evet.", "Hayır."));
+    w.settle();
+    assert_eq!(text(&there), text(&here));
+    w.done();
+}
+
+#[test]
 fn with_nothing_in_common_both_are_kept() {
     let w = world("split");
     let kar = w.a.plays.join("kar/kar.dakt");
