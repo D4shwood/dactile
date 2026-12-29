@@ -5,7 +5,7 @@
   import { onMount } from "svelte";
   import Logo from "../../src/lib/Logo.svelte";
 
-  type Way = { google: boolean; mail: boolean };
+  type Way = { google: boolean; mail: boolean; joins: boolean };
   let { way }: { way: Way } = $props();
 
   const path = location.pathname;
@@ -18,9 +18,10 @@
   const dogrula = code("dogrula");
   /// A desktop asking to be linked: the code it shows.
   const cihaz = path.match(/^\/cihaz\/([A-Za-z0-9-]{4,16})$/)?.[1] ?? "";
-  type Screen = "giris" | "davet" | "unuttum" | "parola" | "dogrula" | "cihaz";
+  type Screen = "giris" | "davet" | "kayit" | "unuttum" | "parola" | "dogrula" | "cihaz";
+  const at = (to: string): Screen => (to === "/parola" ? "unuttum" : to === "/kayit" ? "kayit" : "giris");
   let screen = $state<Screen>(
-    cihaz ? "cihaz" : davet ? "davet" : parola ? "parola" : dogrula ? "dogrula" : path === "/parola" ? "unuttum" : "giris",
+    cihaz ? "cihaz" : davet ? "davet" : parola ? "parola" : dogrula ? "dogrula" : at(path),
   );
 
   let error = $state("");
@@ -58,7 +59,7 @@
     history.pushState(null, "", to);
     error = "";
     gone = false;
-    screen = to === "/parola" ? "unuttum" : "giris";
+    screen = at(to);
   }
 
   // Signing in.
@@ -72,7 +73,8 @@
     });
 
   // An invitation.
-  let invited = $state<{ mail: string; name: string; by: string } | null>(null);
+  type Invited = { mail: string; name: string; by: string; own: boolean };
+  let invited = $state<Invited | null>(null);
   let id = $state("");
   let name = $state("");
   let mail = $state("");
@@ -89,6 +91,15 @@
       if (!idOk) throw "Önce bir kullanıcı adı seç.";
       const r = await ask<{ to: string }>(`/api/davet/${davet}/google`, { id, name });
       location.href = r.to;
+    });
+
+  // An account of one's own.
+  let newMail = $state("");
+  let asked = $state(false);
+  const join = () =>
+    act(async () => {
+      await ask("/api/kayit", { mail: newMail });
+      asked = true;
     });
 
   // A forgotten password.
@@ -124,7 +135,7 @@
   onMount(async () => {
     try {
       if (screen === "davet") {
-        const got = await ask<{ mail: string; name: string; by: string }>(`/api/davet/${davet}`);
+        const got = await ask<Invited>(`/api/davet/${davet}`);
         invited = got;
         mail = got.mail;
         name = got.name;
@@ -188,7 +199,11 @@
       {#if invited}
         <h1>Dactile'a hoş geldin</h1>
         <p class="lead">
-          {invited.by || "Site sahibi"} seni Dactile'a çağırıyor. Hesabını aç; kullanıcı adın klasörünün adı da olacak.
+          {#if invited.own}
+            {invited.mail} adresiyle hesabını aç.
+          {:else}
+            {invited.by || "Site sahibi"} seni Dactile'a çağırıyor. Hesabını aç; kullanıcı adın klasörünün adı da olacak.
+          {/if}
         </p>
         <form
           onsubmit={(e) => {
@@ -219,13 +234,15 @@
             </button>
             <div class="or"><span>ya da parolayla</span></div>
           {/if}
-          <label>
-            E-posta
-            <input bind:value={mail} type="email" autocomplete="email" required />
-            {#if mail.trim().toLowerCase() !== invited.mail}
-              <small>Bu adrese bir doğrulama bağlantısı gidecek.</small>
-            {/if}
-          </label>
+          {#if !invited.own}
+            <label>
+              E-posta
+              <input bind:value={mail} type="email" autocomplete="email" required />
+              {#if mail.trim().toLowerCase() !== invited.mail}
+                <small>Bu adrese bir doğrulama bağlantısı gidecek.</small>
+              {/if}
+            </label>
+          {/if}
           <label>
             Parola
             <input bind:value={password} type="password" autocomplete="new-password" minlength="10" required />
@@ -241,6 +258,30 @@
       {:else}
         <p class="muted">Davet açılıyor…</p>
       {/if}
+    {:else if screen === "kayit"}
+      <h1>Hesap aç</h1>
+      {#if !way.joins}
+        <p>Şu anda yeni hesap açılmıyor. Bir davetin varsa postandaki bağlantıyı aç.</p>
+      {:else if asked}
+        <p>{newMail.trim()} adresine bir bağlantı gönderdik. Hesabını oradan açacaksın; bir gün geçerli.</p>
+        <p class="muted">Gelmediyse istenmeyen postalara da bak.</p>
+      {:else}
+        <form
+          onsubmit={(e) => {
+            e.preventDefault();
+            void join();
+          }}
+        >
+          <label>
+            E-posta
+            <input bind:value={newMail} type="email" autocomplete="email" required />
+            <small>Hesabını açacağın bağlantı bu adrese gelecek.</small>
+          </label>
+          {#if error}<p class="error" role="alert">{error}</p>{/if}
+          <button class="primary" disabled={busy}>Bağlantı gönder</button>
+        </form>
+      {/if}
+      <button class="link" onclick={() => go("/")}>Girişe dön</button>
     {:else if screen === "unuttum"}
       <h1>Parolamı unuttum</h1>
       {#if !way.mail}
@@ -326,7 +367,11 @@
   </section>
 
   {#if screen === "giris" && !gone}
-    <p class="foot">Hesabın yok mu? Dactile yalnızca davetle açılır: seni çağıracak kişiye yaz.</p>
+    {#if way.joins}
+      <p class="foot">Hesabın yok mu? <button class="link here" onclick={() => go("/kayit")}>Hesap aç</button></p>
+    {:else}
+      <p class="foot">Hesabın yok mu? Dactile yalnızca davetle açılır: seni çağıracak kişiye yaz.</p>
+    {/if}
   {/if}
 </main>
 
@@ -457,6 +502,10 @@
     color: var(--fg);
     font-size: 14px;
     text-decoration: underline;
+  }
+  .here {
+    margin: 0;
+    font-size: inherit;
   }
   .row {
     display: flex;

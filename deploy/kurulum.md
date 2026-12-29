@@ -54,7 +54,9 @@ MAIL_PASS=...
 MAIL_FROM=Dactile <dactile@ALAN-ADI>
 ```
 
-  Posta yokken de site çalışır: davet ve parola bağlantılarını sahip üretir ve kendisi iletir.
+  Resend ile: `MAIL_URL=smtps://smtp.resend.com:465`, `MAIL_USER=resend`, `MAIL_PASS` onun API anahtarı; alan adı önce Resend'de doğrulanır (DNS kayıtları).
+- **Herkese açık kayıt:** `site.env`'e `OPEN=100` yazılınca gerçek sitede herkes, yüz kişi olana kadar, e-postasıyla hesap açar. Yazılmazsa yalnızca davetle. Açmadan önce sitede gizlilik ve kullanım metni olmalı.
+- Posta yokken de site çalışır: davet ve parola bağlantılarını sahip üretir ve kendisi iletir.
 - Yedek: makinede her saat, iki sitenin de klasöründe bir git kaydı (`backup.timer`, `backup-pbe.timer`). Makinenin dışına çıkanı aşağıda, "Yedek"te.
 
 ## Yedek (bir kez)

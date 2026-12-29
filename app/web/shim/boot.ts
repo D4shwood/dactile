@@ -62,7 +62,7 @@ async function ask() {
   const d = await door;
   if (d?.kind === "accounts") {
     const { open } = await import("../door/main");
-    open({ google: d.google === true, mail: d.mail === true });
+    open({ google: d.google === true, mail: d.mail === true, joins: d.joins === true });
   } else askPassword();
 }
 

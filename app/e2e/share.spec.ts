@@ -56,7 +56,7 @@ test("whoever has the link reads it live, and opens an account to write", async 
 
   // Closed, it lets no one else in; Deniz stays.
   await ada.getByRole("button", { name: "Paylaş", exact: true }).click();
-  await expect(share(ada)).toContainText("linkle geldi");
+  await expect(share(ada)).toContainText("hesabını kendi açtı");
   const other = await stranger(browser, link);
   await expect(sheet(other)).toBeVisible();
   await share(ada).getByLabel("Linkle kim girer").selectOption("");

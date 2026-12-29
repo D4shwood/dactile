@@ -5,7 +5,7 @@
 
 import { test as base, expect, type Browser, type Page } from "@playwright/test";
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -50,6 +50,8 @@ export interface Site {
   /// A play put in `who`'s own folder; where it is. With `asks`, it asks for
   /// the new format as it opens.
   play: (who: Who, name: string, text?: string, asks?: boolean) => string;
+  /// The mails the site sent.
+  mails: () => string[];
   /// What the site's own policy kept a page from loading: a test fails on it.
   blocked: string[];
 }
@@ -98,6 +100,9 @@ async function start(browser: Browser): Promise<{ site: Site; stop: () => Promis
     DACTILE_WEB: WEB,
     DACTILE_ADDR: `127.0.0.1:${port}`,
     DACTILE_SITE: url,
+    // Anyone may sign up, and the mail for it is written to a folder.
+    DACTILE_MAIL_URL: `file://${join(root, "mail")}`,
+    DACTILE_OPEN: "50",
     // Boxed as on the real site, when asked: DACTILE_SANDBOX=bwrap npm run e2e
     DACTILE_SANDBOX: process.env.DACTILE_SANDBOX ?? "",
   };
@@ -140,6 +145,7 @@ async function start(browser: Browser): Promise<{ site: Site; stop: () => Promis
   const blocked: string[] = [];
   const site: Site = {
     url,
+    mails: () => readdirSync(join(root, "mail")).map((f) => readFileSync(join(root, "mail", f), "utf8")),
     blocked,
     home,
     async enter(who) {

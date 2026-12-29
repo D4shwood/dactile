@@ -15,6 +15,9 @@
 //! - `DACTILE_MAIL_URL`, `DACTILE_MAIL_USER`, `DACTILE_MAIL_PASS`,
 //!   `DACTILE_MAIL_FROM`: the mail service invitations and new passwords go
 //!   by (`smtps://…`), or `file:///a/folder` to write them there instead.
+//! - `DACTILE_OPEN=100`: anyone may make an account of their own, by a link
+//!   mailed to them, until the site has a hundred people. Not given, only
+//!   who is invited.
 //! - `DACTILE_STAGE=pbe`: a trial site; the page says so.
 //!
 //! The owner's commands, on the same `DACTILE_HOME`, while it serves or not:
@@ -153,6 +156,13 @@ fn serve() -> anyhow::Result<()> {
         gate.site = format!("http://{addr}");
     }
     gate.stage = std::env::var("DACTILE_STAGE").unwrap_or_default();
+    gate.open = std::env::var("DACTILE_OPEN")
+        .ok()
+        .and_then(|v| v.trim().parse().ok())
+        .unwrap_or(0);
+    if gate.open > 0 {
+        eprintln!("anyone may sign up, to {} people", gate.open);
+    }
     // Each person's server in a box of its own, as XeLaTeX is.
     gate.boxed = dactile::build::boxed();
     let gate = Arc::new(gate);

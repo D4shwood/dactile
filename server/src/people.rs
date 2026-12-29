@@ -39,8 +39,8 @@ pub struct Person {
     /// as a link they opened, or Google said so.
     #[serde(default)]
     pub checked: bool,
-    /// They opened the account themselves, from a play's link: no one
-    /// invited them by name.
+    /// They opened the account themselves, from a play's link or by signing
+    /// up: no one invited them by name.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub by_link: bool,
 }
@@ -64,6 +64,9 @@ pub enum Errand {
         /// Who invited them, by name.
         #[serde(default)]
         by: String,
+        /// No one did: they asked for an account themselves (`join`).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        own: bool,
     },
     /// A new password for `id`, and in with it.
     Parola { id: String },
@@ -438,10 +441,18 @@ fn keep_codes(home: &Path, all: &[Code]) -> Result<(), String> {
     Ok(())
 }
 
+/// Held while the codes are read and written back: two people at once don't
+/// lose each other's.
+fn codes_alone() -> std::sync::MutexGuard<'static, ()> {
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    ONE.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 /// A code for `errand`, good once for `secs`. A code for the same thing
 /// made before goes: only the newest works.
 fn make(home: &Path, errand: Errand, secs: u64) -> Result<String, String> {
     let code = crate::door::code().map_err(|e| e.to_string())?;
+    let _one = codes_alone();
     let mut all = codes(home);
     all.retain(|c| c.errand != errand);
     all.push(Code {
@@ -464,6 +475,7 @@ pub fn peek(home: &Path, code: &str) -> Option<Errand> {
 
 /// Uses `code` up, if it works and `fits` its errand.
 fn take(home: &Path, code: &str, fits: impl Fn(&Errand) -> bool) -> Option<Errand> {
+    let _one = codes_alone();
     let mut all = codes(home);
     let at = all
         .iter()
@@ -485,17 +497,35 @@ pub fn invite(home: &Path, mail: &str, name: &str, by: &str) -> Result<String, S
         mail,
         name: clean_name(name),
         by: clean_name(by),
+        own: false,
     };
     make(home, errand, 7 * DAYS)
 }
 
+/// A way to make an account, for someone who asked for one themselves with
+/// `mail`, which is theirs if they get to use it. Good for a day.
+pub fn join(home: &Path, mail: &str) -> Result<String, String> {
+    let errand = Errand::Davet {
+        mail: address(mail)?,
+        name: String::new(),
+        by: String::new(),
+        own: true,
+    };
+    make(home, errand, DAYS)
+}
+
 /// The invitations not taken up yet: code, address, name, the second they
-/// end. For the owner's list.
+/// end. For the owner's list; who asked for an account themselves isn't on it.
 pub fn invitations(home: &Path) -> Vec<(String, String, String, u64)> {
     codes(home)
         .into_iter()
         .filter_map(|c| match c.errand {
-            Errand::Davet { mail, name, .. } => Some((c.code, mail, name, c.ends)),
+            Errand::Davet {
+                mail,
+                name,
+                own: false,
+                ..
+            } => Some((c.code, mail, name, c.ends)),
             _ => None,
         })
         .collect()
@@ -504,6 +534,7 @@ pub fn invitations(home: &Path) -> Vec<(String, String, String, u64)> {
 /// Takes back the invitation to `mail`.
 pub fn uninvite(home: &Path, mail: &str) -> Result<(), String> {
     let mail = mail.trim().to_lowercase();
+    let _one = codes_alone();
     let mut all = codes(home);
     all.retain(|c| !matches!(&c.errand, Errand::Davet { mail: m, .. } if *m == mail));
     keep_codes(home, &all)
@@ -551,15 +582,23 @@ pub struct Account<'a> {
 
 /// Makes the account `code` invited, and uses the code up. The address the
 /// invitation went to is theirs; another they choose, or Google's, is
-/// theirs once checked (Google's is). `Err` says what to change.
+/// theirs once checked (Google's is). Who asked for the account themselves
+/// has it with the address they asked with. `Err` says what to change.
 pub fn accept(home: &Path, code: &str, a: Account) -> Result<Person, String> {
-    let Some(Errand::Davet { mail: invited, .. }) = peek(home, code) else {
+    let Some(Errand::Davet {
+        mail: invited, own, ..
+    }) = peek(home, code)
+    else {
         return Err(lang(
             "Bu davet artık geçerli değil.",
             "This invitation is no longer good.",
         ));
     };
-    open_account(home, a, Some(&invited), || {
+    let a = Account {
+        mail: if own { &invited } else { a.mail },
+        ..a
+    };
+    open_account(home, a, Some(&invited), own, || {
         take(home, code, |e| matches!(e, Errand::Davet { .. }))
             .map(|_| ())
             .ok_or_else(|| {
@@ -578,15 +617,17 @@ pub fn open_by_link(
     a: Account,
     may: impl FnOnce() -> Result<(), String>,
 ) -> Result<Person, String> {
-    open_account(home, a, None, may)
+    open_account(home, a, None, true, may)
 }
 
 /// The account `a`, made if all of it is in order and `may` still says so.
-/// `invited`: the address an invitation went to; none, from a link.
+/// `invited`: the address an invitation went to; none, from a link. `own`:
+/// no one invited them by name.
 fn open_account(
     home: &Path,
     a: Account,
     invited: Option<&str>,
+    own: bool,
     may: impl FnOnce() -> Result<(), String>,
 ) -> Result<Person, String> {
     if !valid_id(a.id) {
@@ -595,7 +636,7 @@ fn open_account(
             "A user name is small letters, digits and hyphens, 32 at the most.",
         ));
     }
-    let people = list(home);
+    let mut people = list(home);
     if people.iter().any(|p| p.id == a.id) || folder(home, a.id).exists() {
         return Err(lang(
             "Bu kullanıcı adı alınmış; başka birini seç.",
@@ -610,6 +651,12 @@ fn open_account(
             (m, checked)
         }
     };
+    // An address someone only typed gives way to whoever reads its mail.
+    if checked {
+        for p in people.iter_mut().filter(|p| p.mail == mail && !p.checked) {
+            p.mail.clear();
+        }
+    }
     free_address(&people, &mail, a.id)?;
     match a.password {
         Some(p) => fit_password(p)?,
@@ -630,9 +677,8 @@ fn open_account(
         },
         mail,
         checked,
-        by_link: invited.is_none(),
+        by_link: own,
     };
-    let mut people = people;
     people.push(person.clone());
     keep(home, &people)?;
     if let Some(p) = a.password {

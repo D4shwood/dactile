@@ -132,7 +132,7 @@
       {/if}
       {#each project?.members ?? [] as m (m.id)}
         <div class="person">
-          <span><b>{m.name}</b> {m.id}{#if m.by_link && owner}, {l("linkle geldi", "came by the link")}{/if}</span>
+          <span><b>{m.name}</b> {m.id}{#if m.by_link && owner}, {l("hesabını kendi açtı", "opened their own account")}{/if}</span>
           {#if owner && !ofProject && m.role !== "admin"}
             <select value={m.role} disabled={busy} aria-label={l(`${m.name}: ne yapar`, `${m.name}: does what`)} onchange={(e) => setRole(m.id, e.currentTarget.value as Role)}>
               {#each ROLES as [k, t, e]}<option value={k}>{l(t, e)}</option>{/each}

@@ -377,3 +377,144 @@ async fn without_mail_the_owner_passes_links_on() {
     assert_eq!(s, StatusCode::SERVICE_UNAVAILABLE);
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// A site anyone may sign up to, with Ada its owner and room for `open`.
+fn open_site(name: &str, open: usize) -> (PathBuf, axum::Router) {
+    let dir = std::env::temp_dir().join(format!("dactile-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let home = dir.canonicalize().unwrap();
+    people::add(&home, "ada", "Ada Yıldız", true, Some("ada@example.com")).unwrap();
+    people::set_password(&home, "ada", "ada'nın parolası").unwrap();
+    let mut g = gate::Gate::new(home.clone(), "/bin/false".into(), false);
+    g.site = "http://site.example".into();
+    g.open = open;
+    g.mail = Some(Mail {
+        url: format!("file://{}", home.join("outbox").display()),
+        user: String::new(),
+        pass: String::new(),
+        from: "Dactile <d@example.com>".into(),
+    });
+    (home, gate::router(Arc::new(g), None))
+}
+
+fn asks(from: &str, mail: &str) -> Request<Body> {
+    Request::post("/api/kayit")
+        .header(header::CONTENT_TYPE, "application/json")
+        .header("sec-fetch-site", "same-origin")
+        .header("x-forwarded-for", from)
+        .body(Body::from(json!({ "mail": mail }).to_string()))
+        .unwrap()
+}
+
+#[tokio::test]
+async fn an_account_of_ones_own_is_made_from_the_mail() {
+    let (home, app) = open_site("signup", 3);
+    let outbox = home.join("outbox");
+    let (_, door, _) = send(&app, get("/api/door", "")).await;
+    assert_eq!(door["joins"], true);
+
+    // Someone who only typed Baran's address in doesn't keep it from them.
+    people::open_by_link(
+        &home,
+        people::Account {
+            id: "cem",
+            name: "Cem",
+            mail: "baran@example.com",
+            password: Some("cemin parolasi"),
+            google: None,
+        },
+        || Ok(()),
+    )
+    .unwrap();
+
+    // The same answer to someone new and to someone here; only their own
+    // mail tells them apart.
+    let (s, new, _) = send(&app, asks("198.51.100.4", "Baran@Example.com")).await;
+    let (s2, here, _) = send(&app, asks("198.51.100.4", "ada@example.com")).await;
+    assert_eq!((s, s2, &new), (StatusCode::OK, StatusCode::OK, &here));
+    let to_ada = link_in_mail(&outbox, "ada@example.com").unwrap();
+    assert!(!to_ada.contains("/davet/"), "she has an account: {to_ada}");
+    let link = link_in_mail(&outbox, "baran@example.com").unwrap();
+    assert!(link.starts_with("/davet/"));
+
+    // It isn't an invitation of the owner's.
+    let ada = sign_in(&app, "ada", "ada'nın parolası").await.unwrap();
+    let (_, list, _) = send(&app, get("/api/people", &ada)).await;
+    assert_eq!(list["invited"], json!([]));
+
+    // The address is the one that was asked with, whatever the page sends.
+    let (_, what, _) = send(&app, get(&format!("/api{link}"), "")).await;
+    assert_eq!(
+        (&what["mail"], &what["own"]),
+        (&json!("baran@example.com"), &json!(true))
+    );
+    let account = json!({
+        "id": "baran", "name": "Baran", "mail": "deniz@example.com", "password": "uzun bir parola",
+    });
+    let (s, _, cookie) = send(&app, page(&format!("/api{link}"), account.clone())).await;
+    assert_eq!((s, cookie.is_some()), (StatusCode::OK, true));
+    let baran = people::find(&home, "baran").unwrap();
+    assert_eq!(
+        (baran.mail.as_str(), baran.checked, baran.by_link),
+        ("baran@example.com", true, true)
+    );
+    assert!(!baran.owner());
+    assert_eq!(people::find(&home, "cem").unwrap().mail, "");
+    let (s, _, _) = send(&app, page(&format!("/api{link}"), account)).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+
+    // Three people: it is full, and the page is told so.
+    let (_, door, _) = send(&app, get("/api/door", "")).await;
+    assert_eq!(door["joins"], false);
+    let (s, _, _) = send(&app, asks("198.51.100.4", "ece@example.com")).await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+    // A link mailed while there was room opens nothing now; an invitation does.
+    let late = people::join(&home, "ece@example.com").unwrap();
+    let ece = json!({ "id": "ece", "mail": "ece@example.com", "password": "uzun bir parola" });
+    let (s, _, _) = send(&app, page(&format!("/api/davet/{late}"), ece.clone())).await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+    let asked = people::invite(&home, "ece@example.com", "", "Ada").unwrap();
+    let (s, _, _) = send(&app, page(&format!("/api/davet/{asked}"), ece)).await;
+    assert_eq!(s, StatusCode::OK);
+    std::fs::remove_dir_all(&home).unwrap();
+}
+
+#[tokio::test]
+async fn signing_up_sends_no_mail_without_end() {
+    let (home, app) = open_site("signups", 1000);
+    // Three to one address, wherever they are asked from.
+    for i in 0..5 {
+        let (s, _, _) = send(&app, asks(&format!("203.0.113.{i}"), "baran@example.com")).await;
+        assert_eq!(s == StatusCode::OK, i < 3, "{i}");
+    }
+    // Fifteen from one place.
+    for i in 0..16 {
+        let (s, _, _) = send(&app, asks("198.51.100.4", &format!("a{i}@example.com"))).await;
+        assert_eq!(s == StatusCode::OK, i < 15, "{i}");
+    }
+    // Eighty in all.
+    for i in 0..70 {
+        let mail = format!("b{i}@example.com");
+        send(&app, asks(&format!("192.0.2.{i}"), &mail)).await;
+    }
+    assert_eq!(mails(&home.join("outbox")), 80);
+    // Another site's page can't ask, nor what isn't an address.
+    let r = Request::post("/api/kayit")
+        .header(header::CONTENT_TYPE, "application/json")
+        .header("sec-fetch-site", "cross-site")
+        .body(Body::from("{\"mail\":\"x@example.com\"}"))
+        .unwrap();
+    assert_eq!(send(&app, r).await.0, StatusCode::FORBIDDEN);
+    assert_eq!(
+        send(&app, asks("local", "adres değil")).await.0,
+        StatusCode::BAD_REQUEST
+    );
+    std::fs::remove_dir_all(&home).unwrap();
+
+    // Not opened, no one signs up.
+    let (home, app) = open_site("closed", 0);
+    let (s, _, _) = send(&app, asks("198.51.100.4", "baran@example.com")).await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+    std::fs::remove_dir_all(&home).unwrap();
+}

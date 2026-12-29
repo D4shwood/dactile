@@ -177,6 +177,27 @@ pub mod say {
         )
     }
 
+    /// To someone who asked for an account. No word of theirs is in it: it
+    /// goes to an address anyone may have typed.
+    pub fn join(link: &str) -> (String, String) {
+        (
+            "Dactile hesabını aç".to_string(),
+            format!(
+                "Merhaba,\n\nBu adresle Dactile'da bir hesap açılmak istendi. Hesabını açmak için bu bağlantıyı aç:\n{link}\n\nBağlantı bir gün geçerli ve bir kez çalışır. Sen istemediysen bu postayı silebilirsin; hesap açılmaz.\n\nDactile"
+            ),
+        )
+    }
+
+    /// To someone who asked for an account and has one.
+    pub fn joined(name: &str, id: &str, site: &str) -> (String, String) {
+        (
+            "Dactile'da hesabın zaten var".to_string(),
+            format!(
+                "Merhaba {name},\n\nBu adresle yeni bir Dactile hesabı açılmak istendi, ama bir hesabın zaten var. Kullanıcı adın: {id}\n\nGirmek için:\n{site}\n\nParolanı unuttuysan yenisini buradan iste:\n{site}/parola\n\nSen istemediysen bu postayı silebilirsin.\n\nDactile"
+            ),
+        )
+    }
+
     pub fn new_password(name: &str, link: &str) -> (String, String) {
         (
             "Dactile: yeni parola".to_string(),

@@ -200,9 +200,13 @@ mail=
 if [ -n "${MAIL_URL:-}" ]; then
   mail="DACTILE_MAIL_URL=$MAIL_URL\nDACTILE_MAIL_USER=${MAIL_USER:-}\nDACTILE_MAIL_PASS=${MAIL_PASS:-}\nDACTILE_MAIL_FROM=${MAIL_FROM:-Dactile <dactile@$domain>}\n"
 fi
+# Accounts anyone may open, on the real site alone: OPEN=100 lets people sign
+# up until it has a hundred. It needs the mail above.
+open=
+if [ "$1" = live ] && [ -n "${OPEN:-}" ]; then open="DACTILE_OPEN=$OPEN\n"; fi
 trial=
 [ -z "$stage" ] || trial="DACTILE_STAGE=$stage\n"
-printf '%b' "$box$google$mail$trial"'DACTILE_SITE=https://'"$domain"'\nDACTILE_HOME='"$home"'/data\nDACTILE_WEB='"$home"'/web\nDACTILE_ADDR=127.0.0.1:'"$port"'\nDACTILE_SECURE=1\nDACTILE_DICT=/home/dactile/dict\nDACTILE_BACKUP='"$backup"'\nDACTILE_QUOTA_MB=2048\n' |
+printf '%b' "$box$google$mail$open$trial"'DACTILE_SITE=https://'"$domain"'\nDACTILE_HOME='"$home"'/data\nDACTILE_WEB='"$home"'/web\nDACTILE_ADDR=127.0.0.1:'"$port"'\nDACTILE_SECURE=1\nDACTILE_DICT=/home/dactile/dict\nDACTILE_BACKUP='"$backup"'\nDACTILE_QUOTA_MB=2048\n' |
   run "umask 077 && mkdir -p ~/.config/$conf && cat > ~/.config/$conf/env"
 
 # Both sites are backed up: friends write real plays on the trial one too.

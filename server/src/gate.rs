@@ -104,6 +104,11 @@ pub struct Gate {
     pub stage: String,
     /// Each person's server runs in a box (`boxed.rs`).
     pub boxed: bool,
+    /// Anyone may make an account of their own until the site has this many
+    /// people; at 0, only who is invited.
+    pub open: usize,
+    /// Who asked for an account today, against mail sent without end.
+    asked: std::sync::Mutex<Asked>,
     door: Door,
     /// Invitations being taken up with Google, for the trip: by its state.
     trips: std::sync::Mutex<HashMap<String, (u64, Joining)>>,
@@ -143,6 +148,8 @@ impl Gate {
             site: "http://127.0.0.1:1430".into(),
             stage: String::new(),
             boxed: false,
+            open: 0,
+            asked: std::sync::Mutex::new(Asked::default()),
             trips: std::sync::Mutex::new(HashMap::new()),
             running: tokio::sync::Mutex::new(HashMap::new()),
             client: Client::builder(TokioExecutor::new()).build(HttpConnector::new()),
@@ -345,6 +352,7 @@ pub fn router(gate: Shared, web: Option<PathBuf>) -> Router {
         .route("/giris", post(sign_in))
         .route("/davet/{code}", get(invitation).post(take_invitation))
         .route("/davet/{code}/google", post(invitation_by_google))
+        .route("/kayit", post(sign_up))
         .route("/parola", post(forgot))
         .route("/parola/{code}", get(reset_page).post(reset))
         .route("/dogrula/{code}", post(check))
@@ -413,6 +421,7 @@ async fn door_kind(State(g): State<Shared>) -> Json<Value> {
         "kind": "accounts",
         "google": g.google.is_some(),
         "mail": g.mail.is_some(),
+        "joins": g.mail.is_some() && has_room(&g),
         "stage": g.stage,
         "version": env!("CARGO_PKG_VERSION"),
         "api": crate::API,
@@ -595,9 +604,12 @@ async fn invitation(
         return too_many();
     }
     match people::peek(&g.home, &code) {
-        Some(Errand::Davet { mail, name, by }) => {
-            Json(json!({ "mail": mail, "name": name, "by": by })).into_response()
-        }
+        Some(Errand::Davet {
+            mail,
+            name,
+            by,
+            own,
+        }) => Json(json!({ "mail": mail, "name": name, "by": by, "own": own })).into_response(),
         _ => {
             g.door.wrong(&from);
             no_longer_good()
@@ -631,7 +643,11 @@ async fn take_invitation(
         return too_many();
     }
     let home = g.home.clone();
+    if !still_open(&g, &code) {
+        return no_room();
+    }
     let made = tokio::task::spawn_blocking(move || {
+        let _one = links::one_at_a_time();
         people::accept(
             &home,
             &code,
@@ -724,6 +740,124 @@ async fn invitation_by_google(
             ([(header::SET_COOKIE, cookie)], Json(json!({ "to": to }))).into_response()
         }
         Err(r) => *r,
+    }
+}
+
+/// Accounts asked for in one day (UTC): how many mails went, and how many
+/// each asker and each address has had.
+#[derive(Default)]
+struct Asked {
+    day: u64,
+    all: u32,
+    each: HashMap<String, u32>,
+}
+
+/// Mail for new accounts in a day: a mail service's free plan sends a
+/// hundred, and invitations and new passwords need theirs.
+const MAILS: u32 = 80;
+/// From one place in a day: a company in one room gets in.
+const FROM_ONE: u32 = 15;
+/// To one address in a day.
+const TO_ONE: u32 = 3;
+
+impl Asked {
+    /// Counts one more, from `from` to `to`; `false` where that is too many.
+    fn one_more(&mut self, from: &str, to: &str, day: u64) -> bool {
+        if self.day != day {
+            *self = Asked {
+                day,
+                ..Asked::default()
+            };
+        }
+        let (from, to) = (format!("<{from}"), format!(">{to}"));
+        let had = |k: &str| self.each.get(k).copied().unwrap_or(0);
+        if self.all >= MAILS || had(&from) >= FROM_ONE || had(&to) >= TO_ONE {
+            return false;
+        }
+        self.all += 1;
+        for k in [from, to] {
+            *self.each.entry(k).or_insert(0) += 1;
+        }
+        true
+    }
+}
+
+/// Whether someone may make an account here with no invitation.
+fn has_room(g: &Gate) -> bool {
+    g.open > 0 && people::list(&g.home).len() < g.open
+}
+
+/// Whether `code` may still make an account: an invitation always, one's
+/// own asking while there is room.
+fn still_open(g: &Gate, code: &str) -> bool {
+    !matches!(
+        people::peek(&g.home, code),
+        Some(Errand::Davet { own: true, .. })
+    ) || has_room(g)
+}
+
+const NO_ROOM: (&str, &str) = (
+    "Şu anda yeni hesap açılmıyor.",
+    "No new accounts are being opened now.",
+);
+
+fn no_room() -> Response {
+    fail(StatusCode::FORBIDDEN, l(NO_ROOM.0, NO_ROOM.1))
+}
+
+#[derive(serde::Deserialize)]
+struct SignUp {
+    mail: String,
+}
+
+/// An account asked for: a link to make it goes to the address, and to
+/// someone who has one, word that they do. The answer is the same either
+/// way: it says nothing of who is here.
+async fn sign_up(State(g): State<Shared>, headers: HeaderMap, Json(s): Json<SignUp>) -> Response {
+    if !own_page(&headers) {
+        return not_from_here();
+    }
+    if g.mail.is_none() || !has_room(&g) {
+        return no_room();
+    }
+    let to = match people::address(&s.mail) {
+        Ok(m) => m,
+        Err(why) => return fail(StatusCode::BAD_REQUEST, why),
+    };
+    let counted = g.asked.lock().unwrap_or_else(|e| e.into_inner()).one_more(
+        &address(&headers),
+        &to,
+        door::now() / people::DAYS,
+    );
+    if !counted {
+        return fail(
+            StatusCode::TOO_MANY_REQUESTS,
+            l(
+                "Bugün buradan çok istek geldi: yarın yine dene.",
+                "Too many asked from here today: try again tomorrow.",
+            ),
+        );
+    }
+    let words = match people::find_by_mail(&g.home, &to).filter(|p| p.checked) {
+        Some(p) => mail::say::joined(&p.name, &p.id, &g.site),
+        None => match people::join(&g.home, &to) {
+            Ok(code) => mail::say::join(&link(&g, &format!("/davet/{code}"))),
+            Err(why) => {
+                eprintln!("{why}");
+                return fail(StatusCode::INTERNAL_SERVER_ERROR, "no code");
+            }
+        },
+    };
+    if send(&g, &to, words).await {
+        Json(json!(true)).into_response()
+    } else {
+        fail(
+            StatusCode::BAD_GATEWAY,
+            l(
+                "Posta gönderilemedi: biraz sonra yine dene.",
+                "The mail could not be sent: try again in a while.",
+            ),
+        )
     }
 }
 
@@ -1241,7 +1375,11 @@ async fn from_google(
     };
     let person = match joining {
         Some(j) => {
+            if !still_open(&g, &j.code) {
+                return google_failed(NO_ROOM.0);
+            }
             let home = g.home.clone();
+            let _one = links::one_at_a_time();
             let made = people::accept(
                 &home,
                 &j.code,
@@ -1261,6 +1399,13 @@ async fn from_google(
         // An address not checked yet could be anyone's typing.
         None => match people::find_by_mail(&g.home, &mail).filter(|p| p.checked) {
             Some(p) => p,
+            // Google says the address is theirs: no mail has to.
+            None if has_room(&g) => {
+                return match people::join(&g.home, &mail) {
+                    Ok(code) => Redirect::to(&format!("/davet/{code}")).into_response(),
+                    Err(why) => google_failed(&why),
+                };
+            }
             None => {
                 g.door.wrong(&from);
                 return not_on_the_list();
