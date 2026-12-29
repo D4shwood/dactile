@@ -141,7 +141,7 @@ pub fn set(
     let link = Link {
         code: match &had {
             Some(h) if !fresh => h.code.clone(),
-            _ => door::random().map_err(|e| e.to_string())?,
+            _ => door::code().map_err(|e| e.to_string())?,
         },
         project: project.id.clone(),
         file: at

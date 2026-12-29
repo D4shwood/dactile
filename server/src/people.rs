@@ -441,7 +441,7 @@ fn keep_codes(home: &Path, all: &[Code]) -> Result<(), String> {
 /// A code for `errand`, good once for `secs`. A code for the same thing
 /// made before goes: only the newest works.
 fn make(home: &Path, errand: Errand, secs: u64) -> Result<String, String> {
-    let code = random().map_err(|e| e.to_string())?;
+    let code = crate::door::code().map_err(|e| e.to_string())?;
     let mut all = codes(home);
     all.retain(|c| c.errand != errand);
     all.push(Code {

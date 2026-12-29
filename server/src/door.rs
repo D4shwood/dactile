@@ -31,6 +31,12 @@ pub fn random() -> std::io::Result<String> {
     Ok(b.iter().map(|x| format!("{x:02x}")).collect())
 }
 
+/// The code in a link people send each other: short enough to pass along,
+/// too long (80 bits) to come upon by trying.
+pub fn code() -> std::io::Result<String> {
+    random().map(|r| r[..20].to_string())
+}
+
 /// Whether two secrets are the same, in a time that says nothing of where
 /// they differ.
 pub fn same(a: &str, b: &str) -> bool {
