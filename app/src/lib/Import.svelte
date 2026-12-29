@@ -3,6 +3,7 @@
   // document's parts to mark (a book's cover, its contents, where the play
   // starts), and the play as it was read, before anything is written.
   import { onMount, tick, untrack } from "svelte";
+  import { fileName } from "./paths";
   import { api, type ImportEdit, type PlayLine, type Shown, type Written } from "./api";
 
   let {
@@ -60,7 +61,7 @@
   let asBook = $state(true);
   let front = $state(false);
   let bookTitle = $state(
-    untrack(() => (start.file.split("/").pop() ?? "").replace(/\.[^.]*$/, "").replaceAll("_", " ")),
+    untrack(() => fileName(start.file).replace(/\.[^.]*$/, "").replaceAll("_", " ")),
   );
   const count = $derived(chosen.filter(Boolean).length);
 
@@ -302,7 +303,7 @@
   }
 
   const name = (e: Event) => (e.currentTarget as HTMLInputElement).value;
-  const file = $derived(s.file.split("/").pop());
+  const file = $derived(fileName(s.file));
 </script>
 
 <svelte:window onkeydown={onkey} />

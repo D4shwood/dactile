@@ -5,6 +5,7 @@
   import { untrack } from "svelte";
   import Logo from "./Logo.svelte";
   import { ask, notify, shown as said, type Where } from "./asking.svelte";
+  import { fileName } from "./paths";
   import { onScreen } from "./pointer";
   import { api, onlyReads, type Archived, type Door, type Files, type Home, type Look, type PlayCard, type Preview, type Shown } from "./api";
   import Archive from "./Archive.svelte";
@@ -30,7 +31,7 @@
 
   type Section = "home" | "new" | "open" | "projects" | "site" | "archive" | "settings" | "keys";
   let section = $state<Section>(untrack(() => at));
-  /// False where this computer opens a site's plays alone (Windows): only
+  /// False where this computer opens a site's plays alone: only
   /// "Online" and this computer's own settings.
   let local = $state(true);
   void localPlays().then((v) => {
@@ -197,7 +198,7 @@
 
   async function readImport(f: string) {
     error = "";
-    reading = f.split("/").pop() ?? f;
+    reading = fileName(f);
     const off = await api.onOcr((done, total) => (ocr = [done, total]));
     try {
       importing = await api.importRead(f);

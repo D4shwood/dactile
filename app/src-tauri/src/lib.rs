@@ -68,7 +68,7 @@ fn startup(app: Shared) -> Option<String> {
         .skip(1)
         .map(PathBuf::from)
         .find(|p| dactile::library::is_play_file(p))
-        .and_then(|p| here.join(p).canonicalize().ok())
+        .and_then(|p| dactile::file::real(&here.join(p)).ok())
         .map(|p| p.display().to_string())
 }
 
@@ -174,12 +174,11 @@ fn text_only() -> &'static [&'static str] {
     dactile_backend::TEXT_ONLY
 }
 
-/// Whether this desktop writes plays of its own. On Windows, for now, it
-/// opens a site's alone: there is no TeX there, and the site makes the PDF.
-/// `DACTILE_SITE_ONLY` shows that here, in a debug build.
+/// Whether this desktop writes plays of its own. `DACTILE_SITE_ONLY` shows,
+/// in a debug build, one that opens a site's alone.
 #[tauri::command]
 fn local_plays() -> bool {
-    !(cfg!(windows) || (cfg!(debug_assertions) && std::env::var_os("DACTILE_SITE_ONLY").is_some()))
+    !(cfg!(debug_assertions) && std::env::var_os("DACTILE_SITE_ONLY").is_some())
 }
 
 /// In a debug build with `DACTILE_DEV_EVAL=file`: JavaScript written to that

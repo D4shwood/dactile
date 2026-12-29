@@ -200,17 +200,19 @@ pub fn path() -> PathBuf {
 
 /// `~/x` → the home folder.
 pub fn expand(p: &str) -> PathBuf {
-    match p.strip_prefix("~/") {
+    let own = p.strip_prefix("~/");
+    let own = own.or_else(|| p.strip_prefix("~\\").filter(|_| cfg!(windows)));
+    match own {
         Some(rest) => dirs::home_dir().unwrap_or_default().join(rest),
         None if p == "~" => dirs::home_dir().unwrap_or_default(),
         None => PathBuf::from(p),
     }
 }
 
-/// `/home/x/y` → `~/y`, for showing paths.
+/// `/home/x/y` → `~/y`, for showing paths; `~\y` on Windows.
 pub fn tilde(p: &Path) -> String {
     match dirs::home_dir().and_then(|h| p.strip_prefix(&h).ok().map(Path::to_path_buf)) {
-        Some(rest) => format!("~/{}", rest.display()),
+        Some(rest) => format!("~{}{}", std::path::MAIN_SEPARATOR, rest.display()),
         None => p.display().to_string(),
     }
 }
@@ -344,8 +346,7 @@ impl Config {
 
     /// Puts a play at the top of the recent list.
     pub fn opened(&mut self, play: &Path) {
-        let p = play
-            .canonicalize()
+        let p = crate::file::real(play)
             .unwrap_or_else(|_| play.to_path_buf())
             .display()
             .to_string();
@@ -559,7 +560,10 @@ mod tests {
         c.opened(Path::new("/tmp/o3.tex"));
         assert_eq!(c.recent.len(), RECENT);
         assert_eq!(c.recent[0], "/tmp/o3.tex");
-        assert_eq!(expand("~/a"), dirs::home_dir().unwrap().join("a"));
+        let a = dirs::home_dir().unwrap().join("a");
+        assert_eq!(expand("~/a"), a);
+        // As it is shown, `~\a` on Windows, it is read back.
+        assert_eq!(expand(&tilde(&a)), a);
     }
 
     #[test]

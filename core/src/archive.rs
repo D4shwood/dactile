@@ -106,8 +106,8 @@ pub fn keep(play: &Path, plays: &Path) -> Result<Kept> {
         bail!("{}: not a play to archive", play.display());
     }
     let root = plays_of(&play, plays);
-    let root = root.canonicalize().unwrap_or(root);
-    let beside = play.parent().context("no folder")?.canonicalize()?;
+    let root = file::real(&root).unwrap_or(root);
+    let beside = file::real(play.parent().context("no folder")?)?;
     let files = all_of(&play);
     let histories: Vec<(PathBuf, PathBuf)> = files
         .iter()
@@ -339,7 +339,7 @@ mod tests {
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(d.join("plays/kar")).unwrap();
         fs::write(d.join(file::SHARED_MARK), "").unwrap();
-        d.canonicalize().unwrap().join("plays")
+        file::real(&d).unwrap().join("plays")
     }
 
     fn play(at: &Path, was: Option<&str>) {

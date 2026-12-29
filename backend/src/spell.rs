@@ -18,6 +18,11 @@ pub fn load(into: Shared) {
     std::thread::spawn(move || {
         let r = match spell::find() {
             Some((aff, dic)) => Speller::load(&aff, &dic).map_err(|e| format!("{e:#}")),
+            None if cfg!(windows) => Err(dactile::lang::l(
+                "Türkçe sözlük bulunamadı (tr_TR.aff/.dic).",
+                "No Turkish dictionary (tr_TR.aff/.dic).",
+            )
+            .to_string()),
             None => Err(dactile::lang::l(
                 "Türkçe sözlük bulunamadı (tr_TR.aff/.dic): paru -S hunspell-tr ile kurulabilir.",
                 "No Turkish dictionary (tr_TR.aff/.dic): install hunspell-tr.",

@@ -7,8 +7,10 @@ Kurulum yok: bu klasörü istediğin yere koy, Dactile.exe'yi çalıştır.
 - Dosya açılmıyor ya da 0 KB'a düşüyorsa antivirüs karantinaya almıştır:
   Windows Güvenliği > Virüs ve tehdit koruması > Koruma geçmişi >
   Dactile kaydı > "İzin ver" ve "Geri yükle".
-- Windows'ta Dactile bir sitenin oyunlarını açar: "Çevrimiçi" bölümünden
-  sitenin adresiyle bağlan. PDF'i site yapar.
+- Oyunların kullanıcı klasöründeki "Oyunlar" klasöründe durur; yerini
+  Ayarlar'dan değiştirebilirsin. Bir sitenin oyunları için "Çevrimiçi"
+  bölümünden sitenin adresiyle bağlan.
+- Taranmış PDF'ten oyun okuma Windows'ta yok; yazısı olan PDF okunur.
 - WebView2 gerekir; Windows 10 ve 11'de zaten vardır.
 
 Ayarların ve bağlantın %APPDATA% altında durur; klasörü silmek onları silmez.

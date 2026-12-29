@@ -47,6 +47,21 @@ pub fn write_atomic(path: &Path, text: &str) -> Result<()> {
     write_atomic_bytes(path, text.as_bytes())
 }
 
+/// Where a file really is, links followed. Windows says it as `\\?\C:\…`,
+/// which no one reads and no listing of a folder says: the plain way here.
+pub fn real(path: &Path) -> std::io::Result<PathBuf> {
+    let real = fs::canonicalize(path)?;
+    if cfg!(windows)
+        && let Some(plain) = real.to_str().and_then(|p| p.strip_prefix(r"\\?\"))
+        && plain.as_bytes().get(1) == Some(&b':')
+        // The long way is the only one past this many letters.
+        && plain.encode_utf16().count() < 248
+    {
+        return Ok(PathBuf::from(plain));
+    }
+    Ok(real)
+}
+
 /// `write_atomic`, for what isn't text.
 pub fn write_atomic_bytes(path: &Path, bytes: &[u8]) -> Result<()> {
     let real = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());

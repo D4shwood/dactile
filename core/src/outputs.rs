@@ -226,7 +226,7 @@ fn real(path: &Path) -> Option<PathBuf> {
             a
         };
         let rest = path.strip_prefix(a).ok()?;
-        at.canonicalize().ok().map(|r| r.join(rest))
+        crate::file::real(at).ok().map(|r| r.join(rest))
     })
 }
 

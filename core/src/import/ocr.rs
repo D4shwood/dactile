@@ -265,10 +265,17 @@ fn page(t: &Tools, pdf: &Path, dir: &Path, n: usize) -> Result<String> {
 /// The book's text, its pages parted as `pdftotext` parts them.
 pub(super) fn text(pdf: &Path, job: &Job) -> Result<String> {
     let Some(t) = tools() else {
-        bail!(l(
-            "OCR için Tesseract bulunamadı",
-            "Tesseract was not found for OCR"
-        ));
+        bail!(if cfg!(windows) {
+            l(
+                "Bu PDF taranmış, yazısı yok. Windows'ta Dactile taranmış sayfaları okuyamıyor; bağlı olduğun site ya da Linux okur.",
+                "This PDF is a scan, with no text in it. Dactile can't read scanned pages on Windows; a site you are linked to can, and Linux.",
+            )
+        } else {
+            l(
+                "OCR için Tesseract bulunamadı",
+                "Tesseract was not found for OCR",
+            )
+        });
     };
     let pages = page_count(t, pdf)?;
     let dir = Scratch::new()?;
