@@ -85,6 +85,13 @@ pub struct Reach {
     pub single: bool,
 }
 
+impl Reach {
+    /// Whether they may put a play of it in the archive, and bring it back.
+    pub fn archives(&self) -> bool {
+        self.role == Role::Admin || (!self.single && self.role.writes())
+    }
+}
+
 fn file(home: &Path) -> PathBuf {
     home.join("gate/projects.json")
 }
@@ -224,6 +231,43 @@ pub fn blank(home: &Path, name: &str, by: &str) -> Result<Project, String> {
         members: BTreeMap::from([(by.to_string(), Role::Admin)]),
         mode: Mode::Turns,
         single: false,
+    })
+}
+
+/// Plays shared by themselves and then erased, of which `who` was the
+/// owner: nothing is left of them, who they were shared with included.
+/// Which ones.
+pub fn sweep(home: &Path, who: &str) -> Result<Vec<Project>, String> {
+    let mut all = list(home);
+    let (gone, stay): (Vec<Project>, Vec<Project>) = all.drain(..).partition(|p| {
+        p.single && p.members.get(who) == Some(&Role::Admin) && !has_play(&folder(home, &p.id), 3)
+    });
+    if gone.is_empty() {
+        return Ok(gone);
+    }
+    keep(home, &stay)?;
+    for p in &gone {
+        // The copy kept as it was first shared is in it.
+        std::fs::remove_dir_all(home.join("projects").join(&p.id)).map_err(|e| e.to_string())?;
+    }
+    Ok(gone)
+}
+
+/// A play anywhere in `dir`, its archive too. What can't be read counts as
+/// one: only an empty place is swept.
+fn has_play(dir: &Path, deep: usize) -> bool {
+    let Ok(all) = std::fs::read_dir(dir) else {
+        return dir.exists();
+    };
+    all.into_iter().any(|e| {
+        e.map_or(true, |e| {
+            let p = e.path();
+            if p.is_dir() {
+                deep == 0 || has_play(&p, deep - 1)
+            } else {
+                dactile::library::is_play_file(&p)
+            }
+        })
     })
 }
 

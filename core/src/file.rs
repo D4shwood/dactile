@@ -302,20 +302,24 @@ pub const SHARED_MARK: &str = ".dactile-project";
 /// Earlier versions of a play: `~/.local/share/dactile/history/<name>-<hash>/`,
 /// or `<project>/history/<name>-<hash>/` for a play of a shared project.
 pub fn history_dir(play: &Path) -> PathBuf {
-    let full = play.canonicalize().unwrap_or_else(|_| play.to_path_buf());
-    // A play sits in a folder of its own, or a few deep, under the plays.
-    if let Some(project) = full
-        .ancestors()
-        .skip(1)
-        .take(5)
-        .find(|d| d.join(SHARED_MARK).exists())
-    {
+    if let Some(project) = project_of(play) {
         return project.join("history").join(history_name(play));
     }
     history_under(
         &dirs::data_dir().unwrap_or_else(|| PathBuf::from(".")),
         play,
     )
+}
+
+/// The shared project's folder `play` is in, if it is in one.
+pub fn project_of(play: &Path) -> Option<PathBuf> {
+    let full = play.canonicalize().unwrap_or_else(|_| play.to_path_buf());
+    // A play sits in a folder of its own, or a few deep, under the plays.
+    full.ancestors()
+        .skip(1)
+        .take(5)
+        .find(|d| d.join(SHARED_MARK).exists())
+        .map(Path::to_path_buf)
 }
 
 /// The same of a play of someone else's, whose data folder is `data`: the

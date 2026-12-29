@@ -904,7 +904,9 @@ impl Rooms {
             )
         };
         let play = Path::new(path).canonicalize().map_err(|_| not())?;
-        if !disk::is(&play) && play.extension().is_none_or(|e| e != "tex") {
+        if dactile::archive::is_in(&play)
+            || !disk::is(&play) && play.extension().is_none_or(|e| e != "tex")
+        {
             return Err(not());
         }
         for (p, role) in projects::of(&self.home, who) {
@@ -1130,8 +1132,8 @@ impl Rooms {
                 r.tell(Out::Bye {
                     who: None,
                     why: l(
-                        "Oyun silindi ya da taşındı.",
-                        "The play was deleted or moved.",
+                        "Oyun arşivlendi ya da taşındı.",
+                        "The play was archived or moved.",
                     ),
                 });
             }

@@ -1326,6 +1326,9 @@ async fn pass(
             if call {
                 // A play deleted or moved: its room closes.
                 g.rooms.check_gone();
+                if rest == "/call/archive_erase" && answer.status().is_success() {
+                    swept(&g, &person.id).await;
+                }
                 // Notes written: the others with the play open see them.
                 g.rooms.check_notes(&room::Who {
                     id: person.id.clone(),
@@ -1344,6 +1347,26 @@ async fn pass(
                 ),
             )
         }
+    }
+}
+
+/// A shared play erased from the archive takes its sharing with it: who it
+/// was shared with, its link, and the copy kept as it was first shared.
+async fn swept(g: &Gate, who: &str) {
+    let gone = match projects::sweep(&g.home, who) {
+        Ok(gone) => gone,
+        Err(e) => return eprintln!("{who}: {e}"),
+    };
+    for p in gone {
+        {
+            let _one = links::one_at_a_time();
+            if let Err(e) = links::forget(&g.home, &p.id) {
+                eprintln!("{}: {e}", p.id);
+            }
+        }
+        let members: Vec<String> = p.members.keys().cloned().collect();
+        g.restart(&members).await;
+        g.rooms.project_changed(&p.id, None);
     }
 }
 

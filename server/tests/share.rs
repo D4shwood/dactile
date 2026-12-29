@@ -582,3 +582,126 @@ async fn a_writing_link_opens_an_account_and_writers_bring_people() {
     assert_eq!(projects::find(&site.home, &p.id).unwrap().members.len(), 1);
     std::fs::remove_dir_all(&site.home).unwrap();
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_shared_play_is_archived_by_its_owner_and_erased_with_its_sharing() {
+    let site = Site::new("share-archive").await;
+    let (ada, baran) = (site.sign_in("ada").await, site.sign_in("baran").await);
+    let (path, id) = site.shared(&ada, &site.play("ada", "kar", TEXT_OF)).await;
+    let code = site.link(&ada, &path, json!({ "role": "viewer" })).await;
+    let (s, _) = site
+        .post(
+            &format!("/api/projects/{id}/member"),
+            &ada,
+            json!({ "who": "baran", "role": "writer" }),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK);
+    let call = async |who: &str, name: &str, args: Value| {
+        site.post(&format!("/api/call/{name}"), who, args).await
+    };
+
+    // A writer of it can't take it away from the others, in the old
+    // desktop's way neither.
+    for name in ["play_archive", "play_throw"] {
+        let (s, _) = call(&baran, name, json!({ "path": path })).await;
+        assert_eq!(s, StatusCode::FORBIDDEN, "{name}");
+    }
+
+    // Its owner does: the rooms close, and no one reaches it.
+    let mut guest = Page::open(&site, &format!("/api/link/{code}/oda"), "").await;
+    assert!(guest.now().contains("Kar yağıyor"));
+    let (s, at) = call(&ada, "play_archive", json!({ "path": path })).await;
+    assert_eq!(s, StatusCode::OK, "{at}");
+    guest.listen().await;
+    assert!(guest.closed);
+    assert!(!Path::new(&path).exists());
+    let (s, _) = site.get(&format!("/api/link/{code}"), "").await;
+    assert_ne!(s, StatusCode::OK);
+    let kept = format!("{}/kar.dakt", at.as_str().unwrap());
+    assert!(Path::new(&kept).is_file());
+    for who in [&ada, &baran] {
+        for name in ["open", "preview"] {
+            let (s, _) = call(who, name, json!({ "path": kept })).await;
+            assert_eq!(s, StatusCode::FORBIDDEN, "{name}");
+        }
+        let (s, _) = site
+            .get(&format!("/api/file?path={}", enc(&kept)), who)
+            .await;
+        assert_ne!(s, StatusCode::OK);
+    }
+
+    // It is in her archive alone, and hers alone to bring back or erase.
+    let (_, hers) = call(&ada, "archive", json!({})).await;
+    assert_eq!(
+        (&hers[0]["title"], &hers[0]["shared"], &hers[0]["erases"]),
+        (&json!("Kar Masalı"), &json!(true), &json!(true))
+    );
+    assert_eq!(call(&baran, "archive", json!({})).await.1, json!([]));
+    for name in ["archive_back", "archive_erase"] {
+        let (s, _) = call(&baran, name, json!({ "path": at })).await;
+        assert_eq!(s, StatusCode::FORBIDDEN, "{name}");
+    }
+
+    // Back, it is shared as it was, its link too.
+    let (s, back) = call(&ada, "archive_back", json!({ "path": at })).await;
+    assert_eq!((s, back.as_str()), (StatusCode::OK, Some(path.as_str())));
+    let (s, _) = site.get(&format!("/api/link/{code}"), "").await;
+    assert_eq!(s, StatusCode::OK);
+    let (s, o) = call(&baran, "open", json!({ "path": path })).await;
+    assert_eq!(s, StatusCode::OK, "{o}");
+    call(&baran, "close", json!({})).await;
+
+    // Erased, nothing of it is left, the copy from before it was shared
+    // and the link neither.
+    let (_, at) = call(&ada, "play_archive", json!({ "path": path })).await;
+    let (s, _) = call(&ada, "archive_erase", json!({ "path": at })).await;
+    assert_eq!(s, StatusCode::OK);
+    assert!(projects::list(&site.home).is_empty());
+    assert!(!site.home.join("projects").join(&id).exists());
+    let links = std::fs::read_to_string(site.home.join("gate/secret/links.json")).unwrap();
+    assert!(!links.contains(&code));
+    let (s, home) = call(&baran, "home", json!({})).await;
+    assert_eq!((s, &home["projects"]), (StatusCode::OK, &json!([])));
+    std::fs::remove_dir_all(&site.home).unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_projects_writers_archive_its_plays_and_its_admin_erases_them() {
+    let site = Site::new("project-archive").await;
+    let (ada, baran) = (site.sign_in("ada").await, site.sign_in("baran").await);
+    let p = projects::create(&site.home, "Prova", "ada").unwrap();
+    projects::set_member(
+        &site.home,
+        &p.id,
+        "ada",
+        "baran",
+        Some(projects::Role::Writer),
+    )
+    .unwrap();
+    let dir = projects::folder(&site.home, &p.id).join("kar");
+    std::fs::create_dir_all(&dir).unwrap();
+    let play = dir.join("kar.dakt");
+    std::fs::copy(site.play("ada", "kar", TEXT_OF), &play).unwrap();
+
+    let (s, at) = site
+        .post("/api/call/play_archive", &baran, json!({ "path": play }))
+        .await;
+    assert_eq!(s, StatusCode::OK, "{at}");
+    let (_, his) = site.post("/api/call/archive", &baran, json!({})).await;
+    assert_eq!(
+        (&his[0]["project"], &his[0]["erases"]),
+        (&json!("Prova"), &json!(false))
+    );
+    let (s, _) = site
+        .post("/api/call/archive_erase", &baran, json!({ "path": at }))
+        .await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+    let (s, _) = site
+        .post("/api/call/archive_erase", &ada, json!({ "path": at }))
+        .await;
+    assert_eq!(s, StatusCode::OK);
+    // The project stays, with nothing in it.
+    assert_eq!(projects::list(&site.home).len(), 1);
+    std::fs::remove_dir_all(&site.home).unwrap();
+}

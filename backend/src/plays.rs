@@ -1,13 +1,12 @@
 //! What the start screen does to a play: a new draft of it, a copy, a new
-//! name, the trash and back.
+//! name, the archive and back.
 
 use dactile::config::{Config, tilde};
 use dactile::dakt::{EXTENSION, disk};
 use dactile::lang;
 use dactile::library::{self, Play};
 use dactile::outputs;
-use dactile::trash::{self, Moved};
-use dactile::{file, sidecar::Sidecar};
+use dactile::{archive, file, sidecar::Sidecar};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -310,23 +309,66 @@ pub fn drafts(path: &Path, cfg: &Config) -> usize {
     drafts_of(path, &library::list(cfg)).len()
 }
 
-/// The play and what goes with it to the desktop's trash.
-pub fn throw(path: &Path, cfg: &mut Config) -> Result<Vec<Moved>, String> {
+/// A play in the archive, as the start screen shows it.
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
+#[ts(export)]
+pub struct Archived {
+    /// Its folder there, which names it.
+    pub path: String,
+    pub title: String,
+    pub draft: Option<String>,
+    /// When it was put there, in seconds since 1970.
+    pub when: u64,
+    /// The shared project it is of, on the web.
+    pub project: Option<String>,
+    /// Shared by itself: it comes back shared.
+    pub shared: bool,
+    /// Whether they may erase it.
+    pub erases: bool,
+}
+
+/// What is in the archive of the plays in `plays`.
+pub fn archived(plays: &Path) -> Vec<Archived> {
+    archive::list(plays)
+        .into_iter()
+        .map(|k| {
+            let play = library::read(&k.play, 150);
+            Archived {
+                path: k.at.display().to_string(),
+                title: play
+                    .as_ref()
+                    .map_or_else(|| library::title_of("", &k.play), |p| p.title.clone()),
+                draft: play.and_then(|p| p.draft),
+                when: k.when,
+                project: None,
+                shared: false,
+                erases: true,
+            }
+        })
+        .collect()
+}
+
+/// The play and what goes with it to the archive: where it is there.
+pub fn put_away(path: &Path, cfg: &mut Config) -> Result<PathBuf, String> {
     held(path)?;
-    let moved = library::throw_away(path, &trash::bin()).map_err(|e| format!("{e:#}"))?;
+    let kept = archive::keep(path, &cfg.plays_dir()).map_err(|e| format!("{e:#}"))?;
     let gone = path.to_string_lossy();
     cfg.recent.retain(|r| *r != gone);
     keep(cfg);
-    Ok(moved)
+    Ok(kept.at)
 }
 
-/// Back from the trash.
-pub fn restore(moved: &[Moved], cfg: &mut Config) -> Result<(), String> {
-    trash::restore(moved).map_err(|e| format!("{e:#}"))?;
-    if let Some(m) = moved.first() {
-        listed(&m.from, cfg);
+/// Back from the archive: where the play is.
+pub fn bring_back(at: &Path, cfg: &mut Config) -> Result<PathBuf, String> {
+    let play = archive::bring_back(at).map_err(|e| format!("{e:#}"))?;
+    if file::project_of(&play).is_none() {
+        listed(&play, cfg);
     }
-    Ok(())
+    Ok(play)
+}
+
+pub fn erase(at: &Path) -> Result<(), String> {
+    archive::erase(at).map_err(|e| format!("{e:#}"))
 }
 
 /// The settings to disk; a test's stay in the test, off the real ones.

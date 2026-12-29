@@ -3,6 +3,7 @@
 //! The play model: a `.tex` file written for the tiyatro class, read and
 //! written back byte for byte. The terminal interface lives in the binary.
 
+pub mod archive;
 pub mod book;
 pub mod buffer;
 pub mod build;
@@ -35,7 +36,6 @@ pub mod synctex;
 pub mod templates;
 pub mod tex;
 pub mod timing;
-pub mod trash;
 pub mod typst;
 pub mod word;
 pub mod writing;

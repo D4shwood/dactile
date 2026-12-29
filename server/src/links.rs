@@ -157,6 +157,13 @@ pub fn set(
     Ok(Some(link))
 }
 
+/// The links of a project that is no more.
+pub fn forget(home: &Path, project: &str) -> Result<(), String> {
+    let mut all = list(home);
+    all.retain(|l| l.project != project);
+    keep(home, &all)
+}
+
 /// One more account by the link `code`, if the day has room for it.
 pub fn count(home: &Path, code: &str) -> Result<(), String> {
     let mut all = list(home);

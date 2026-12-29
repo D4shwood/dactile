@@ -498,28 +498,6 @@ pub fn rename(from: &Path, to: &Path, drafts: &[PathBuf]) -> anyhow::Result<()> 
     Ok(())
 }
 
-/// The play and the files that go with it, to the desktop's trash.
-pub fn throw_away(play: &Path, bin: &Path) -> anyhow::Result<Vec<crate::trash::Moved>> {
-    // Asked again here: it may have been opened since the first Delete.
-    if let Some(who) = crate::file::holder(play) {
-        anyhow::bail!(
-            "{}",
-            crate::lang::f(
-                "Başka bir Dactile'da açık ({}).",
-                "Open in another Dactile ({}).",
-                &[&who],
-            )
-        );
-    }
-    let lock = crate::file::lock_path(play);
-    if lock.is_file() {
-        let _ = std::fs::remove_file(lock);
-    }
-    let mut all = vec![play.to_path_buf()];
-    all.extend(companions(play));
-    crate::trash::throw(&all, bin)
-}
-
 /// A file name for a title, in plain letters (TeX and every system take
 /// them): "Kar Masalı" → "kar-masali.tex".
 pub fn file_name(title: &str) -> String {
@@ -914,7 +892,7 @@ mod tests {
     }
 
     #[test]
-    fn renaming_and_trashing_take_everything() {
+    fn renaming_takes_everything() {
         let d = std::env::temp_dir().join(format!("dactile-test-lib-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
@@ -943,15 +921,6 @@ mod tests {
             Some("b.tex")
         );
         assert!(rename(&b, &draft, &[]).is_err());
-        let bin = d.join("Trash");
-        let moved = throw_away(&b, &bin).unwrap();
-        assert_eq!(moved.len(), 5);
-        assert!(std::fs::read_dir(&d).unwrap().flatten().all(|e| {
-            let n = e.file_name().to_string_lossy().to_string();
-            n == "Trash" || n.starts_with("a-0.2")
-        }));
-        crate::trash::restore(&moved).unwrap();
-        assert!(b.exists() && d.join("b.pdf").exists());
         let _ = std::fs::remove_dir_all(&d);
     }
 

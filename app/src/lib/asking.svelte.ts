@@ -3,7 +3,7 @@
 // neither is known. `Ask.svelte` draws them; App mounts it once.
 //
 //   if (await ask({ title: "Delete it?", yes: "Delete", no: "Cancel", danger: true })) …
-//   notify({ text: "In the trash.", action: { label: "Undo", run: restore } });
+//   notify({ text: "In the archive.", action: { label: "Undo", run: restore } });
 
 export type Where = { x: number; y: number } | Element | Event | null | undefined;
 

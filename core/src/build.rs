@@ -541,12 +541,23 @@ pub fn reveal(path: &Path) -> anyhow::Result<()> {
 }
 
 #[cfg(not(windows))]
+/// A path as a URL writes it: `/a b/ç` → `/a%20b/%C3%A7`.
+fn encode(path: &[u8]) -> String {
+    let mut out = String::new();
+    for &b in path {
+        if b.is_ascii_alphanumeric() || b"/-_.~".contains(&b) {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+#[cfg(not(windows))]
 /// `/a b/ç.pdf` → `file:///a%20b/%C3%A7.pdf`.
 fn file_uri(path: &Path) -> String {
-    format!(
-        "file://{}",
-        crate::trash::encode(path.as_os_str().as_encoded_bytes())
-    )
+    format!("file://{}", encode(path.as_os_str().as_encoded_bytes()))
 }
 
 #[cfg(not(windows))]

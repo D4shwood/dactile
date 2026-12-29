@@ -7,6 +7,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { onSiteInvoke } from "./site/desk";
 // The types the Rust side sends, written from it by `cargo test` (ts-rs).
 import type { PlayCard } from "./bindings/PlayCard";
+import type { Archived } from "./bindings/Archived";
 import type { TemplateCard } from "./bindings/TemplateCard";
 import type { PartLook } from "./bindings/PartLook";
 import type { CoverForm } from "./bindings/CoverForm";
@@ -51,7 +52,7 @@ import type { Checked } from "./bindings/Checked";
 import type { Wall } from "./bindings/Wall";
 import type { RoleRow } from "./bindings/RoleRow";
 import type { SceneRow } from "./bindings/SceneRow";
-export type { Converted, PersonPage, SaidLine, PlayCard, TemplateCard, PartLook, CoverForm, Settings, Viewer, Folder, Spot, Files, Preview, Opened, Saved, Mark, Block, CastRow, Cover, Head, View, Card, Change, Merged, NoteCard, BuildResult, KeyView, KeysView, GuideGroup, Roles, Cue, Memo, Shown, PlayLine, Written, PlaySettings, Summary, ScenePart, LeftOff, Made, Item, Checked, RoleRow, SceneRow, Wall };
+export type { Converted, PersonPage, SaidLine, PlayCard, Archived, TemplateCard, PartLook, CoverForm, Settings, Viewer, Folder, Spot, Files, Preview, Opened, Saved, Mark, Block, CastRow, Cover, Head, View, Card, Change, Merged, NoteCard, BuildResult, KeyView, KeysView, GuideGroup, Roles, Cue, Memo, Shown, PlayLine, Written, PlaySettings, Summary, ScenePart, LeftOff, Made, Item, Checked, RoleRow, SceneRow, Wall };
 
 /// A card or a note on the corkboard: its key, or a scene's heading while it
 /// has none.
@@ -450,8 +451,10 @@ export const api = {
   playConvert: (path: string) => invoke<Converted>("play_convert", { path }),
   playKeepOld: (path: string) => invoke<void>("play_keep_old", { path }),
   playDrafts: (path: string) => invoke<number>("play_drafts", { path }),
-  playThrow: (path: string) => invoke<void>("play_throw", { path }),
-  playRestore: () => invoke<string>("play_restore"),
+  playArchive: (path: string) => invoke<string>("play_archive", { path }),
+  archive: () => invoke<Archived[]>("archive"),
+  archiveBack: (path: string) => invoke<string>("archive_back", { path }),
+  archiveErase: (path: string) => invoke<void>("archive_erase", { path }),
   playSettings: () => invoke<PlaySettings>("play_settings"),
   playWpm: (wpm: number | null) => invoke<void>("play_wpm", { wpm }),
   playUnlearn: (word: string) => invoke<void>("play_unlearn", { word }),

@@ -107,6 +107,12 @@ impl Server {
             } else {
                 self.ctx.lock().reads_only.push(dir);
             }
+            if r.archives() {
+                self.roots.archives.push(r.dir.clone());
+            }
+            if r.role == projects::Role::Admin {
+                self.roots.erases.push(r.dir.clone());
+            }
             self.projects.push(r);
         }
         self
@@ -135,6 +141,24 @@ impl Server {
             })
             .collect();
         Value::Array(all)
+    }
+
+    /// What is in the projects' archives, where they may bring it back.
+    fn projects_archive(&self) -> Vec<Value> {
+        self.projects
+            .iter()
+            .filter(|r| r.archives())
+            .flat_map(|r| {
+                dactile_backend::plays::archived(&r.dir)
+                    .into_iter()
+                    .map(|mut a| {
+                        a.shared = r.single;
+                        a.project = (!r.single).then(|| r.name.clone());
+                        a.erases = r.role == projects::Role::Admin;
+                        json!(a)
+                    })
+            })
+            .collect()
     }
 
     pub fn plays(&self) -> PathBuf {
@@ -340,12 +364,17 @@ async fn call(
         return fail(StatusCode::FORBIDDEN, e);
     }
     let home = name == "home";
+    let archive = name == "archive";
     let root = s.root.clone();
     let server = s.clone();
     let done =
         tokio::task::spawn_blocking(move || dactile_backend::dispatch(&s.ctx, &name, args)).await;
     match done {
         Ok(Ok(mut v)) => {
+            if archive && let Value::Array(all) = &mut v {
+                all.extend(server.projects_archive());
+                all.sort_by_key(|a| std::cmp::Reverse(a["when"].as_u64()));
+            }
             if home {
                 // A project's plays are under the project, not among theirs,
                 // though they were opened lately.

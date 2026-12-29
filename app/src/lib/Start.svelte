@@ -3,9 +3,10 @@
   // The start screen: one line of words along the top, and under it the
   // plays, a new one, the files, the projects or the settings.
   import { untrack } from "svelte";
-  import { ask, notify, type Where } from "./asking.svelte";
+  import { ask, notify, shown as said, type Where } from "./asking.svelte";
   import { onScreen } from "./pointer";
-  import { api, onlyReads, type Door, type Files, type Home, type Look, type PlayCard, type Preview, type Shown } from "./api";
+  import { api, onlyReads, type Archived, type Door, type Files, type Home, type Look, type PlayCard, type Preview, type Shown } from "./api";
+  import Archive from "./Archive.svelte";
   import FileList from "./FileList.svelte";
   import Import from "./Import.svelte";
   import SettingsPage from "./SettingsPage.svelte";
@@ -26,7 +27,7 @@
     at = "home",
   }: { home: Home; tr: boolean; open: (path: string) => void; reload: () => Promise<void>; at?: "home" | "new" } = $props();
 
-  type Section = "home" | "new" | "open" | "projects" | "site" | "settings" | "keys";
+  type Section = "home" | "new" | "open" | "projects" | "site" | "archive" | "settings" | "keys";
   let section = $state<Section>(untrack(() => at));
   /// False where this computer opens a site's plays alone (Windows): only
   /// "Online" and this computer's own settings.
@@ -210,7 +211,7 @@
   // For trying it from a script, where no file chooser comes up.
   if (import.meta.env.DEV) (window as unknown as { __dactileImport: typeof readImport }).__dactileImport = readImport;
 
-  // ------------------------------------- drafts, copies, names, the trash
+  // ------------------------------------- drafts, copies, names, the archive
 
   type PlayForm = { kind: "fork" | "copy" | "rename"; title: string; draft: string; file: string; touched: boolean; error: string };
   let form = $state<PlayForm | null>(null);
@@ -260,34 +261,58 @@
     }
   }
 
-  /// Plays to the trash, asked where it was asked for; one comes back with
-  /// Undo.
-  async function trash(paths: string[], at: Where) {
+  /// The plays in the archive; it has a place on the screen once it has one.
+  let archived = $state.raw<Archived[]>([]);
+  async function reloadArchive() {
+    if (local) archived = await api.archive();
+  }
+  void reloadArchive().catch(() => {});
+
+  /// Plays to the archive, asked where it was asked for; Undo brings them
+  /// back.
+  async function archive(paths: string[], at: Where) {
     const one = paths.length === 1 ? everyPlay.find((p) => p.path === paths[0]) : undefined;
     const drafts = one ? await api.playDrafts(one.path) : 0;
+    const shares = everyPlay.some((p) => paths.includes(p.path) && mineShared.includes(p));
     const yes = await ask({
-      title: one ? l(`«${one.title}» çöp kutusuna gitsin mi?`, `«${one.title}» to the trash?`) : l(`${paths.length} oyun çöp kutusuna gitsin mi?`, `${paths.length} plays to the trash?`),
-      detail: [drafts ? l(`Taslakları (${drafts}) yerinde kalır.`, `Its drafts (${drafts}) stay.`) : "", one ? l("Geri alınabilir.", "It can come back.") : ""].filter(Boolean).join(" "),
-      yes: l("Çöpe at", "To the trash"),
+      title: one ? l(`«${one.title}» arşivlensin mi?`, `Archive «${one.title}»?`) : l(`${paths.length} oyun arşivlensin mi?`, `Archive ${paths.length} plays?`),
+      detail: [
+        l("Listeden kalkar, arşivden geri alabilirsin.", "Off the list; the archive gives it back."),
+        shares ? l("Paylaştığın kişiler geri alana kadar açamaz.", "Those you shared it with can't open it until then.") : "",
+        drafts ? l(`Taslakları (${drafts}) yerinde kalır.`, `Its drafts (${drafts}) stay.`) : "",
+      ]
+        .filter(Boolean)
+        .join(" "),
+      yes: l("Arşivle", "Archive"),
       no: l("Vazgeç", "Cancel"),
-      danger: true,
+      danger: false,
       at,
     });
     if (!yes) return;
     form = null;
+    const kept: string[] = [];
     try {
-      for (const path of paths) await api.playThrow(path);
+      for (const path of paths) kept.push(await api.playArchive(path));
       picks = [];
-      await reload();
-      notify(
-        one
-          ? { text: l(`«${one.title}» çöp kutusunda.`, `«${one.title}» is in the trash.`), action: { label: l("Geri al", "Undo"), run: restore }, at }
-          : { text: l(`${paths.length} oyun çöp kutusunda.`, `${paths.length} plays are in the trash.`), at },
-      );
     } catch (e) {
       error = String(e);
     }
+    await reload();
+    await reloadArchive();
+    if (kept.length)
+      notify({
+        text: one ? l(`«${one.title}» arşivde.`, `«${one.title}» is in the archive.`) : l(`${kept.length} oyun arşivde.`, `${kept.length} plays are in the archive.`),
+        action: { label: l("Geri al", "Undo"), run: () => void restore(kept) },
+        at,
+      });
   }
+
+  /// Whether `p` is theirs to archive: of one play shared by itself only
+  /// its owner's is.
+  const mayArchive = (p: PlayCard) => {
+    const of = projectOf(p);
+    return !of || of.role === "admin" || (!of.single && of.role === "writer");
+  };
 
   // ------------------------------------- several plays, and the right click
 
@@ -357,10 +382,12 @@
     working = "";
   }
 
-  async function restore() {
+  async function restore(kept: string[]) {
     try {
-      const back = await api.playRestore();
+      let back = "";
+      for (const at of kept) back = await api.archiveBack(at);
       await reload();
+      await reloadArchive();
       want = back;
     } catch (e) {
       error = String(e);
@@ -470,6 +497,7 @@
         {/if}
         <button onclick={browse} title={l("bir .dakt ya da .tex dosyası", "a .dakt or .tex file")}>{l("Dosya aç", "Open a file")}</button>
         <button onclick={example} title={l("bir kopyası, oynamak için", "a copy to play with")}>{l("Örnek oyun", "Example play")}</button>
+        {#if archived.length}<button onclick={() => ((said.notice = null), (section = "archive"))}>{l("Arşiv", "Archive")} ({archived.length})</button>{/if}
       </div>
     {/if}
 
@@ -552,7 +580,7 @@
                 <button class="ui-btn small" onclick={() => (gathering = null)}>{l("Vazgeç", "Cancel")}</button>
               {:else}
                 <button class="ui-btn small" onclick={() => (gathering = "")}>{l("Kitapta topla", "Gather in a book")}</button>
-                <button class="ui-btn small" onclick={(e) => trash(picks, e)}>{l("Çöpe at", "To the trash")}</button>
+                <button class="ui-btn small" onclick={(e) => archive(picks, e)}>{l("Arşivle", "Archive")}</button>
                 <button class="ui-btn small" onclick={() => (picks = [])}>{l("Seçimi bırak", "Clear")}</button>
               {/if}
             </div>
@@ -601,7 +629,7 @@
               <button class="ui-btn small" onclick={() => startForm("fork")} title={l("Bu hâlinden yeni bir taslak; hangi oyundan geldiğini hatırlar", "A new draft from it as it is; it remembers where it came from")}>{l("Yeni taslak", "New draft")}</button>
               <button class="ui-btn small" onclick={() => startForm("copy")}>{l("Kopya", "Copy")}</button>
               <button class="ui-btn small" onclick={() => startForm("rename")}>{l("Adını değiştir", "Rename")}</button>
-              <button class="ui-btn small" onclick={(e) => trash([chosen!.path], e)}>{l("Çöpe at", "To the trash")}</button>
+              {#if mayArchive(chosen)}<button class="ui-btn small" onclick={(e) => archive([chosen!.path], e)}>{l("Arşivle", "Archive")}</button>{/if}
             </div>
             {/if}
             {#if form}
@@ -659,6 +687,24 @@
       />
     {/if}
 
+    {#if section === "archive"}
+      <button class="back" onclick={() => (section = "home")}>{l("Oyunlar", "Plays")}</button>
+      <Archive
+        {tr}
+        web={!!door}
+        plays={archived}
+        back={async (path) => {
+          await reload();
+          await reloadArchive();
+          want = path;
+        }}
+        changed={async () => {
+          await reload();
+          await reloadArchive();
+        }}
+      />
+    {/if}
+
     {#if section === "keys"}
       <button class="back" onclick={() => (section = "settings")}>{l("Ayarlar", "Settings")}</button>
       <h1>{l("Tuşlar", "Keys")}</h1>
@@ -679,7 +725,7 @@
       <button role="menuitem" onclick={pick(() => open(chosen!.path))}>{l("Aç", "Open")}</button>
     {:else if picks.length > 1}
       <button role="menuitem" onclick={pick(() => (gathering = ""))}>{l("Kitapta topla", "Gather in a book")}</button>
-      <button role="menuitem" onclick={(e) => ((menu = null), void trash(picks, e))}>{l(`${picks.length} oyunu çöpe at`, `${picks.length} plays to the trash`)}</button>
+      <button role="menuitem" onclick={(e) => ((menu = null), void archive(picks, e))}>{l(`${picks.length} oyunu arşivle`, `Archive ${picks.length} plays`)}</button>
     {:else}
       {const p = $derived(chosen)}
       <button role="menuitem" onclick={pick(() => open(p.path))}>{l("Aç", "Open")}</button>
@@ -695,7 +741,7 @@
           {p.imported ? l("Oyunlarıma taşı", "Move to my plays") : l("İçe aktarılanlara taşı", "Move to imported")}
         </button>
       {/if}
-      <button role="menuitem" onclick={(e) => ((menu = null), void trash([p.path], e))}>{l("Çöpe at", "To the trash")}</button>
+      {#if mayArchive(p)}<button role="menuitem" onclick={(e) => ((menu = null), void archive([p.path], e))}>{l("Arşivle", "Archive")}</button>{/if}
     {/if}
   </div>
 {/if}

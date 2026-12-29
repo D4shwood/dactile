@@ -57,8 +57,8 @@ pub struct App {
     pub kept: Option<PathBuf>,
     /// A document being imported, while its preview is open.
     pub importing: Option<(PathBuf, dactile::import::shape::Draft)>,
-    /// The play last thrown away, to bring back.
-    pub thrown: Option<Vec<dactile::trash::Moved>>,
+    /// The play last put in the archive by `play_throw`, to bring back.
+    pub thrown: Option<PathBuf>,
     /// Folders whose plays open to read only, taking no lock: on the web,
     /// a shared project's, where the person is a reader. None on a desktop.
     pub reads_only: Vec<PathBuf>,
@@ -922,19 +922,40 @@ pub fn play_drafts(app: &Shared, path: String) -> usize {
     plays::drafts(std::path::Path::new(&path), &app.lock().cfg)
 }
 
+/// Takes a play to the archive: what names it there.
+pub fn play_archive(app: &Shared, path: String) -> Res<String> {
+    let at = plays::put_away(std::path::Path::new(&path), &mut app.lock().cfg)?;
+    Ok(at.display().to_string())
+}
+
+pub fn archive(app: &Shared) -> Vec<plays::Archived> {
+    plays::archived(&app.lock().cfg.plays_dir())
+}
+
+/// Back from the archive: where the play is.
+pub fn archive_back(app: &Shared, path: String) -> Res<String> {
+    let play = plays::bring_back(std::path::Path::new(&path), &mut app.lock().cfg)?;
+    Ok(play.display().to_string())
+}
+
+pub fn archive_erase(_app: &Shared, path: String) -> Res<()> {
+    plays::erase(std::path::Path::new(&path))
+}
+
+/// The archive, as a desktop from before it asks a site for it: it knows a
+/// trash with one way back.
 pub fn play_throw(app: &Shared, path: String) -> Res<()> {
     let mut a = app.lock();
-    let moved = plays::throw(std::path::Path::new(&path), &mut a.cfg)?;
-    a.thrown = Some(moved);
+    let at = plays::put_away(std::path::Path::new(&path), &mut a.cfg)?;
+    a.thrown = Some(at);
     Ok(())
 }
 
-/// Brings back the play last thrown away: where it is.
 pub fn play_restore(app: &Shared) -> Res<String> {
     let mut a = app.lock();
-    let moved = a.thrown.take().ok_or("nothing thrown away")?;
-    plays::restore(&moved, &mut a.cfg)?;
-    Ok(moved[0].from.display().to_string())
+    let at = a.thrown.take().ok_or("nothing thrown away")?;
+    let play = plays::bring_back(&at, &mut a.cfg)?;
+    Ok(play.display().to_string())
 }
 
 /// The open play's own settings.
@@ -1258,6 +1279,10 @@ commands! {
         play_convert(path: String);
         play_keep_old(path: String);
         play_drafts(path: String);
+        play_archive(path: String);
+        archive();
+        archive_back(path: String);
+        archive_erase(path: String);
         play_throw(path: String);
         play_restore();
         play_settings();

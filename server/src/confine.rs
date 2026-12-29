@@ -2,6 +2,7 @@
 //! such path must stay inside the person's own folder, and names that become
 //! part of a path must be plain names.
 
+use dactile::archive;
 use serde_json::Value;
 use std::path::{Component, Path, PathBuf};
 
@@ -70,6 +71,12 @@ pub struct Roots {
     pub shared: Vec<(PathBuf, bool)>,
     /// Of those, the ones they only look at: no notes there either.
     pub looks: Vec<PathBuf>,
+    /// Of those, the ones whose plays they may put in the archive and
+    /// bring back: a project's writers, and of one play shared by itself
+    /// its owner alone.
+    pub archives: Vec<PathBuf>,
+    /// The ones they may erase from: the admin's.
+    pub erases: Vec<PathBuf>,
 }
 
 impl Roots {
@@ -78,6 +85,8 @@ impl Roots {
             own,
             shared: Vec::new(),
             looks: Vec::new(),
+            archives: Vec::new(),
+            erases: Vec::new(),
         }
     }
 
@@ -87,7 +96,39 @@ impl Roots {
     }
 
     /// `p` if it is in one of the folders, and whether it may be written.
+    /// What is in an archive is out of reach but for the archive's own
+    /// commands: a play there is neither read nor written.
     pub fn place(&self, p: &str) -> Result<(PathBuf, bool), String> {
+        let (full, writes) = self.anywhere(p)?;
+        if archive::is_in(&full) {
+            return Err(refused());
+        }
+        Ok((full, writes))
+    }
+
+    /// Whether the archive's command `name` may run at `p`.
+    fn archive_at(&self, name: &str, p: &str) -> Result<(), String> {
+        let full = if ["archive_back", "archive_erase"].contains(&name) {
+            self.anywhere(p)?.0
+        } else {
+            self.place(p)?.0
+        };
+        let may = if name == "archive_erase" {
+            &self.erases
+        } else {
+            &self.archives
+        };
+        if full.starts_with(&self.own) || may.iter().any(|d| full.starts_with(d)) {
+            return Ok(());
+        }
+        Err(dactile::lang::l(
+            "Bunu yalnızca oyunun sahibi yapabilir.",
+            "Only the play's owner can do that.",
+        )
+        .to_string())
+    }
+
+    fn anywhere(&self, p: &str) -> Result<(PathBuf, bool), String> {
         if let Ok(full) = inside(&self.own, p) {
             return Ok((full, true));
         }
@@ -146,6 +187,9 @@ pub const WRITES: &[&str] = &[
     "play_rename",
     "play_convert",
     "play_keep_old",
+    "play_archive",
+    "archive_back",
+    "archive_erase",
     "play_throw",
     "play_restore",
     "play_wpm",
@@ -194,6 +238,7 @@ pub const READS: &[&str] = &[
     "copy_start",
     "rename_start",
     "play_drafts",
+    "archive",
     "play_settings",
     "files",
     "sync_view",
@@ -233,8 +278,16 @@ pub fn check(roots: &Roots, name: &str, args: &Value, open: Option<&Path>) -> Re
         }
         Ok(())
     };
+    let archives = [
+        "play_archive",
+        "play_throw",
+        "archive_back",
+        "archive_erase",
+    ]
+    .contains(&name);
     for (key, v) in args {
         match (key.as_str(), v) {
+            ("path", Value::String(p)) if archives => roots.archive_at(name, p)?,
             ("path" | "pdf", Value::String(p)) => at(p)?,
             ("paths", Value::Array(ps)) => {
                 for p in ps {
@@ -339,6 +392,7 @@ mod tests {
             own: r.clone(),
             shared: vec![(writes.clone(), true), (reads.clone(), false)],
             looks: vec![],
+            ..Roots::default()
         };
         let s = |p: PathBuf| p.display().to_string();
         let theirs = s(reads.join("Prova/prova.tex"));
