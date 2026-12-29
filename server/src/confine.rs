@@ -199,6 +199,28 @@ pub const WRITES: &[&str] = &[
     "play_unlearn",
 ];
 
+/// The commands that make a file that wasn't there, a play or something to
+/// print or send: what stops when a person's space is full. What saves a
+/// play, and what is beside it, never does.
+pub const FILLS: &[&str] = &[
+    "begin",
+    "create",
+    "example",
+    "rehearsal",
+    "import_write",
+    "import_write_all",
+    "book_gather",
+    "play_make",
+    "build",
+    "docx_export",
+    "notes_pdf",
+    "notes_docx",
+    "casting_csv",
+    "casting_pdf",
+    "casting_copies",
+    "book_pdf",
+];
+
 /// Of `WRITES`, those one who only reads a play still runs there: they
 /// write its notes (a note, a reply; deleting one's own, which the
 /// backend checks), never the play.
@@ -452,7 +474,7 @@ mod tests {
                 "{n}: in WRITES or READS, and in only one"
             );
         }
-        for n in WRITES.iter().chain(READS) {
+        for n in WRITES.iter().chain(READS).chain(FILLS) {
             assert!(names.contains(n), "{n} is no command");
         }
     }

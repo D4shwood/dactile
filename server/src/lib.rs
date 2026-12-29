@@ -373,8 +373,7 @@ async fn call(
         .flatten();
     let root = s.root.clone();
     let server = s.clone();
-    let done =
-        tokio::task::spawn_blocking(move || dactile_backend::dispatch(&s.ctx, &name, args)).await;
+    let done = tokio::task::spawn_blocking(move || run_in(&s, &name, args, quota())).await;
     match done {
         Ok(Ok(mut v)) => {
             if let Some(id) = erased {
@@ -565,8 +564,9 @@ pub fn bytes_under(dir: &Path) -> u64 {
 }
 
 /// How much one person may keep here, from `DACTILE_QUOTA_MB`; no limit
-/// unless it says. Past it nothing more can be uploaded. Writing is never
-/// stopped by it: a play is small, and theirs to save.
+/// unless it says. Past it nothing more can be uploaded and no new file is
+/// made (`confine::FILLS`). Writing is never stopped by it: a play is small,
+/// and theirs to save.
 fn quota() -> Option<u64> {
     let mb: u64 = std::env::var("DACTILE_QUOTA_MB").ok()?.parse().ok()?;
     Some(mb << 20)
@@ -578,13 +578,27 @@ pub fn fits(root: &Path, more: u64, room: u64) -> bool {
 }
 
 fn too_full() -> Response {
-    fail(
-        StatusCode::PAYLOAD_TOO_LARGE,
-        dactile::lang::l(
-            "Yerin doldu: yeni bir dosya yüklemeden önce eski oyunlardan ya da belgelerden yer aç.",
-            "Your space is full: make room among the old plays or documents before uploading another file.",
-        ),
+    fail(StatusCode::PAYLOAD_TOO_LARGE, full_says())
+}
+
+fn full_says() -> String {
+    dactile::lang::l(
+        "Yerin doldu: yeni bir dosyadan önce eski oyunlardan ya da belgelerden yer aç. Yazdıkların kaydedilmeye devam eder.",
+        "Your space is full: make room among the old plays or documents before another file. What you write is still saved.",
     )
+    .to_string()
+}
+
+/// `name` on this person's Dactile, unless it would make another file and
+/// there is no `room` for one.
+fn run_in(s: &Server, name: &str, args: Value, room: Option<u64>) -> Result<Value, String> {
+    if let Some(room) = room
+        && confine::FILLS.contains(&name)
+        && !fits(&s.root, 0, room)
+    {
+        return Err(full_says());
+    }
+    dactile_backend::dispatch(&s.ctx, name, args)
 }
 
 /// A file from the browser: a play (`.tex`) gets its own folder among the
@@ -760,6 +774,27 @@ async fn version() -> Json<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_full_space_stops_new_files_and_no_writing() {
+        let root = std::env::temp_dir().join(format!("dactile-full-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let play = root.join("plays/kar/kar.dakt");
+        std::fs::create_dir_all(play.parent().unwrap()).unwrap();
+        dactile::file::write_play(&play, "Kar\n\n## Meydan\nADA: Kar.\n").unwrap();
+        let s = Server::new(root.clone(), String::new(), false);
+        s.ctx.lock().cfg.plays_dir = root.join("plays").display().to_string();
+        let run = |name: &str, args: Value| run_in(&s, name, args, Some(10));
+        run("open", json!({ "path": play })).unwrap();
+        let text = "Kar\n\n## Meydan\nADA: Kar yağıyor.\n";
+        let said = run("save", json!({ "text": text, "force": false })).unwrap();
+        assert_eq!(said["kind"], "saved");
+        assert_eq!(dactile::file::read(&play).unwrap(), text);
+        let no = run("begin", json!({ "folder": null })).unwrap_err();
+        assert_eq!(no, full_says());
+        run_in(&s, "begin", json!({ "folder": null }), Some(1 << 20)).unwrap();
+        std::fs::remove_dir_all(&root).unwrap();
+    }
 
     #[test]
     fn the_backup_speaks_only_when_something_is_wrong() {
