@@ -1,12 +1,9 @@
 # İçe aktarma
 
-Başka yerde yazılmış bir oyun Dactile'a gelir ve düzenlenebilir bir `.tex` olur.
+Başka yerde yazılmış bir oyun Dactile'a gelir ve düzenlenebilir bir oyun olur.
+Başlangıç ekranında **İçe aktar**.
 
 **Desteklenen dosyalar:** Word `.docx`, LibreOffice `.odt`, PDF, Markdown, düz metin.
-
-```sh
-dactile-light import oyun.docx
-```
 
 ## Ne bulunur
 
@@ -29,9 +26,6 @@ Tesseract'ı ve Poppler araçlarını içinde taşır, başka bir şey kurmak ge
 Metni kötü bir PDF için önizlemedeki **OCR ile yeniden oku** düğmesini kullan.
 Bu düğme işaretlediğin bölümleri sıfırlar.
 
-Dactile Light'ta `dactile-light import --ocr` için Tesseract ve Türkçe modelinin
-kurulu olması gerekir.
-
 ## Önizleme
 
 Oyun yazılmadan önce önizleme açılır. Solda başlık, sayılar, bölümler ve kişiler,
@@ -50,7 +44,7 @@ Seçim yapınca iki satır araç çıkar:
   da kitabın sonu olarak işaretler.
 - **Oyun:** Oyunun başladığı ve bittiği yeri, kişi sayfasını, sahne başlığını ya da
   burada yeni bir oyun başladığını söyler. **Sahne başlığı** kaçırılan bir başlığı
-  işaretler, **Sahne başlığı değil** yanlış bulunanı kaldırır. Dactile Light'ta `h` ve `H`.
+  işaretler, **Sahne başlığı değil** yanlış bulunanı kaldırır.
 
 Kişiler tablosunda adı ve kısaltmayı değiştirebilir, aynı kişi olan iki adı
 birleştirebilir, yanlışlıkla ad sanılanı "Karakter değil" diye işaretleyebilirsin.
@@ -63,17 +57,10 @@ bakılır; böyle bulunan oyun **tahmin** diye işaretlenir.
 
 Cilt, oyunların sayfa, replik ve kişi sayılarıyla bir listede açılır:
 
-![Cilt ekranı](../import-volume.png)
-
 1. Almak istediklerini işaretle.
 2. Bakmak ve düzeltmek için oyunun adına tıkla. **← Cilt** listeye döner.
 3. Yanlış bulunan oyunda **Oyun değil** de: metni bir öncekine katılır.
 4. **Seçilenleri oluştur** de. Var olan dosyanın üstüne yazılmaz, yeni ad alınır.
-
-```sh
-dactile-light import cilt.pdf --all            # hepsi
-dactile-light import cilt.pdf --play "Kar"     # başlığında "Kar" geçen oyun
-```
 
 ## Tek kitap altında toplamak
 
@@ -81,19 +68,12 @@ Cilt ekranında **Tek kitap altında topla** seçeneği, oyunları bir kitabın 
 alır. **Çevre sayfalarını da al** seçeneği giriş, kronoloji gibi sayfaları kitabın
 kendi dosyasına koyar. Bu seçenek varsayılan olarak kapalıdır.
 
-```sh
-dactile-light import cilt.pdf --all --book "Seçme Oyunlar" --front
-```
-
 Kitap, Dactile'ın başlangıç ekranında ağaç gibi görünür. Var olan oyunları da
 çoklu seçimle bir kitapta toplayabilirsin.
 
 Kitabın PDF'i kapak, içindekiler ve bütün oyunlardan oluşur, adı `<kitap>-kitap.pdf`
-olur. Dactile'da oyuna sağ tıkla, Light'ta:
-
-```sh
-dactile-light book kitap.tex
-```
+olur: kitaba sağ tıkla. Kitaplar ve içindeki oyunlar şimdilik eski `.tex` biçimindedir ve
+PDF'leri XeLaTeX ister.
 
 ## Kişi listesi yazımı
 

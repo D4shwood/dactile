@@ -1,90 +1,80 @@
 # Başlangıç
 
-Dactile sahne oyunu yazmak için bir uygulamadır. İki biçimi vardır:
-
-| | Komut | Nasıl çalışır |
-|---|---|---|
-| **Dactile** | `dactile` | Uygulamanın kendisi: masaüstünde ve tarayıcıda |
-| **Dactile Light** | `dactile-light` | Aynı yazıcının terminal sürümü; emekli, artık değişmiyor |
-
-İkisi de aynı oyunları, aynı ayarları kullanır. Oyun her zaman düz bir `.tex`
-dosyasıdır: başka bir TeX düzenleyicisinde de açılır, XeLaTeX ile derlenir.
+Dactile tiyatro oyunu yazmak için bir uygulamadır. Bilgisayarında durur ya da
+bir Dactile sitesinde, tarayıcıda açılır; ekran ikisinde de aynıdır.
 
 ## Kurulum
 
-Linux'ta [Releases](https://github.com/D4shwood/dactile/releases) sayfasından
-AppImage'ı indir:
+**Linux:** [Releases](https://github.com/D4shwood/dactile/releases) sayfasından
+AppImage'ı indir, çalıştırılabilir yap, aç:
 
 ```sh
 chmod +x Dactile-*-x86_64.AppImage
 ./Dactile-*-x86_64.AppImage
 ```
 
-Arch'ta AUR'daki `dactile-bin` paketi `dactile` komutunu, menü kaydını ve
-Dactile Light'ı kurar.
+**Windows:** Aynı sayfadaki `Dactile-…-kurulum.exe`. Kurulum istemezsen
+`…-tasinabilir.zip` dosyasını bir klasöre aç. Windows'ta Dactile şimdilik yalnızca
+bir Dactile sitesindeki oyunları açar; **Çevrimiçi** bölümünden sitenin adresiyle
+bağlanırsın. İmza sertifikamız olmadığı için Windows ilk açılışta uyarır:
+**Ek bilgi › Yine de çalıştır**.
 
-Dactile Light için:
+**Tarayıcı:** Seni çağıran kişinin gönderdiği davet linkini aç. Kurulacak bir şey
+yok; tablet ve telefonda da çalışır.
 
-```sh
-tar xzf dactile-light-*-x86_64-linux.tar.gz
-cd dactile-light-*-x86_64-linux
-./dactile-light install
-```
+Linux'ta isteğe bağlı olanlar:
 
-`dactile-light uninstall` kurulanları kaldırır; oyunlar ve ayarlar kalır.
-
-**İsteğe bağlı olanlar:**
-
-- **XeLaTeX:** `texlive-xetex` ve `texlive-latexextra`, ya da tam TeX Live. Masaüstünde
-  PDF için gerekmez; oyuncu kopyaları, notlu kopyalar ve kitaplar için gerekir.
-- **Yazım denetimi için Türkçe Hunspell sözlüğü:** Arch'ta `paru -S hunspell-tr`.
-  Sözlük yoksa geri kalan her şey çalışır.
-
-![Başlangıç ekranı](../start.png)
+- **Yazım denetimi için Türkçe Hunspell sözlüğü.** Arch'ta `paru -S hunspell-tr`.
+- **XeLaTeX** (`texlive-xetex` ve `texlive-latexextra`). Oyunun PDF'i için gerekmez;
+  oyuncu kopyaları, notlu kopyalar ve kitaplar için gerekir.
 
 ## İlk açılış
 
-Henüz oyunun yoksa üç yol var: **Üç dakikada öğren** kısa bir oyun açar; sen
-bir satır yazarsın, karakterler cevap verir, oyun birlikte biter; **Yeni bir oyuna
-başla**; elindekini **İçe aktar**. Provayı yarıda bırakırsan kaldığı yerden sürer;
-Ayarlar › Yardım'dan yine açılır. Oyunların klasörü, adın ve
-dil de Ayarlar'dadır.
+Henüz oyunun yoksa üç yol var:
+
+- **Üç dakikada öğren:** Kısa bir oyun açılır. Sen bir satır yazarsın, karakterler
+  cevap verir. Yarıda bırakırsan kaldığı yerden sürer.
+- **Yeni bir oyuna başla:** Boş bir sayfa ya da hazır bir iskelet.
+- **İçe aktar:** Elindeki Word, PDF, Markdown ya da düz metin.
+
+![Başlangıç ekranı](../start.png)
 
 ## İlk oyun
 
-1. **Yeni oyun**'u seç: boş bir sayfa ya da hazır bir iskelet.
-2. Bir kişi ekle. Tanımlı olmayan bir kısaltma yazınca, örneğin `\se ` (ters
-   bölü, kısaltma, boşluk), yeni kişi formu açılır.
-3. `#sahne` yaz, yanına da yeri ve zamanı.
-4. Yazmaya başla. Enter sözü karşıdakine verir, Tab konuşanı değiştirir:
+Boş sayfada neyin nereye yazılacağı gri yazıyla söylenir. Yazınca kaybolur, kâğıda
+da çıkmaz.
 
-```latex
-#sahne İç, Değirmen — Akşam
+1. Oyunun adını yaz, Enter'a bas. Sonra yazar, sonra kişiler.
+2. Kişiler listesine her satıra bir ad yaz.
+3. `##` ve bir boşluk sahne açar. Yanına yeri ve zamanı yaz.
+4. `ada:` yaz: söz Ada'nındır. Enter sözü karşısındakine verir, Tab konuşanı değiştirir.
 
-\se Amca, yine mi taş durdu?
-\oz Durdu kızım. \ic{elini taşa koyar} Soğuk her şeyi durdurur.
+```text
+Kar Masalı
+Yazan: Örnek Yazar
+
+Kişiler:
+ADA — Değirmenci
+BARAN — Yeğeni
+
+## Değirmen — Akşam
+
+(Rüzgâr. Kapı aralık.)
+
+ADA: Kapıyı kim açık bıraktı?
+BARAN: (üşüyerek) Rüzgâr açtı, kar getirdi.
 ```
 
-Dactile kendiliğinden kaydeder. Eski sürümleri de saklar.
+Sayfada gördüğün, dosyada olandır. Dactile kendiliğinden kaydeder ve eski hâlleri
+saklar.
 
 ## İlk PDF
 
-**F5** PDF'i oyunun yanına derler ve yazının yanında gösterir.
-Dactile Light'ta komut satırından:
-
-```sh
-dactile-light pdf oyun.tex --open
-```
-
-Word belgesi için Dactile'da **Daha › Word'e aktar ve aç**, Dactile Light'ta Ctrl+P
-ile "Word'e aktar ve aç", komut satırında `dactile-light docx oyun.tex`. Belge oyunun
-yanına yazılır; başkasının aynı adlı belgesi ezilmez. Dipnotlar köşeli parantezle
-metinde kalır.
-
-Hata çıkarsa [Sorun giderme](sorun-giderme.md) sayfasına bak.
+**F5** PDF'i oyunun yanına yazar ve yazının yanında gösterir. Word belgesi için
+**Daha › Word'e aktar ve aç**.
 
 ## Sonra
 
 - [Yazmak](yazmak.md): yazarken işe yarayan her şey
 - [İçe aktarma](ice-aktarma.md): başka yerde yazılmış bir oyunu getirmek
-- [examples/ornek-oyun.tex](../../examples/ornek-oyun.tex): bütün özellikleri gösteren uydurma bir oyun
+- [Paylaşmak](paylasmak.md): başkalarıyla okumak ve yazmak

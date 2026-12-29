@@ -39,6 +39,8 @@ Under **Characters**, **Actors' copies** builds a PDF for each actor, in `oyun-k
 | **Rehearsal** | Room for notes where the others' words were |
 | **Rehearsal light** | The first one to three words of each of the others' lines |
 
+These copies need XeLaTeX; a site has it.
+
 The cover has the actor's name, their scenes with pages, and how much they say.
 
 ## Memorizing
@@ -48,36 +50,14 @@ Space shows the first letters of its words, then all of it, then goes on.
 
 ## Notes
 
-Notes from a workshop, a reader or an AI live beside the play in `oyun.notlar.md`,
-a Markdown task list that editors such as Obsidian read too:
+Notes from a workshop, a reader or an AI are kept in the play's own file, and go where it
+goes. A note finds its place by what it quotes, so lines added above it don't lose it. A
+small dot sits in the margin of a line with notes: hover it to read the note, click it to
+open the panel there.
 
-```text
-## Spelling
-
-- [ ] 139 · **Workshop** · “Gaztesi” → Gazetesi ^k2m9qa
-  - **Deniz**: the same in act two
-- [x] 20 · **Reader** · “loş bir bir ışığın”: “bir” twice ^7d0xre
-```
-
-`[ ]` is open, `[x]` done, `[-]` hidden. A note finds its place by what it quotes, so
-lines added above it don't lose it. The `^k2m9qa` at the end is the note's id:
-Obsidian hides it, Dactile knows the note by it, and gives one to a note written by hand.
-
-A small dot sits in the margin of a line with notes. Hover it to read the note, click
-it to open the panel at that note.
-
-### Together on a site
-
-On a project's play the notes are everyone's, with no file to pass around:
-
-- Notes and replies go in under the name of whoever is signed in.
-- A note shows up at once for everyone with the play open. With the panel closed, the
-  Notes button counts the new ones.
-- **Readers** add notes and reply too, and delete their own. Closing, hiding and
-  archiving notes, and applying corrections, are for those who write the play.
-
-Loading a notes file from elsewhere (**More › From a file**) **merges** it: a note already here doesn't
-come twice, only its new replies do. Loading the same file twice breaks nothing.
+In a shared play the notes are everyone's. Who wrote each is beside it, and a new one shows
+up at once for all who have the play open. Whoever may leave notes can delete their own;
+closing notes and applying corrections are for those who write.
 
 **Ctrl+N** opens the notes, each beside its line; **Alt+N** starts one on the selection.
 A note's own buttons apply its correction (`“wrong” → right`; Ctrl+Z undoes it), reply,
@@ -88,6 +68,7 @@ correction together. With the list of notes in hand, keys work too: ↑↓ go be
 Under the top line's **More**:
 
 - **Clipboard** and **From a file** take notes from elsewhere; each numbered item is a note.
+  Loading the same file twice doesn't double them.
 - **PDF with notes** is a copy with the open notes in its margin (`oyun - notlu.pdf`).
 - **Word with notes** has them as Word comments, beside their lines (`oyun - notlu.docx`).
 

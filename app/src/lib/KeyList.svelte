@@ -11,10 +11,9 @@
       [
         ["Enter", "Sırayı öteki konuşana verir", "Gives the turn to the other speaker"],
         ["Tab", "Söz başlamadan konuşanı değiştirir", "Changes who speaks, before the words"],
-        ["\\", "Karakterler ve komutlar", "Characters and commands"],
+        ["Ctrl+K", "Kimin konuşacağını seçtirir", "Lets you pick who speaks"],
         ["#", "Satır başında sahne ya da perde açar", "Opens a scene or an act at a line's start"],
-        ["(", "Boş satırda yönerge açar", "Opens a direction on an empty line"],
-        ["((", "Söz içinde yönerge açar", "Opens a direction inside a line"],
+        ["(", "Yönerge açar: boş satırda ya da sözün içinde", "Opens a direction: on an empty line or within a speech"],
       ],
     ],
     [

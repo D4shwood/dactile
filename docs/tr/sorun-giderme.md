@@ -1,38 +1,31 @@
 # Sorun giderme
 
+## Bir satır söz olmuyor
+
+Yalnızca kişiler listesindekiler konuşur. Adı listeye ekle: gri görünen adın üstünde
+Tab'a bas. Adla iki nokta satırın başında olmalı.
+
 ## PDF çıkmıyor
 
-Önce XeLaTeX'i çalıştırmadan neyin takılacağına bak:
-
-```sh
-dactile-light check oyun.tex
-```
-
-| Hata | Nedeni | Çözüm |
-|---|---|---|
-| `Undefined control sequence` | Satırın başındaki kısaltma tanımlı değil | Kısaltmayı düzelt ya da kişiyi ekle. Kısaltmalar için `dactile-light cast oyun.tex` |
-| `Missing \begin{document}` | `\begin{document}` öncesinde, kişi listesinde bozuk bir satır | Hatanın gösterdiği satıra bak |
-| PDF'te boş kalan harfler | Metinde bozuk karakter, `�` | Harfi metinde düzelt; çoğunlukla içe aktarmadan kalır |
-| Sahne başlığında kişiler eksik | Oyun başka yerde düzenlendi | Bir kez daha derle |
-| PDF hiç oluşmuyor | XeLaTeX kurulu değil | `texlive-xetex` ve `texlive-latexextra` kur |
-
-Bir kısaltmayı oyunun her yerinde değiştirmek için kişiler panelini kullan.
+| Ne oluyor | Ne yapmalı |
+|---|---|
+| Oyuncu kopyası, notlu kopya ya da kitap çıkmıyor | Bunlar XeLaTeX ister: `texlive-xetex` ve `texlive-latexextra` kur |
+| Eski bir `.tex` oyunda hata | Hatanın gösterdiği satıra bak ya da oyunu yeni biçime çevir |
+| PDF'te boş kalan harfler | Metinde bozuk karakter (`�`) kalmıştır, çoğunlukla içe aktarmadan; harfi metinde düzelt |
 
 ## Oyun salt okunur açılıyor
 
-Oyun başka bir Dactile penceresinde açıktır. Açık olanı kapat. Oyunun yanındaki
-`.oyun.tex.dactile-lock` dosyası bunu gösterir. Çöken bir uygulamadan kalan kilit
-sorun çıkarmaz.
+Oyun başka bir Dactile penceresinde açıktır, onu kapat. Çöken bir uygulamadan kalan
+kilit sorun çıkarmaz. Paylaşılan bir oyunda sana yalnızca okuma hakkı verilmiş olabilir.
 
 ## Oyunlarım görünmüyor
 
-Ayarlar'daki oyun klasörüne bak. Ayarlar `~/.config/dactile/config.toml`
-dosyasındadır, klasör `plays_dir` satırındadır.
+Listenin altındaki **Arşiv**'e, sonra Ayarlar'daki oyunlar klasörüne bak.
 
-## Eski bir sürüme dönmek
+## Eski bir hâline dönmek
 
-Eski sürümler `~/.local/share/dactile/history` altındadır. Silinen oyunlar
-masaüstünün çöpüne gider.
+Eski hâller `~/.local/share/dactile/history` altında, oyunun adını taşıyan klasördedir.
+Yalnızca metni tutarlar; notlar ve pano oyunun kendi dosyasındadır.
 
 ## Yazım denetimi çalışmıyor
 
@@ -44,29 +37,23 @@ masaüstünün çöpüne gider.
 Önizlemede **OCR ile yeniden oku** düğmesini dene. Hâlâ kötüyse bölümleri Belge
 sekmesinde elle işaretle.
 
+## Windows uyarı veriyor
+
+İmza sertifikamız yok. **Ek bilgi › Yine de çalıştır**. Dosya 0 KB'a düşüyorsa
+antivirüs karantinaya almıştır: Windows Güvenliği › Koruma geçmişi › **Geri yükle**.
+
 ## Dosyalar
 
 | Dosya | Ne işe yarar |
 |---|---|
-| `oyun.tex` | Oyunun kendisi |
-| `oyun.dactile.toml` | Kişi kartları, sahne özetleri, dağıtımlar, oyunun kendi sözlüğü |
-| `oyun.notlar.md` | Notlar |
-| `.oyun.tex.dactile-lock` | Oyun açıkken duran kilit |
-| `oyun-0.2.tex` | Taslak |
+| `oyun.dakt` | Oyunun tamamı: metin, notlar, pano, dağıtımlar, baskı ayarları |
+| `oyun.pdf` | F5'in yazdığı PDF |
+| `oyun-0.2.dakt` | Taslak |
 | `oyun-kopyalar/` | Oyuncu kopyaları |
 | `oyun-tablo.csv`, `oyun-tablo.pdf` | Sahne ve rol tablosu |
+| `.oyun.dakt.dactile-lock` | Oyun açıkken duran kilit |
+| `.arsiv/` | Arşivlenen oyunlar, oyunlar klasöründe |
 | `~/.config/dactile/config.toml` | Ayarlar |
 | `~/.config/dactile/templates` | Kendi şablonların |
 
-## Komut satırı
-
-| Komut | |
-|---|---|
-| `dactile-light new "Ad"` | Yeni oyun |
-| `dactile-light cast oyun.tex` | Kişileri listeler, bir şey değiştirmez |
-| `dactile-light outline oyun.tex` | Perde ve sahneleri listeler |
-| `dactile-light check oyun.tex` | XeLaTeX'i durduracakları listeler |
-| `dactile-light pdf oyun.tex` | PDF derler, `--open` ile açar |
-| `dactile-light docx oyun.tex` | Word belgesi yazar |
-| `dactile-light import DOSYA` | İçe aktarır |
-| `dactile-light book kitap.tex` | Kitabı tek PDF yapar |
+`.dakt` bir zip dosyasıdır; Dactile olmadan da açılır, içindeki metin düz yazıdır.

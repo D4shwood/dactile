@@ -1,89 +1,80 @@
 # Getting started
 
-Dactile is an app for writing stage plays. It comes in two forms:
-
-| | Command | How it works |
-|---|---|---|
-| **Dactile** | `dactile` | The app: on the desktop and in the browser |
-| **Dactile Light** | `dactile-light` | The same writer in a terminal, retired: no more changes |
-
-Both use the same plays and settings. A play is always a plain `.tex` file: it
-opens in any TeX editor and compiles with XeLaTeX.
+Dactile is an app for writing stage plays. It lives on your computer, or on a Dactile
+site in the browser; the screen is the same in both.
 
 ## Install
 
-On Linux, get the AppImage from
-[Releases](https://github.com/D4shwood/dactile/releases):
+**Linux:** get the AppImage from
+[Releases](https://github.com/D4shwood/dactile/releases), make it executable, open it:
 
 ```sh
 chmod +x Dactile-*-x86_64.AppImage
 ./Dactile-*-x86_64.AppImage
 ```
 
-On Arch, the AUR's `dactile-bin` gives the `dactile` command, a menu entry and
-Dactile Light.
+**Windows:** `Dactile-…-kurulum.exe` on the same page. To install nothing, unpack
+`…-tasinabilir.zip` into a folder. On Windows, Dactile opens only the plays of a
+Dactile site for now; link to it with its address under **Online**. We have no
+signing certificate, so Windows warns the first time: **More info › Run anyway**.
 
-For Dactile Light:
+**Browser:** open the invitation link you were sent. There is nothing to install, and it
+works on tablets and phones.
 
-```sh
-tar xzf dactile-light-*-x86_64-linux.tar.gz
-cd dactile-light-*-x86_64-linux
-./dactile-light install
-```
+Optional, on Linux:
 
-`dactile-light uninstall` removes what it added; plays and settings stay.
-
-**Optional:**
-
-- **XeLaTeX:** `texlive-xetex` and `texlive-latexextra`, or a full TeX Live. The
-  desktop app makes PDFs without it; actors' copies, copies with notes and books need it.
-- **A Turkish Hunspell dictionary for spell checking:** on Arch,
-  `paru -S hunspell-tr`. Everything else works without one.
-
-![The start screen](../start.png)
+- **A Turkish Hunspell dictionary for spell checking.** On Arch, `paru -S hunspell-tr`.
+- **XeLaTeX** (`texlive-xetex` and `texlive-latexextra`). The play's PDF doesn't need it;
+  actors' copies, copies with notes and books do.
 
 ## The first run
 
-With no plays yet, there are three ways to begin: **Learn it in three minutes**
-opens a short play: you write a line, the characters answer it, and it is finished
-together; **Start a new play**; **Import** one you have. Left midway, the lesson goes
-on from there; Settings › Help opens it again. The plays' folder, your name and the language are in the settings too.
+With no plays yet, there are three ways to begin:
+
+- **Learn it in three minutes:** a short play opens. You write a line and the characters
+  answer it. Left midway, it goes on from there.
+- **Start a new play:** a blank page, or a skeleton to fill.
+- **Import** a Word file, a PDF, Markdown or plain text you have.
+
+![The start screen](../start.png)
 
 ## Your first play
 
-1. Choose **New play**: a blank page, or a skeleton to fill.
-2. Add a character. Typing an alias nobody declared, such as `\se ` (backslash,
-   alias, space), opens the new-character form.
-3. Type `#sahne`, and beside it the place and time.
-4. Start writing. Enter gives the answer to the other one; Tab changes who speaks:
+On a blank page, grey words say what goes where. They leave as you write, and never
+reach paper.
 
-```latex
-#sahne İç, Değirmen — Akşam
+1. Write the play's name and press Enter. Then the author, then the characters.
+2. In the list of characters, write one name a line.
+3. `##` and a space open a scene. Beside it, write the place and the time.
+4. Write `ada:` and Ada speaks. Enter gives the turn to the one who answers; Tab changes
+   who speaks.
 
-\se Amca, yine mi taş durdu?
-\oz Durdu kızım. \ic{elini taşa koyar} Soğuk her şeyi durdurur.
+```text
+A Tale of Snow
+By: Sample Writer
+
+Characters:
+ADA — The miller
+BARAN — Her nephew
+
+## The mill — Evening
+
+(Wind. The door is ajar.)
+
+ADA: Who left the door open?
+BARAN: (shivering) The wind did, and brought the snow in.
 ```
 
-Dactile saves by itself and keeps earlier versions.
+What you see on the page is what is in the file. Dactile saves by itself and keeps
+earlier versions.
 
 ## Your first PDF
 
-**F5** builds the PDF next to the play and shows it beside the writing.
-From the command line, in Dactile Light:
-
-```sh
-dactile-light pdf oyun.tex --open
-```
-
-For a Word document: **More › Export and open in Word** in Dactile, "Export and open in Word" on Ctrl+P
-in Dactile Light, `dactile-light docx oyun.tex` on the command line. It lands next to
-the play; someone else's document of that name stays. Footnotes stay in the text, in
-brackets.
-
-If it fails, see [Troubleshooting](troubleshooting.md).
+**F5** writes the PDF beside the play and shows it beside the writing. For a Word
+document, **More › Export and open in Word**.
 
 ## Next
 
 - [Writing](writing.md): everything that helps as you write
 - [Importing](importing.md): bringing in a play written elsewhere
-- [examples/ornek-oyun.tex](../../examples/ornek-oyun.tex): a made-up play showing every feature
+- [Sharing](sharing.md): reading and writing with others

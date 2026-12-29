@@ -2,7 +2,7 @@
 Type=Application
 Name=Dactile
 GenericName=Stage play writer
-Comment=Write plays for the tiyatro XeLaTeX class
+Comment=Write stage plays
 Exec=dactile %f
 Icon=io.github.d4shwood.dactile
 Terminal=false

@@ -1,8 +1,11 @@
 # tiyatro sınıfı
 
-tiyatro, oyunları XeLaTeX ile dizen sınıftır. Dactile onu içinde taşır;
-`dactile-light install` TeX ağacına da kopyalar, böylece oyunlar her klasörden
-derlenir. Bu sayfa sınıfın bütün komutlarını anlatır.
+> Yeni oyunlar böyle yazılmaz: onların yazımı [Yazmak](yazmak.md) sayfasındadır. Bu
+> sayfa eski `.tex` oyunlar ve sınıfı kendi TeX dosyasında kullananlar içindir.
+
+tiyatro, oyunları XeLaTeX ile dizen sınıftır. Dactile onu içinde taşır ve oyuncu
+kopyaları, notlu kopyalar ve kitaplar için kullanır. Kendi başına kullanmak için
+[tex/](../../tex/) içindeki üç dosyayı (`tiyatro.cls` ve iki `.sty`) oyunun yanına koy.
 
 ## Bir oyunun iskeleti
 
@@ -53,8 +56,7 @@ başlıklar ortadadır. Birden çok yazılırsa sonuncusu geçerlidir, başka bi
 derlemede hata verir.
 
 Hizayı elle yazmak zorunda değilsin. Dactile'da **Oyun › Başlık hizası** düğmesi
-orta, sol, sağ arasında geçer; Dactile Light'ta **Alt+I** formundaki "Sahne
-başlıkları" alanı aynı işi yapar. Hiza yazı ekranında da görünür.
+orta, sol, sağ arasında geçer.
 
 ## Kapak bilgileri
 

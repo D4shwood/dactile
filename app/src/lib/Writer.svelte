@@ -1270,6 +1270,7 @@
       {run}
       file={() => openBackstage("info")}
       old={!dakt && !locked && !opened.live}
+      later={dakt ? LATER : null}
       share={shares ? () => (shareOpen = !shareOpen) : null}
       sharing={shareOpen}
     />
@@ -1394,7 +1395,7 @@
         {/if}
       </aside>
     {:else if side === "guide"}
-      <Guide {tr} close={() => (side = "")} />
+      <Guide {tr} dakt={!!dakt} close={() => (side = "")} />
     {:else if side === "keys"}
       <SidePanel {tr} title={l("Tuşlar", "Keys")} close={() => key("keys")}>
         <KeyList {tr} all={() => key("commands")} />

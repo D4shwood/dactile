@@ -1,8 +1,11 @@
 # The tiyatro class
 
-tiyatro is the class that sets plays with XeLaTeX. Dactile carries it inside itself;
-`dactile-light install` also copies it into your TeX tree, so plays compile from any
-folder. This page covers every command in the class.
+> New plays aren't written this way: how they are is under [Writing](writing.md). This page
+> is for old `.tex` plays, and for those who use the class in TeX files of their own.
+
+tiyatro is the class that sets plays with XeLaTeX. Dactile carries it inside itself and
+uses it for actors' copies, copies with notes and books. To use it on its own, put the
+three files in [tex/](../../tex/) (`tiyatro.cls` and two `.sty`) beside the play.
 
 ## The shape of a play
 
@@ -53,8 +56,7 @@ line, headings stand in the middle. If it is written more than once the last one
 counts, and any other word is an error when the play is built.
 
 You don't have to type the side. In Dactile, **Play › Heading side** goes through
-middle, left and right; in Dactile Light the "Scene headings" field of the **Alt+I**
-form does the same. The writer shows the side too.
+middle, left and right. The writer shows the side too.
 
 ## Cover details
 

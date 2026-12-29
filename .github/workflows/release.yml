@@ -1,8 +1,9 @@
 name: Release
 
-# Pushing a tag like v0.1.0 or v0.1.0-beta.1 builds the desktop app (an
-# AppImage, and an archive for the AUR package) and Dactile Light's archive,
-# and publishes them as a GitHub release; tags with a "-" become pre-releases.
+# Pushing a tag like v2.0.0 or v2.1.0-beta.1 builds the desktop app (for
+# Linux an AppImage, and an archive for the AUR package; for Windows an
+# installer and a folder to unpack) and publishes them as a GitHub release;
+# tags with a "-" become pre-releases.
 # Run by hand (workflow_dispatch) it only builds them, as downloadable
 # artifacts, without publishing.
 on:
@@ -69,9 +70,44 @@ jobs:
             dactile-v*.tar.gz
             dactile-dev-*.tar.gz
 
+  # Windows's: a site's plays alone, for now (local_plays in the app).
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: rustup target add wasm32-unknown-unknown
+      - run: cargo install wasm-bindgen-cli --locked --version "$(cargo pkgid wasm-bindgen | sed 's/.*@//')"
+      - run: npm ci
+        working-directory: app
+      - run: npm run tauri build -- --bundles nsis
+        working-directory: app
+      - name: Package
+        run: |
+          cp target/release/bundle/nsis/*-setup.exe "Dactile-${VERSION}-kurulum.exe"
+          mkdir -p tasinabilir/Dactile
+          cp target/release/dactile.exe tasinabilir/Dactile/Dactile.exe
+          cp packaging/windows/OKU.txt tasinabilir/Dactile/
+          cd tasinabilir && 7z a -tzip "../Dactile-${VERSION}-tasinabilir.zip" Dactile
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            Dactile-*-kurulum.exe
+            Dactile-*-tasinabilir.zip
+
   publish:
     if: github.ref_type == 'tag'
-    needs: [test, app]
+    needs: [test, app, windows]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -88,4 +124,4 @@ jobs:
           pre=""
           case "$VERSION" in *-*) pre="--prerelease" ;; esac
           gh release create "$VERSION" $pre --verify-tag \
-            --title "$VERSION" --notes-file ../RELEASE_NOTES.md *
+            --title "Dactile ${VERSION#v}" --notes-file ../RELEASE_NOTES.md *

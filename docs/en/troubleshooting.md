@@ -1,37 +1,31 @@
 # Troubleshooting
 
+## A line isn't a speech
+
+Only those on the list of characters speak. Add the name: press Tab on it while it is
+grey. The name and its colon must be at the line's start.
+
 ## The PDF won't build
 
-First see what would stop XeLaTeX, without running it:
-
-```sh
-dactile-light check oyun.tex
-```
-
-| Error | Why | Fix |
-|---|---|---|
-| `Undefined control sequence` | The alias at the line's start isn't declared | Fix the alias or add the character. `dactile-light cast oyun.tex` lists them |
-| `Missing \begin{document}` | A broken line before `\begin{document}`, in the cast | Look at the line the error names |
-| Letters missing in the PDF | A broken character in the text, `�` | Correct it in the text; imports usually leave these |
-| Characters missing under a scene heading | The play was edited elsewhere | Build once more |
-| No PDF at all | XeLaTeX isn't installed | Install `texlive-xetex` and `texlive-latexextra` |
-
-To change an alias all through a play, use the cast panel.
+| What happens | What to do |
+|---|---|
+| No actors' copy, copy with notes or book | These need XeLaTeX: install `texlive-xetex` and `texlive-latexextra` |
+| An error in an old `.tex` play | Look at the line it names, or put the play into the new format |
+| Letters missing in the PDF | A broken character (`�`) in the text, usually left by an import; correct it there |
 
 ## A play opens read-only
 
-It is open in another Dactile window: close that one. The file
-`.oyun.tex.dactile-lock` beside the play says so. A lock left by a crash does no harm.
+It is open in another Dactile window: close that one. A lock left by a crash does no harm.
+In a shared play, you may have been given reading alone.
 
 ## My plays are gone
 
-Check the plays folder under Settings. Settings are in
-`~/.config/dactile/config.toml`, the folder on its `plays_dir` line.
+Look in the **Archive** under the list, then at the plays' folder in Settings.
 
 ## Going back to an earlier version
 
-Earlier versions are under `~/.local/share/dactile/history`. Deleted plays go to the
-desktop's trash.
+Earlier versions are under `~/.local/share/dactile/history`, in a folder with the play's
+name. They hold the text alone; the notes and the board are in the play's own file.
 
 ## Spell checking doesn't work
 
@@ -40,32 +34,26 @@ desktop's trash.
 
 ## A scanned PDF reads badly
 
-Try **Read again with OCR** in the preview. If it is still poor, mark the parts by
-hand under Document.
+Try **Read again with OCR** in the preview. If it is still poor, mark the parts by hand
+under Document.
+
+## Windows warns
+
+We have no signing certificate. **More info › Run anyway**. If the file drops to 0 KB, an
+antivirus has quarantined it: Windows Security › Protection history › **Restore**.
 
 ## Files
 
 | File | What it is |
 |---|---|
-| `oyun.tex` | The play itself |
-| `oyun.dactile.toml` | Character cards, scene summaries, castings, the play's own words |
-| `oyun.notlar.md` | Notes |
-| `.oyun.tex.dactile-lock` | The lock while the play is open |
-| `oyun-0.2.tex` | A draft |
-| `oyun-kopyalar/` | Actor copies |
+| `oyun.dakt` | The whole play: text, notes, board, castings, how it is printed |
+| `oyun.pdf` | The PDF F5 writes |
+| `oyun-0.2.dakt` | A draft |
+| `oyun-kopyalar/` | Actors' copies |
 | `oyun-tablo.csv`, `oyun-tablo.pdf` | The scene and role table |
+| `.oyun.dakt.dactile-lock` | The lock while the play is open |
+| `.arsiv/` | Archived plays, in the plays' folder |
 | `~/.config/dactile/config.toml` | Settings |
 | `~/.config/dactile/templates` | Your own templates |
 
-## The command line
-
-| Command | |
-|---|---|
-| `dactile-light new "Name"` | A new play |
-| `dactile-light cast oyun.tex` | Lists the characters, changes nothing |
-| `dactile-light outline oyun.tex` | Lists acts and scenes |
-| `dactile-light check oyun.tex` | Lists what would stop XeLaTeX |
-| `dactile-light pdf oyun.tex` | Builds the PDF; `--open` opens it |
-| `dactile-light docx oyun.tex` | Writes a Word document |
-| `dactile-light import FILE` | Imports a file |
-| `dactile-light book kitap.tex` | Builds a book as one PDF |
+A `.dakt` is a zip file. It opens without Dactile, and the text in it is plain.

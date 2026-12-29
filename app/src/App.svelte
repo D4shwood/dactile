@@ -4,6 +4,7 @@
   import { applyLook } from "./lib/look";
   import Start from "./lib/Start.svelte";
   import Writer from "./lib/Writer.svelte";
+  import WindowButtons from "./lib/WindowButtons.svelte";
   import Ask from "./lib/Ask.svelte";
   import { isOnSite, SITE_OUT, siteUpdate, siteUpdateInstall, useSite } from "./lib/site/desk";
   import { openFrom } from "./lib/opening";
@@ -16,6 +17,8 @@
   /// when its file is renamed.
   let session = $state(0);
   let error = $state("");
+  /// The desktop's window; the browser has none of ours.
+  const own = "__TAURI_INTERNALS__" in window;
   /// Where the start screen opens, back from a play.
   let at = $state<"home" | "new">("home");
 
@@ -132,6 +135,8 @@
 {:else if home}
   <Start {home} {tr} {open} {reload} {at} />
 {/if}
+
+{#if own}<WindowButtons {tr} />{/if}
 
 <Ask />
 

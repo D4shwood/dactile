@@ -1,16 +1,19 @@
 <script lang="ts">
-  // Help > Commands: what a play's commands do, beside the page.
+  // Help > How it is written: a play's marks, or in the old format its
+  // commands, beside the page.
   import { onMount } from "svelte";
   import { api, type GuideGroup } from "./api";
+  import { marks } from "./marks";
 
-  let { tr, close }: { tr: boolean; close: () => void } = $props();
+  let { tr, dakt, close }: { tr: boolean; dakt: boolean; close: () => void } = $props();
   const l = (a: string, b: string) => (tr ? a : b);
 
   let groups = $state<GuideGroup[]>([]);
   let open = $state("");
   let query = $state("");
   onMount(() => {
-    void api.guide().then((g) => (groups = g));
+    if (dakt) groups = marks(tr);
+    else void api.guide().then((g) => (groups = g));
   });
   const q = $derived(query.trim().toLocaleLowerCase(tr ? "tr" : "en"));
   const shown = $derived(
@@ -25,16 +28,16 @@
 
 <aside class="guide">
   <header>
-    <h3>{l("Komutlar", "Commands")}</h3>
+    <h3>{dakt ? l("Nasıl yazılır", "How it is written") : l("Komutlar", "Commands")}</h3>
     <button title={l("Kapat", "Close")} onclick={close}>✕</button>
   </header>
-  <input placeholder={l("Komut ara…", "Find a command…")} bind:value={query} />
+  <input placeholder={l("Ara…", "Search…")} bind:value={query} />
   <div class="list">
     {#each shown as g}
       <h4>{g.name}</h4>
       {#each g.entries as e}
-        <button class={["name", { on: open === e.name }]} onclick={() => (open = open === e.name ? "" : e.name)}>{e.name}</button>
-        {#if open === e.name || q}
+        {#if dakt}<b class="name">{e.name}</b>{:else}<button class={["name", { on: open === g.name + e.name }]} onclick={() => (open = open === g.name + e.name ? "" : g.name + e.name)}>{e.name}</button>{/if}
+        {#if open === g.name + e.name || q || dakt}
           <div class="what">
             <p>{e.what}</p>
             {#if e.example}<code>{e.example}</code>{/if}
@@ -84,11 +87,8 @@
     overflow-y: auto;
   }
   h4 {
-    margin: 12px 0 4px;
-    font-size: 11px;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    color: var(--chrome-muted);
+    margin: 22px 0 0;
+    font: 700 15px var(--sans);
   }
   .name {
     display: block;
@@ -99,9 +99,15 @@
     color: inherit;
     background: none;
     border: 0;
+  }
+  b.name {
+    padding-top: 10px;
+    font-weight: 700;
+  }
+  button.name {
     cursor: pointer;
   }
-  .name:hover,
+  button.name:hover,
   .name.on {
     background: var(--chrome-2);
   }
@@ -116,6 +122,7 @@
     display: block;
     padding: 3px 5px;
     overflow-wrap: anywhere;
+    white-space: pre-wrap;
     font-size: 12px;
     background: var(--chrome-2);
   }

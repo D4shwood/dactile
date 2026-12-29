@@ -308,7 +308,7 @@
 <svelte:window onkeydown={onkey} />
 
 <div class="import">
-  <div class="head">
+  <div class="head" data-tauri-drag-region="deep">
     {#if s.plays.length > 1 && !overview}
       <button class="ghost" onclick={toOverview}>← {l("Cilt", "Volume")}</button>
     {/if}
@@ -1140,7 +1140,7 @@
     & .head {
       gap: 8px 20px;
       flex-wrap: wrap;
-      padding: 10px 20px;
+      padding: 10px calc(20px + var(--window-buttons, 0px)) 10px 20px;
     }
     & .head strong {
       color: var(--chrome-fg);

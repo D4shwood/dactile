@@ -20,6 +20,7 @@
     run,
     file,
     old,
+    later = null,
     share,
     sharing,
   }: {
@@ -41,6 +42,8 @@
     file: () => void;
     /// The play is in the old format, and may be put into the new one.
     old: boolean;
+    /// What the new format can't do yet: not listed.
+    later?: Set<string> | null;
     /// Opens who the play is shared with; none where it can't be.
     share?: (() => void) | null;
     sharing: boolean;
@@ -62,7 +65,7 @@
   const plain = (s: string) => s.toLocaleLowerCase("tr");
   const shown = $derived(
     COMMANDS
-      .map((t) => ({ ...t, commands: t.commands.filter((b) => (typst || !b.typst) && (old || !b.old) && plain(said(b)).includes(plain(query.trim()))) }))
+      .map((t) => ({ ...t, commands: t.commands.filter((b) => (typst || !b.typst) && (old || !b.old) && !(b.act.do === "key" && later?.has(b.act.id)) && plain(said(b)).includes(plain(query.trim()))) }))
       .filter((t) => t.commands.length),
   );
 
@@ -105,7 +108,7 @@
 
 <svelte:window {onkeydown} {onkeyup} onpointerdown={(e) => open && !more?.contains(e.target as Node) && (open = false)} />
 
-<header class={["line", { open }]}>
+<header class={["line", { open }]} data-tauri-drag-region="deep">
   <button class="play" title={l("Bütün oyunlar", "All the plays")} onclick={() => key("home")}>{name}{dirty ? " *" : ""}</button>
   <nav class="places" aria-label={l("Oyunun bölümleri", "The play's parts")}>
     <button aria-current={section === "text"} onclick={() => key("text")}>{l("Metin", "Text")}</button>
@@ -127,7 +130,7 @@
   <div class="more" bind:this={more}>
     <button aria-expanded={open} title="Alt" onclick={() => (open ? (open = false) : focusSearch(!touch()))}>{l("Daha", "More")}</button>
     {#if open}
-      <div class="all" role="dialog" aria-label={l("Bütün komutlar", "Every command")}>
+      <div class="all" data-tauri-drag-region="false" role="dialog" aria-label={l("Bütün komutlar", "Every command")}>
         <input
           bind:this={box}
           bind:value={query}
@@ -167,7 +170,7 @@
     flex: none;
     gap: 20px;
     height: 48px;
-    padding: 0 20px;
+    padding: 0 calc(20px + var(--window-buttons, 0px)) 0 20px;
     font: 15px var(--sans);
     white-space: nowrap;
     background: var(--page);
@@ -287,7 +290,7 @@
   @media (max-width: 900px) {
     .line {
       gap: 16px;
-      padding: 0 14px;
+      padding: 0 calc(14px + var(--window-buttons, 0px)) 0 14px;
     }
     .tools {
       position: fixed;

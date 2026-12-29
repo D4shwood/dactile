@@ -1,18 +1,18 @@
 # Maintainer: D4shwood <D4shwood@users.noreply.github.com>
 # Dactile, from the release's archive.
 pkgname=dactile-bin
-_tag=v0.3.0-beta.2
+_tag=v2.0.0
 pkgver=${_tag#v}
 pkgver=${pkgver//-/_}
 pkgrel=1
-pkgdesc='Write stage plays for the tiyatro XeLaTeX class'
+pkgdesc='Write stage plays'
 arch=(x86_64)
 url='https://github.com/D4shwood/dactile'
 license=(GPL-3.0-or-later)
 depends=(gcc-libs glibc glib2 gtk3 hicolor-icon-theme webkit2gtk-4.1)
 optdepends=(
-  'texlive-xetex: building PDFs'
-  'texlive-latexextra: building PDFs'
+  'texlive-xetex: actors copies, copies with notes, books'
+  'texlive-latexextra: actors copies, copies with notes, books'
   'hunspell-tr: Turkish spell checking'
 )
 provides=(dactile)

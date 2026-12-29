@@ -13,7 +13,7 @@ Oyun bitince Dactile provaya da hazırlar.
 - Raptiyeden raptiyeye çekince ip olur. İpe tıklayınca üstüne yazar, rengini seçer,
   kartların arkasına atarsın; tutup çekince sallanır.
 - Boş yere çift tıklamak ya da **+ Not** kendi notunu asar.
-- Raptiyeye tıklayınca sahnenin rengi ve özeti gelir. Özet PDF'e girmez.
+- Raptiyeye tıklayınca sahnenin rengi ve özeti gelir. Özet kâğıda çıkmaz.
 - Karta çift tıklamak sahneye götürür.
 - **Mantar** aynı panonun mantarlı, raptiyeli hâlidir.
 
@@ -39,6 +39,8 @@ Oyuncu adları oyunun PDF'inde asla görünmez.
 | **Prova** | Ötekilerin sözleri yerine not alacak boşluk |
 | **Hafif prova** | Ötekilerin her repliğinin ilk bir iki üç kelimesi |
 
+Bu kopyalar XeLaTeX ister; sitede hazırdır.
+
 Kapakta oyuncunun adı, sahneleri ve sayfaları ile ne kadar konuştuğu yazar.
 
 ## Ezber
@@ -48,39 +50,14 @@ Boşluk önce kelimelerin baş harflerini, sonra tamamını gösterir, sonra ile
 
 ## Notlar
 
-Bir atölyeden, okurdan ya da yapay zekâdan gelen notlar oyunun yanında
-`oyun.notlar.md` dosyasında durur. Bu dosya Markdown görev listesidir, Obsidian gibi
-düzenleyicilerle de açılır:
+Bir atölyeden, okurdan ya da yapay zekâdan gelen notlar oyunun dosyasında durur; oyun
+nereye giderse onlar da gider. Not, alıntıladığı metne bakarak yerini bulur; üstüne satır
+eklemek notu kaybettirmez. Notlu satırın kenarında küçük bir nokta durur: üstüne gelince
+not görünür, tıklayınca panel o notla açılır.
 
-```text
-## Yazım
-
-- [ ] 139 · **Atölye** · “Gaztesi” → Gazetesi ^k2m9qa
-  - **Deniz**: ikinci perdede de aynısı
-- [x] 20 · **Okur** · “loş bir bir ışığın”: “bir” iki kez ^7d0xre
-```
-
-`[ ]` açık, `[x]` tamam, `[-]` gizli demektir. Not, alıntıladığı metne bakarak
-yerini bulur; üstüne satır eklemek notu kaybettirmez. Sondaki `^k2m9qa` notun
-kimliğidir: Obsidian onu gizler, Dactile notu onunla tanır. Elle yazılan nota
-Dactile kendisi verir.
-
-Notlu satırların kenarında küçük bir nokta durur. Üzerine gelince not görünür,
-tıklayınca panel o notla açılır.
-
-### Sitede birlikte
-
-Bir projenin oyununda notlar herkesindir, dosya taşımaya gerek kalmaz:
-
-- Not ve cevap, giriş yapan kişinin adıyla düşer.
-- Biri not düşünce oyunu açık olan herkes anında görür. Panel kapalıysa Notlar
-  düğmesinde yeni notların sayısı çıkar.
-- **Okurlar** da not düşer ve cevap yazar; kendi notlarını silebilirler. Notu
-  kapatmak, gizlemek, arşivlemek ve düzeltmeyi uygulamak oyunu yazanlarındır.
-
-Dışarıdan gelen bir not dosyasını yüklemek (**Daha › Dosyadan**) notları **birleştirir**: zaten
-olan not ikinci kez gelmez, yalnızca yeni cevapları eklenir. Aynı dosyayı iki
-kez yüklemek bir şey bozmaz.
+Paylaşılan bir oyunda notlar herkesindir. Kimin yazdığı yanında görünür, yeni not oyunu
+açık olan herkese o anda gelir. Not bırakma hakkı olan kendi notunu silebilir; notu
+kapatmak ve düzeltmeyi uygulamak yazanlarındır.
 
 **Ctrl+N** notları açar, her biri kendi satırının yanında durur; **Alt+N** seçili yere
 yeni not başlatır. Notun kendi düğmeleri düzeltmesini uygular (`“yanlış” → doğru`;
@@ -91,7 +68,8 @@ siler. **Tümünü uygula** bütün düzeltmeleri birlikte yapar. Not listesinde
 
 Üst satırdaki **Daha** altında:
 
-- **Panodan** ve **Dosyadan** dışarıdan not alır; numaralı her madde bir not olur.
+- **Panodan** ve **Dosyadan** dışarıdan not alır; numaralı her madde bir not olur. Aynı
+  dosyayı iki kez yüklemek notları ikilemez.
 - **Notlu PDF**, açık notları kenarında gösteren bir kopyadır (`oyun - notlu.pdf`).
 - **Notlu Word**'de açık notlar Word yorumu olarak repliklerin yanındadır (`oyun - notlu.docx`).
 

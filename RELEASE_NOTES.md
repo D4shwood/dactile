@@ -1,82 +1,61 @@
-The second beta of Dactile 0.3, Dactile with a window of its own: a play
-on a page, in the syntax of the tiyatro XeLaTeX class. Linux x86_64 only for
-now.
+Dactile 2.0: tiyatro oyunu yazmak için, baştan düşünülmüş hâliyle.
+*(English below.)*
 
-```sh
-chmod +x Dactile-*-x86_64.AppImage
-./Dactile-*-x86_64.AppImage
-```
+## Yenilikler
 
-On Arch, `dactile-bin` from the AUR. PDFs need XeLaTeX; spell checking needs
-a Turkish Hunspell dictionary.
+- **Oyun düz yazıdır.** Komut yok: `ADA: Kapıyı kim açık bıraktı?` yazarsın, sayfada da
+  dosyada da o durur. Boş sayfada neyin nereye geleceğini gri yazı söyler.
+- **Yeni dosya, `.dakt`.** Metin, notlar, pano, dağıtımlar ve baskı ayarları tek dosyada.
+  Eski `.tex` oyunlar da açılır; istersen çevrilir, eski dosyaya dokunulmaz.
+- **Yeni görünüm.** Tek satır sözcükten bir üst çizgi, kenarda adlar, uzunluğu kadar yer
+  tutan sahneler, gündüz ve gece. Yeni logo. Pencerenin düğmeleri de o çizgide, ayrı bir
+  başlık çubuğu yok.
+- **PDF kendi içinde.** Linux'ta F5 için artık XeLaTeX kurmak gerekmez.
+- **Paylaşma.** Bir Dactile sitesinde oyunu adla ya da linkle paylaş; birlikte, canlı yazın.
+- **Arşiv.** Oyun silinmez, arşive kalkar; oradan geri gelir ya da kalıcı silinir.
+- **Pano ve karakterler** yeniden çizildi: ipler, kendi notların, her karaktere bir sayfa.
+- **Üç dakikada öğren:** uygulamayı içinde yazarak öğreten kısa bir oyun.
+- **Tablet ve telefon** için yazı çubuğu; **Windows** uygulaması.
 
-## New since 0.3.0-beta.1
+## İndir
 
-- Home and back at the top left, where Save was: home goes to the start
-  screen, back closes what is open over the play, then the play. Save stays
-  in the ribbon and on Ctrl+S.
-- The PDF's lens no longer has the pointer in its middle: a faint cross
-  marks the spot instead.
-- Closing the window saves first, and one command that fails stops no other.
-- PDF builds wait their turn, and a play's old versions thin out with time
-  instead of going all at once.
-- A backup that goes badly says so on the start screen.
-- Dactile Web, the same interface in a browser, now lives in this
-  repository: accounts by invitation, and shared projects whose plays are
-  written live, in turns or together. See `docs/web.md`.
+| | |
+|---|---|
+| Linux | `Dactile-v2.0.0-x86_64.AppImage` (`chmod +x`, sonra aç) |
+| Windows | `Dactile-v2.0.0-kurulum.exe` ya da kurulumsuz `Dactile-v2.0.0-tasinabilir.zip` |
 
-## Two commands now
+## Bilmen gerekenler
 
-- `dactile` is Dactile.
-- `dactile-light` is Dactile Light, in a terminal, in its own archive.
-  If you installed a 0.2 beta, run `dactile uninstall` first, then
-  `./dactile-light install`. Your plays and settings stay.
+- Windows uygulaması şimdilik yalnızca bir Dactile sitesindeki oyunları açar. İmzasız
+  olduğu için Windows uyarır: **Ek bilgi › Yine de çalıştır**.
+- Oyuncu kopyaları, notlu kopyalar ve kitaplar hâlâ XeLaTeX ister. Kitaplar eski biçimdedir.
+- Yeni biçimde henüz kendi şablonunu kaydetmek, küçük büyük harf ve üst simge yok.
+- Bilgisayardaki oyunlarla sitedekiler henüz eşleşmiyor.
 
-## Dactile
+[Kılavuz](https://github.com/D4shwood/dactile/blob/main/docs/README.md)
 
-**Writing**
-- The play on a page you can zoom, without the macros in the way: chips for
-  speakers and directions, Enter for the answering speaker, Tab for the next.
-- A ribbon as in a word processor, with key tips on Alt and a search box.
-- Paper, sepia and night themes.
-- F4 folds the other scenes, F8 dims all but the block you are in.
+---
 
-**Beside the page**
-- The PDF, with a jump to a build error's line.
-- Notes from anyone, on the page and in a side panel.
-- A board where scenes and acts are dragged, in one undo.
+Dactile 2.0: for writing stage plays, thought out anew.
 
-**For the company**
-- F9, casting: actors for roles, a role's scenes, a table as CSV or PDF, and
-  rehearsal copies for each actor.
-- Memorize: a role's cues with the line hidden, its first letters on Space,
-  then all of it.
+- **A play is plain text.** No commands: you write `ADA: Who left the door open?`, and that
+  is what is on the page and in the file. On a blank page grey words say what goes where.
+- **A new file, `.dakt`.** Text, notes, board, castings and print settings in one. Old
+  `.tex` plays still open, and are converted if you like, with the old file left alone.
+- **A new look.** One line of words along the top, names in the margin, scenes as tall as
+  they are long, day and night. A new logo. The window's buttons are on that line too, with
+  no title bar over it.
+- **PDFs built in.** On Linux, F5 no longer needs XeLaTeX.
+- **Sharing.** On a Dactile site, share a play by name or by a link and write it together,
+  live.
+- **An archive.** Plays aren't deleted but put away, to come back or be erased for good.
+- **The board and the characters** drawn anew: threads, notes of your own, a page for each.
+- **Learn it in three minutes,** by writing inside a short play.
+- **A writing bar** for tablets and phones; an app for **Windows**.
 
-**Your plays**
-- Import from .docx, .odt, PDF, Markdown or text, with a preview first: fix
-  the names and aliases, merge two spellings of one person, say who is not
-  a character. A play in a book is found by itself: where people answer each
-  other, and in a PDF where page 1 follows Roman numerals. The cover, imprint,
-  contents and the author's life stay out of the play and the cast; choose
-  paragraphs with Shift, mark them as a part, or say where the play starts
-  and ends. Misread names are put right, those under the cast list go under
-  yours, and footnotes come with their lines.
-- Scanned books: the app reads a PDF from its page images with Tesseract, which
-  it carries with its models. A PDF with poor text can be read again the same
-  way.
-- A volume of several plays offers its plays one by one, directions in
-  italics are read as directions, and a premiere's actors stay out of the cast.
-- The class has `\digerkisiler` for those under the cast list and `\dipnot`
-  for footnotes; the cast panel and the ribbon write them.
-- New drafts, copies, renaming, the trash with an undo.
-- A play's settings: its pace, its dictionary, the play a draft came from.
+To know: on Windows it opens only the plays of a Dactile site for now, and isn't signed
+(**More info › Run anyway**). Actors' copies, copies with notes and books still need
+XeLaTeX, and books are in the old format. The new format has no templates of your own,
+small caps or superscript yet. Plays on the computer and on a site aren't kept in step yet.
 
-## Fixed since 0.2.0-beta.6
-
-- Import gave two people the same alias when their names began alike, in
-  Dactile Light too.
-
-## Not yet
-
-- The PDF with notes is greyed on Dactile's ribbon; Dactile Light makes it.
-- The role view (Shift+F8) is in Dactile Light only.
+[The guide](https://github.com/D4shwood/dactile/blob/main/docs/README.md)

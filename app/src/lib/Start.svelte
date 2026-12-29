@@ -431,7 +431,7 @@
 </script>
 
 <div class="start">
-  <header class="top">
+  <header class="top" data-tauri-drag-region="deep">
     <div class="logo"><Logo height={22} /></div>
     <nav aria-label="Dactile">
       {#each TOP.filter(([id]) => isHere(id) && (id !== "site" || linked || !local || section === "site")) as [id, t, e] (id)}
@@ -860,7 +860,7 @@
   }
   .top {
     align-items: stretch;
-    padding: 0 20px;
+    padding: 0 calc(20px + var(--window-buttons, 0px)) 0 20px;
     font-size: 15px;
     border-bottom: 1px solid var(--chrome-line);
   }
@@ -1129,7 +1129,7 @@
   @media (max-width: 720px) {
     .top {
       gap: 16px;
-      padding: 0 14px;
+      padding: 0 calc(14px + var(--window-buttons, 0px)) 0 14px;
       overflow-x: auto;
     }
     .top nav {
