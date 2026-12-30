@@ -165,6 +165,11 @@ struct Inner {
     gone: bool,
     /// Someone was cut off and may come back to where the play is.
     cut_off: bool,
+    /// How long the whole document is, at the most: measured, then each
+    /// update taken added whole (what it brings is no longer than it is).
+    size: usize,
+    /// When `size` was last measured.
+    sized: Instant,
 }
 
 pub struct Room {
@@ -336,7 +341,22 @@ impl Inner {
             written: text,
             gone: false,
             cut_off: false,
+            size: 0,
+            sized: Instant::now(),
         })
+        .map(|mut i: Inner| {
+            i.size = i.measured();
+            i
+        })
+    }
+
+    /// The whole document's length as Yjs writes it: every root, not the
+    /// play's text alone.
+    fn measured(&self) -> usize {
+        self.doc
+            .transact()
+            .encode_state_as_update_v1(&StateVector::default())
+            .len()
     }
 
     fn current(&self) -> String {
@@ -531,20 +551,24 @@ impl Room {
                 let Ok(update) = Update::decode_v1(&u) else {
                     return vec![];
                 };
-                // What would make the play too long is not taken: new text
-                // is no longer than the update that brings it. Deleting
-                // brings none and always is.
-                let grows = {
-                    let t = i.doc.transact();
-                    let (sv, has) = (t.state_vector(), i.text.len(&t) as usize);
-                    let new = update
-                        .state_vector_lower()
+                // What would make the document too long is not taken. Near
+                // the end, what brings nothing beyond what the room has (a
+                // deletion, a page come back with all it had) still is.
+                if i.size.saturating_add(u.len()) > LONGEST {
+                    // Measured again at most once a second: a page can't
+                    // keep the room measuring.
+                    if i.sized.elapsed() >= Duration::from_secs(1) {
+                        i.size = i.measured();
+                        i.sized = Instant::now();
+                    }
+                    let sv = i.doc.transact().state_vector();
+                    let beyond = update
+                        .insertions(true)
                         .iter()
-                        .any(|(c, from)| *from >= sv.get(c));
-                    new && has.saturating_add(u.len()) > LONGEST
-                };
-                if grows {
-                    return vec![said(REFUSED, json!({}))];
+                        .any(|(c, r)| r.iter().any(|r| r.end > sv.get(c)));
+                    if beyond && i.size.saturating_add(u.len()) > LONGEST {
+                        return vec![said(REFUSED, json!({}))];
+                    }
                 }
                 // What the play took from it: new text, and what was
                 // deleted (a deletion leaves the state vector as it was),
@@ -559,6 +583,7 @@ impl Room {
                     }
                     t.encode_update_v1()
                 };
+                i.size = i.size.saturating_add(u.len());
                 let was_saved = i.changed.is_none();
                 i.changed = Some(Instant::now());
                 drop(i);

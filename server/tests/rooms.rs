@@ -765,6 +765,34 @@ async fn no_page_swells_the_room() {
     assert!(b.refused);
     assert_eq!(a.now().len(), long);
 
+    // Sent from a little before what the room has, with the new text after
+    // it: what is beyond is counted, wherever the update starts.
+    let mut c = Page::open(&addr, &baran, &path, None).await;
+    c.listen(Duration::from_secs(2)).await;
+    assert_eq!(c.now().len(), long);
+    let bid = ClientID::new(b.doc.client_id().get());
+    let known = c.doc.transact().state_vector().get(&bid);
+    let sv = b.doc.transact().state_vector();
+    let from = |back: u32| {
+        let mut sv = sv.clone();
+        sv.set_min(bid, known - back);
+        sv
+    };
+    let u = b.doc.transact().encode_state_as_update_v1(&from(10));
+    b.refused = false;
+    b.send(Message::Sync(SyncMessage::Update(u))).await;
+    b.listen(Duration::from_secs(3)).await;
+    assert!(b.refused);
+    // What the room has already, sent again in bulk near the end, is taken:
+    // a page come back with all it had is not turned away.
+    let u = c.doc.transact().encode_state_as_update_v1(&from(2_500_000));
+    assert!(u.len() > 2_400_000);
+    c.send(Message::Sync(SyncMessage::Update(u))).await;
+    c.listen(Duration::from_secs(2)).await;
+    assert!(!c.refused);
+    a.listen(SHORT).await;
+    assert_eq!(a.now().len(), long);
+
     // Making it shorter always is: Ada deletes, and it goes.
     a.delete(0, 3_000_000).await;
     tokio::time::sleep(SHORT).await;
@@ -772,9 +800,25 @@ async fn no_page_swells_the_room() {
     a2.listen(SHORT).await;
     assert_eq!(a2.now().len(), long - 3_000_000);
 
+    // Written beside the play, under another name, it counts the same: the
+    // whole document is measured, not the play's text alone.
+    tokio::time::sleep(Duration::from_millis(1100)).await;
+    let mut d = Page::open(&addr, &baran, &path, None).await;
+    d.listen(Duration::from_secs(2)).await;
+    let other = d.doc.get_or_insert_text("x");
+    for k in 0..2 {
+        let before = d.doc.transact().state_vector();
+        other.insert(&mut d.doc.transact_mut(), 0, &block);
+        let u = d.doc.transact().encode_state_as_update_v1(&before);
+        d.send(Message::Sync(SyncMessage::Update(u))).await;
+        d.listen(Duration::from_secs(3)).await;
+        assert_eq!(d.refused, k == 1, "{k}");
+    }
+    assert_eq!(a2.now().len(), long - 3_000_000);
+
     // A page says it has a few editors, and little of each: more than that
     // reaches no one.
-    let me = b.doc.client_id().get();
+    let me = d.doc.client_id().get();
     let many = AwarenessUpdate {
         clients: (0..40u64)
             .map(|k| {
@@ -794,7 +838,7 @@ async fn no_page_swells_the_room() {
             .collect(),
     };
     a2.names.clear();
-    b.send(Message::Awareness(many)).await;
+    d.send(Message::Awareness(many)).await;
     a2.listen(SHORT).await;
     assert!(
         !a2.names.is_empty() && a2.names.len() <= 8,
@@ -809,6 +853,6 @@ async fn no_page_swells_the_room() {
     let mut b2 = Page::open(&addr, &baran, &path, None).await;
     b2.listen(SHORT).await;
     assert_eq!(b2.now().len(), long - 3_000_000);
-    drop((a, b, b2));
+    drop((a, b, b2, c, d));
     let _ = std::fs::remove_dir_all(&dir);
 }
