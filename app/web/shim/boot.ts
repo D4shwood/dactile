@@ -33,7 +33,7 @@ function askPassword(wrong = false) {
 
 /// The links mail brings: an invitation, a new password, an address; and
 /// the page a desktop opens to be linked. They open the door's page whether or not this browser is signed in.
-const DOOR = /^\/(davet|parola|giris|dogrula)(\/[0-9a-f]+)?$|^\/cihaz\/[A-Za-z0-9-]+$/;
+const DOOR = /^\/(davet|parola|giris|dogrula|kal)(\/[0-9a-f]+)?$|^\/cihaz\/[A-Za-z0-9-]+$/;
 
 /// A play's link, for whoever has it (web/link/).
 const LINK = /^\/p\/([0-9a-f]+)$/;

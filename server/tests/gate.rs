@@ -202,9 +202,13 @@ async fn each_person_has_a_dactile_of_their_own() {
     let (s, _, _) = send(&app, post("/api/people/ada/remove", &ada, json!({}))).await;
     assert_eq!(s, StatusCode::BAD_REQUEST);
     assert!(people::find(&home, "ada").unwrap().owner());
-    // Taken off on the site, Ceren is out at once.
+    // Taken off on the site, Ceren has thirty days to take her plays
+    // (tests/leave.rs); taken off with no wait, she is out at once.
     let (s, _, _) = send(&app, post("/api/people/ceren/remove", &ada, json!({}))).await;
     assert_eq!(s, StatusCode::OK);
+    let (s, _, _) = send(&app, get("/api/me", &ceren)).await;
+    assert_eq!(s, StatusCode::OK);
+    dactile_server::leave::send_off(&home, "ceren", 0).unwrap();
     let (s, _, _) = send(&app, get("/api/me", &ceren)).await;
     assert_eq!(s, StatusCode::UNAUTHORIZED);
 

@@ -20,7 +20,7 @@ use crate::mail::{self, Mail};
 use crate::people::{self, Account, Errand, Person};
 use crate::projects::{self, Mode, Role};
 use crate::room::{self, Rooms};
-use crate::{COOKIE, GATE, address, fail, links, session, share};
+use crate::{COOKIE, GATE, address, fail, leave, links, session, share};
 use axum::body::Body;
 use axum::extract::{Path as Url, Request, State};
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, Uri, header};
@@ -169,6 +169,10 @@ impl Gate {
             }
             running.remove(id);
         }
+        // Someone erased a moment ago gets no new folder.
+        let person = people::find(&self.home, id)
+            .filter(|p| !p.over())
+            .ok_or_else(|| format!("{id} is not on the list"))?;
         let folder = people::folder(&self.home, id);
         std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
         // A port nobody has: asked for, looked at, given back.
@@ -178,9 +182,7 @@ impl Gate {
             .port();
         let word = door::random().map_err(|e| e.to_string())?;
         let reach = serde_json::to_string(&projects::reach(&self.home, id)).unwrap_or_default();
-        let person = people::find(&self.home, id);
-        let by_link = person.as_ref().is_some_and(|p| p.by_link);
-        let who = person.map(|p| p.name).unwrap_or_default();
+        let (by_link, who) = (person.by_link, person.name);
         let mut c = if self.boxed {
             self.in_box(&folder, id)?
         } else {
@@ -271,6 +273,73 @@ impl Gate {
         });
     }
 
+    /// Tells those whose account ends soon, and erases those whose time is
+    /// up (`leave.rs`).
+    pub async fn see_off(&self) {
+        for p in leave::near(&self.home) {
+            self.tell_leaving(&p).await;
+        }
+        for p in people::list(&self.home).into_iter().filter(Person::over) {
+            self.door.sign_out_all(&p.id);
+            // What the rooms have goes to the disk: others keep their plays.
+            self.rooms.save_for(&p.id);
+            let done = {
+                // Held to the end: no server of theirs starts meanwhile.
+                let mut running = self.running.lock().await;
+                if let Some(t) = running.remove(&p.id) {
+                    t.stop();
+                }
+                let (home, id) = (self.home.clone(), p.id.clone());
+                tokio::task::spawn_blocking(move || leave::erase(&home, &id)).await
+            };
+            let (went, stayed) = match done {
+                Ok(Ok(all)) => all,
+                Ok(Err(e)) => {
+                    eprintln!("{} not erased: {e}", p.id);
+                    continue;
+                }
+                Err(e) => {
+                    eprintln!("{} not erased: {e}", p.id);
+                    continue;
+                }
+            };
+            self.rooms.check_gone();
+            for q in &went {
+                let _one = links::one_at_a_time();
+                if let Err(e) = links::forget(&self.home, &q.id) {
+                    eprintln!("{}: {e}", q.id);
+                }
+            }
+            let others: Vec<String> = went
+                .iter()
+                .chain(&stayed)
+                .flat_map(|q| q.members.keys().cloned())
+                .collect();
+            self.restart(&others).await;
+            for q in went.iter().chain(&stayed) {
+                self.rooms.project_changed(&q.id, None);
+            }
+            self.rooms.people_changed();
+            if p.checked {
+                send(self, &p.mail, mail::say::left(&p.name)).await;
+            }
+        }
+    }
+
+    /// A mail to someone whose account is to be erased, if their address is
+    /// known to be theirs.
+    async fn tell_leaving(&self, p: &Person) {
+        if let Some(l) = p.leaving.as_ref().filter(|_| p.checked) {
+            // Who asked for it themselves stops it by the mail too.
+            let stay = (!l.sent)
+                .then(|| leave::way_to_stay(&self.home, p).ok())
+                .flatten()
+                .map(|code| link(self, &format!("/kal/{code}")));
+            let words = mail::say::leaving(&p.name, &day(l.ends), stay.as_deref(), &self.site);
+            send(self, &p.mail, words).await;
+        }
+    }
+
     /// Stops `who`'s servers, for them to start again with what changed:
     /// the projects they reach, their name.
     pub async fn restart(&self, who: &[String]) {
@@ -322,11 +391,15 @@ pub fn router(gate: Shared, web: Option<PathBuf>) -> Router {
         .route("/hesap/parola", post(account_password))
         .route("/hesap/eposta", post(account_mail))
         .route("/hesap/cik", post(account_out))
+        .route("/hesap/indir", get(account_take))
+        .route("/hesap/sil", post(account_leave))
+        .route("/hesap/kal", post(account_stay))
         .route("/people", get(people_list))
         .route("/people/davet", post(person_invite))
         .route("/people/davet/geri", post(person_uninvite))
         .route("/people/{id}/reset", post(person_reset))
         .route("/people/{id}/remove", post(person_remove))
+        .route("/people/{id}/keep", post(person_keep))
         .route("/projects", get(project_list).post(project_create))
         .route("/projects/people", get(project_people))
         .route("/projects/{id}/member", post(project_member))
@@ -356,6 +429,7 @@ pub fn router(gate: Shared, web: Option<PathBuf>) -> Router {
         .route("/parola", post(forgot))
         .route("/parola/{code}", get(reset_page).post(reset))
         .route("/dogrula/{code}", post(check))
+        .route("/kal/{code}", post(stay_by_mail))
         .route("/cihaz", post(link_start))
         .route("/cihaz/{poll}", get(link_wait))
         .route("/oda/bilet/{ticket}", get(room_by_ticket))
@@ -399,7 +473,8 @@ async fn newest(mut r: Response) -> Response {
 async fn guard(State(g): State<Shared>, mut req: Request, next: Next) -> Response {
     let person = session(req.headers())
         .and_then(|t| g.door.who(&t))
-        .and_then(|id| people::find(&g.home, &id));
+        .and_then(|id| people::find(&g.home, &id))
+        .filter(|p| !p.over());
     let Some(person) = person else {
         return fail(StatusCode::UNAUTHORIZED, "signed out");
     };
@@ -977,6 +1052,28 @@ async fn check(State(g): State<Shared>, headers: HeaderMap, Url(code): Url<Strin
     }
 }
 
+/// The account not erased after all, by the link in the mail about it.
+async fn stay_by_mail(
+    State(g): State<Shared>,
+    headers: HeaderMap,
+    Url(code): Url<String>,
+) -> Response {
+    if !own_page(&headers) {
+        return not_from_here();
+    }
+    let from = address(&headers);
+    if g.door.waiting(&from) {
+        return too_many();
+    }
+    match leave::stay_by(&g.home, &code) {
+        Ok(p) => Json(json!({ "name": p.name })).into_response(),
+        Err(why) => {
+            g.door.wrong(&from);
+            fail(StatusCode::NOT_FOUND, why)
+        }
+    }
+}
+
 /// A lasting way in (`people::key`): on the trial site alone, where it
 /// spares typing a password. Elsewhere there is no such page.
 async fn key_in(State(g): State<Shared>, headers: HeaderMap, Url(code): Url<String>) -> Response {
@@ -1014,7 +1111,139 @@ async fn account(State(g): State<Shared>, Extension(p): Extension<Person>) -> Js
         "password": people::has_password(&g.home, &p.id),
         "google": g.google.is_some(),
         "sends": g.mail.is_some(),
+        "took": p.took_all(),
+        "leaves": p.leaving.as_ref().map(|l| l.ends),
+        "sent": p.leaving.as_ref().is_some_and(|l| l.sent),
+        // What others go on writing after them.
+        "stays": leave::split(&g.home, &p.id).1.into_iter().map(|q| q.name).collect::<Vec<_>>(),
     }))
+}
+
+/// A day in words, for a mail: "29 Ocak 2027".
+fn day(secs: u64) -> String {
+    const MONTHS: [&str; 12] = [
+        "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim",
+        "Kasım", "Aralık",
+    ];
+    // Days since 1970 to a date (Hinnant's civil_from_days). In Turkey it is
+    // three hours later.
+    let z = (secs + 3 * 3600) / people::DAYS + 719_468;
+    let of_era = z % 146_097;
+    let year = (of_era - of_era / 1460 + of_era / 36_524 - of_era / 146_096) / 365;
+    let of_year = of_era - (365 * year + year / 4 - year / 100);
+    let m = (5 * of_year + 2) / 153;
+    let d = of_year - (153 * m + 2) / 5 + 1;
+    let month = if m < 10 { m + 3 } else { m - 9 };
+    let year = year + z / 146_097 * 400 + u64::from(month <= 2);
+    format!("{d} {} {year}", MONTHS[month as usize - 1])
+}
+
+/// All their plays in one file, for them to keep. It counts as taken only
+/// once the last of it is on its way.
+async fn account_take(State(g): State<Shared>, Extension(p): Extension<Person>) -> Response {
+    // One at a time: each is as big as all their plays.
+    static ONE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    g.rooms.save_for(&p.id);
+    let made = {
+        let _one = ONE.lock().await;
+        let (home, id) = (g.home.clone(), p.id.clone());
+        tokio::task::spawn_blocking(move || {
+            let file = leave::pack(&home, &id)?;
+            let long = file.metadata()?.len();
+            anyhow::Ok((file, long))
+        })
+        .await
+    };
+    let (file, long) = match made {
+        Ok(Ok(made)) => made,
+        Ok(Err(e)) => return fail(StatusCode::INTERNAL_SERVER_ERROR, format!("{e:#}")),
+        Err(e) => return fail(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    };
+    let name = format!("Dactile-{}.zip", p.id);
+    let file = tokio::fs::File::from_std(file);
+    let parts = futures_util::stream::try_unfold((file, long), move |(mut file, left)| {
+        let (g, id) = (g.clone(), p.id.clone());
+        async move {
+            use tokio::io::AsyncReadExt;
+            if left == 0 {
+                return Ok::<_, std::io::Error>(None);
+            }
+            let mut part = vec![0; 64 * 1024];
+            let n = file.read(&mut part).await?;
+            if n == 0 {
+                return Err(std::io::ErrorKind::UnexpectedEof.into());
+            }
+            part.truncate(n);
+            let left = left.saturating_sub(n as u64);
+            if left == 0
+                && let Err(e) = leave::took(&g.home, &id)
+            {
+                eprintln!("{id}: {e}");
+            }
+            Ok(Some((part, (file, left))))
+        }
+    });
+    (
+        [
+            (header::CONTENT_TYPE, "application/zip".to_string()),
+            (header::CONTENT_LENGTH, long.to_string()),
+            (
+                header::CONTENT_DISPOSITION,
+                format!("attachment; filename=\"{name}\""),
+            ),
+            (header::CACHE_CONTROL, "no-store".to_string()),
+        ],
+        Body::from_stream(parts),
+    )
+        .into_response()
+}
+
+#[derive(serde::Deserialize)]
+struct Leave {
+    #[serde(default)]
+    password: String,
+}
+
+/// The account to be erased, thirty days from now: with their password, and
+/// a copy of their plays taken.
+async fn account_leave(
+    State(g): State<Shared>,
+    Extension(p): Extension<Person>,
+    Json(a): Json<Leave>,
+) -> Response {
+    let account = format!("@{}", p.id);
+    if g.door.waiting(&account) {
+        return too_many();
+    }
+    let (home, id) = (g.home.clone(), p.id.clone());
+    let right = tokio::task::spawn_blocking(move || {
+        !people::has_password(&home, &id)
+            || people::check_password(&home, &id, &a.password).is_some()
+    })
+    .await
+    .unwrap_or(false);
+    if !right {
+        g.door.wrong(&account);
+        return fail(
+            StatusCode::BAD_REQUEST,
+            l("Parolan yanlış.", "Your password is wrong."),
+        );
+    }
+    match leave::ask(&g.home, &p.id) {
+        Ok(p) => {
+            g.tell_leaving(&p).await;
+            Json(json!({ "leaves": p.leaving.map(|l| l.ends) })).into_response()
+        }
+        Err(why) => fail(StatusCode::BAD_REQUEST, why),
+    }
+}
+
+/// They changed their mind.
+async fn account_stay(State(g): State<Shared>, Extension(p): Extension<Person>) -> Response {
+    match leave::stay(&g.home, &p.id, false) {
+        Ok(_) => Json(json!(true)).into_response(),
+        Err(why) => fail(StatusCode::BAD_REQUEST, why),
+    }
 }
 
 #[derive(serde::Deserialize)]
@@ -1150,7 +1379,7 @@ async fn people_list(State(g): State<Shared>, Extension(me): Extension<Person>) 
             json!({
                 "id": p.id, "name": p.name, "role": p.role, "mail": p.mail,
                 "checked": p.checked, "password": people::has_password(&g.home, &p.id),
-                "by_link": p.by_link,
+                "by_link": p.by_link, "leaves": p.leaving.as_ref().map(|l| l.ends),
             })
         })
         .collect();
@@ -1218,6 +1447,7 @@ async fn person_reset(
     }
 }
 
+/// Off the list, thirty days from now: they can take their plays until then.
 async fn person_remove(
     State(g): State<Shared>,
     Extension(me): Extension<Person>,
@@ -1226,23 +1456,26 @@ async fn person_remove(
     if let Some(no) = not_the_owner(&me) {
         return no;
     }
-    if id == me.id {
-        return fail(
-            StatusCode::BAD_REQUEST,
-            l(
-                "Kendini listeden çıkaramazsın.",
-                "You can't take yourself off the list.",
-            ),
-        );
-    }
-    match people::remove(&g.home, &id).and_then(|()| projects::forget(&g.home, &id)) {
-        Ok(()) => {
-            // Out at once, wherever they are signed in.
-            g.door.sign_out_all(&id);
-            g.rest().await;
-            g.rooms.people_changed();
+    match leave::send_off(&g.home, &id, leave::WAIT) {
+        Ok(p) => {
+            g.tell_leaving(&p).await;
             Json(json!(true)).into_response()
         }
+        Err(e) => fail(StatusCode::BAD_REQUEST, e),
+    }
+}
+
+/// Someone on their way off stays.
+async fn person_keep(
+    State(g): State<Shared>,
+    Extension(me): Extension<Person>,
+    Url(id): Url<String>,
+) -> Response {
+    if let Some(no) = not_the_owner(&me) {
+        return no;
+    }
+    match leave::stay(&g.home, &id, true) {
+        Ok(_) => Json(json!(true)).into_response(),
         Err(e) => fail(StatusCode::BAD_REQUEST, e),
     }
 }

@@ -35,13 +35,15 @@
 //!     dactile-gate try-mail ada@example.com
 //!                                         a mail to see that mail is sent
 //!     dactile-gate people
-//!     dactile-gate remove ada             off the list; their plays stay
+//!     dactile-gate remove ada [--now]     erased with their plays, thirty days
+//!                                         from now; `--now`: out at once, and
+//!                                         erased within a minute
 //!     dactile-gate move-in /other/data [--look]
 //!                                         another site's people and plays
 //!                                         into this one, neither running;
 //!                                         `--look` only says what would come
 
-use dactile_server::{gate, people};
+use dactile_server::{gate, leave, people};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -130,9 +132,16 @@ fn main() -> anyhow::Result<()> {
             }
             Ok(())
         }
-        ["remove", id] => {
-            said(people::remove(&home()?, id))?;
-            println!("{id} is off the list. Their plays stay in people/{id}.");
+        ["remove", id] | ["remove", id, "--now"] => {
+            let wait = if words.len() == 3 { 0 } else { leave::WAIT };
+            leave::send_off(&home()?, id, wait).map_err(|e| anyhow::anyhow!(e))?;
+            if wait == 0 {
+                println!("{id} is out. The site erases them and their plays within a minute.");
+            } else {
+                println!(
+                    "{id} and their plays are erased in 30 days; they can come in until then."
+                );
+            }
             Ok(())
         }
         ["move-in", from] | ["move-in", from, "--look"] => {
@@ -150,7 +159,7 @@ fn main() -> anyhow::Result<()> {
             Ok(())
         }
         _ => anyhow::bail!(
-            "dactile-gate [add <id> <name> [--owner] [--mail <address>] | reset <id> [days] | key <id> | invite-mail <address> [name] | try-mail <address> | people | remove <id> | move-in <folder> [--look]]"
+            "dactile-gate [add <id> <name> [--owner] [--mail <address>] | reset <id> [days] | key <id> | invite-mail <address> [name] | try-mail <address> | people | remove <id> [--now] | move-in <folder> [--look]]"
         ),
     }
 }
@@ -202,6 +211,7 @@ fn serve() -> anyhow::Result<()> {
         tokio::spawn(async move {
             loop {
                 tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+                resting.see_off().await;
                 resting.rest().await;
             }
         });

@@ -105,6 +105,51 @@
       );
     });
 
+  const day = (secs: number) =>
+    new Date(secs * 1000).toLocaleDateString(tr ? "tr-TR" : "en-GB", { day: "numeric", month: "long", year: "numeric" });
+
+  /// Closing the account: its form is open, and a copy is on its way.
+  let leaving = $state(false);
+  let taking = $state(false);
+  let secret = $state("");
+
+  /// All their plays in one file. The browser saves it; the site says when
+  /// the whole of it went.
+  function take() {
+    const a = document.createElement("a");
+    a.href = "/api/hesap/indir";
+    a.download = "";
+    document.body.append(a);
+    a.click();
+    a.remove();
+    if (me?.took || taking) return;
+    taking = true;
+    const look = setInterval(async () => {
+      const now = await api.account().catch(() => null);
+      if (now?.took) me = now;
+      if (now?.took || !leaving) {
+        clearInterval(look);
+        taking = false;
+      }
+    }, 1500);
+  }
+
+  const leave = () =>
+    act("leave", async () => {
+      await api.accountLeave(secret);
+      secret = "";
+      leaving = false;
+      await load();
+      return "";
+    });
+
+  const stay = () =>
+    act("leave", async () => {
+      await api.accountStay();
+      await load();
+      return l("Hesabın kalıyor.", "Your account stays.");
+    });
+
   async function outEverywhere(e: MouseEvent) {
     const yes = await ask({
       title: l("Bütün cihazlardan çıkılsın mı?", "Sign out everywhere?"),
@@ -205,6 +250,58 @@
     <p class="out">
       <button onclick={outEverywhere}>{l("Bütün cihazlardan çık", "Sign out everywhere")}</button>
     </p>
+
+    <h3 class="ui-eyebrow">{l("Oyunların ve hesabın", "Your plays and account")}</h3>
+    {#if me.leaves}
+      <p class="leave warn">
+        {me.sent
+          ? l(`Site sahibi hesabını kapatıyor: ${day(me.leaves)} günü oyunlarınla birlikte silinecek.`, `The site's owner is closing your account: it is erased with your plays on ${day(me.leaves)}.`)
+          : l(`Hesabın ${day(me.leaves)} günü oyunlarınla birlikte silinecek.`, `Your account is erased with your plays on ${day(me.leaves)}.`)}
+      </p>
+    {/if}
+    <p class="out row">
+      <button onclick={take}>{l("Bütün oyunlarını indir", "Download all your plays")}</button>
+      {#if me.leaves && !me.sent}
+        <button class="primary" onclick={stay}>{l("Silmekten vazgeç", "Keep my account")}</button>
+      {:else if !me.leaves && me.role !== "owner" && !leaving}
+        <button onclick={() => (leaving = true)}>{l("Hesabını sil…", "Erase your account…")}</button>
+      {/if}
+    </p>
+    {#if leaving && !me.leaves}
+      <p class="leave">
+        {l(
+          "Hesabın 30 gün sonra bütün oyunların, notların ve eski sürümleriyle silinir. O güne kadar her şey yerinde durur ve vazgeçebilirsin.",
+          "Your account is erased in 30 days, with all your plays, notes and earlier versions. Until then everything stays, and you can change your mind.",
+        )}
+        {#if me.stays.length}
+          {l("Başkalarıyla birlikte yazdıkların onlarda kalır:", "What you write with others stays with them:")} {me.stays.join(", ")}.
+        {/if}
+      </p>
+      {#if me.took}
+        <form
+          onsubmit={(e) => {
+            e.preventDefault();
+            void leave();
+          }}
+        >
+          {#if me.password}
+            <label
+              >{l("Parolan", "Your password")}
+              <input bind:value={secret} type="password" autocomplete="current-password" required /></label
+            >
+          {/if}
+          <button class="ui-btn danger">{l("Hesabımı 30 gün sonra sil", "Erase my account in 30 days")}</button>
+          <button type="button" onclick={() => (leaving = false)}>{l("Vazgeç", "Cancel")}</button>
+        </form>
+      {:else}
+        <p class="leave" role="status">
+          {taking
+            ? l("Oyunların iniyor…", "Your plays are downloading…")
+            : l("Önce bütün oyunlarını indir; silme ondan sonra açılır.", "Download all your plays first; erasing opens after that.")}
+        </p>
+      {/if}
+    {/if}
+    {#if said?.where === "leave" && said.what}<p class={["said", { error: said.bad }]}>{said.what}</p>{/if}
   </div>
 {:else if said}
   <p class="error">{said.what}</p>
@@ -252,6 +349,16 @@
   }
   .out {
     margin-top: 18px;
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 0;
+  }
+  .leave {
+    max-width: 60ch;
+    margin: 0 0 12px;
   }
   h3 {
     margin: 22px 0 8px;

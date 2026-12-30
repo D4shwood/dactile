@@ -215,6 +215,41 @@ pub mod say {
         )
     }
 
+    /// The account is to be erased on `day`: they asked, or the owner did.
+    pub fn leaving(name: &str, day: &str, stay: Option<&str>, site: &str) -> (String, String) {
+        let (what, stop) = match stay {
+            None => (
+                format!(
+                    "Site sahibi Dactile hesabını kapatıyor. Hesabın ve oyunların {day} günü silinecek."
+                ),
+                "Bir yanlışlık olduğunu düşünüyorsan site sahibine yaz.".to_string(),
+            ),
+            Some(link) => (
+                format!(
+                    "Dactile hesabını silmek istedin. Hesabın ve oyunların {day} günü silinecek."
+                ),
+                format!(
+                    "Vazgeçersen o güne kadar bu bağlantıyı açman yeter:\n{link}\n\nBunu sen istemediysen bağlantıyı aç, sonra parolanı değiştir."
+                ),
+            ),
+        };
+        (
+            "Dactile: hesabın silinecek".to_string(),
+            format!(
+                "Merhaba {name},\n\n{what} O zamana kadar oyunların yerinde durur; hepsini yine indirebilirsin:\n{site}\n\n{stop}\n\nDactile"
+            ),
+        )
+    }
+
+    pub fn left(name: &str) -> (String, String) {
+        (
+            "Dactile: hesabın silindi".to_string(),
+            format!(
+                "Merhaba {name},\n\nDactile hesabın ve oyunların siteden silindi. Başkalarıyla birlikte yazdığın oyunlar onlarda kaldı. Şifreli yedeklerde bir kopya bir süre daha kalabilir.\n\nDactile"
+            ),
+        )
+    }
+
     pub fn check(name: &str, link: &str) -> (String, String) {
         (
             "Dactile: e-posta adresini doğrula".to_string(),

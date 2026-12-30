@@ -90,11 +90,14 @@ const DESKTOP = new Set([
   "person_uninvite",
   "person_reset",
   "person_remove",
+  "person_keep",
   "account",
   "account_name",
   "account_password",
   "account_mail",
   "account_out",
+  "account_leave",
+  "account_stay",
   "devices",
   "device_off",
   "projects",
@@ -254,6 +257,8 @@ export interface Person {
   checked: boolean;
   /// They opened the account themselves, from a play's link.
   by_link?: boolean;
+  /// The second the account is erased, if it is to be.
+  leaves?: number | null;
   /// Whether they have a password (or come in with Google alone).
   password: boolean;
 }
@@ -279,6 +284,12 @@ export interface Account extends Person {
   /// Whether the site has Google sign-in, and sends mail.
   google: boolean;
   sends: boolean;
+  /// They took a copy of all their plays within the day.
+  took: boolean;
+  /// The site's owner is closing the account.
+  sent: boolean;
+  /// The plays and projects others go on writing after them.
+  stays: string[];
 }
 
 export const api = {
@@ -294,6 +305,7 @@ export const api = {
   /// A link for them to set a new password: its path on the site.
   personReset: (id: string) => invoke<{ path: string; days: number }>("person_reset", { id }),
   personRemove: (id: string) => invoke<void>("person_remove", { id }),
+  personKeep: (id: string) => invoke<void>("person_keep", { id }),
   account: () => invoke<Account>("account"),
   accountName: (name: string) => invoke<{ name: string }>("account_name", { name }),
   accountPassword: (old: string, fresh: string) => invoke<void>("account_password", { old, new: fresh }),
@@ -301,6 +313,9 @@ export const api = {
   accountMail: (mail: string) => invoke<void>("account_mail", { mail }),
   /// Out on every device, this one too.
   accountOut: () => invoke<void>("account_out"),
+  /// The account to be erased in thirty days, their plays with it.
+  accountLeave: (password: string) => invoke<void>("account_leave", { password }),
+  accountStay: () => invoke<void>("account_stay"),
   /// The desktops linked to the account.
   devices: () => invoke<LinkedDevice[]>("devices"),
   deviceOff: (id: string) => invoke<void>("device_off", { id }),

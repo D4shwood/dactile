@@ -16,12 +16,13 @@
   const davet = code("davet");
   const parola = code("parola") || code("giris");
   const dogrula = code("dogrula");
+  const kal = code("kal");
   /// A desktop asking to be linked: the code it shows.
   const cihaz = path.match(/^\/cihaz\/([A-Za-z0-9-]{4,16})$/)?.[1] ?? "";
-  type Screen = "giris" | "davet" | "kayit" | "unuttum" | "parola" | "dogrula" | "cihaz";
+  type Screen = "giris" | "davet" | "kayit" | "unuttum" | "parola" | "dogrula" | "kal" | "cihaz";
   const at = (to: string): Screen => (to === "/parola" ? "unuttum" : to === "/kayit" ? "kayit" : "giris");
   let screen = $state<Screen>(
-    cihaz ? "cihaz" : davet ? "davet" : parola ? "parola" : dogrula ? "dogrula" : at(path),
+    cihaz ? "cihaz" : davet ? "davet" : parola ? "parola" : dogrula ? "dogrula" : kal ? "kal" : at(path),
   );
 
   let error = $state("");
@@ -122,6 +123,15 @@
 
   // An address.
   let checkedMail = $state("");
+
+  // An account not erased after all. Asked with a button: a mail program that
+  // opens every link would undo what they meant.
+  let stayed = $state(false);
+  const stay = () =>
+    act(async () => {
+      await ask(`/api/kal/${kal}`, {});
+      stayed = true;
+    });
 
   // A desktop to link.
   let desk = $state<{ name: string; code: string } | null>(null);
@@ -362,6 +372,17 @@
         <a class="button primary" href="/">Dactile'a git</a>
       {:else}
         <p class="muted">Doğrulanıyor…</p>
+      {/if}
+    {:else if screen === "kal"}
+      {#if stayed}
+        <h1>Hesabın duruyor</h1>
+        <p>Silme durduruldu; oyunların yerinde.</p>
+        <a class="button primary" href="/">Dactile'a git</a>
+      {:else}
+        <h1>Hesabın kalsın mı?</h1>
+        <p class="lead">Hesabın silinmek üzere. Vazgeçersen hesabın da oyunların da olduğu gibi kalır.</p>
+        {#if error}<p class="error" role="alert">{error}</p>{/if}
+        <button class="primary" disabled={busy} onclick={stay}>Silmekten vazgeç</button>
       {/if}
     {/if}
   </section>

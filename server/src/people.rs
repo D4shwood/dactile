@@ -43,6 +43,16 @@ pub struct Person {
     /// up: no one invited them by name.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub by_link: bool,
+    /// When they last took a copy of all their plays (`leave.rs`).
+    #[serde(default, skip_serializing_if = "zero")]
+    pub took: u64,
+    /// The account is to be erased.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub leaving: Option<crate::leave::Leaving>,
+}
+
+fn zero(n: &u64) -> bool {
+    *n == 0
 }
 
 impl Person {
@@ -75,6 +85,8 @@ pub enum Errand {
     /// A way in as `id` that lasts and works again and again: the trial
     /// site's alone (gate.rs), so as not to type a password there.
     Anahtar { id: String },
+    /// `id`, on their way off the site by their own wish, stays (`leave.rs`).
+    Kal { id: String },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -195,6 +207,8 @@ pub fn list(home: &Path) -> Vec<Person> {
                 checked: !mail.is_empty(),
                 mail,
                 by_link: false,
+                took: 0,
+                leaving: None,
             })
         })
         .collect()
@@ -280,7 +294,9 @@ pub fn add(
         },
         mail,
         checked,
-        by_link: had.is_some_and(|p| p.by_link),
+        by_link: had.as_ref().is_some_and(|p| p.by_link),
+        took: had.as_ref().map_or(0, |p| p.took),
+        leaving: had.and_then(|p| p.leaving),
     };
     match people.iter_mut().find(|p| p.id == id) {
         Some(p) => *p = person,
@@ -295,19 +311,31 @@ pub fn rename(home: &Path, id: &str, name: &str) -> Result<Person, String> {
     if name.is_empty() {
         return Err(lang("Ad boş olamaz.", "The name can't be empty."));
     }
+    change(home, id, |p| {
+        p.name = name;
+        Ok(())
+    })
+}
+
+/// `id`'s place on the list changed with `f`, unless it says no.
+pub(crate) fn change(
+    home: &Path,
+    id: &str,
+    f: impl FnOnce(&mut Person) -> Result<(), String>,
+) -> Result<Person, String> {
     let mut people = list(home);
     let p = people
         .iter_mut()
         .find(|p| p.id == id)
-        .ok_or("no such person")?;
-    p.name = name;
+        .ok_or_else(|| format!("{id} is not on the list"))?;
+    f(p)?;
     let p = p.clone();
     keep(home, &people)?;
     Ok(p)
 }
 
-/// Off the list, with their password and their codes. What they wrote stays
-/// in their folder.
+/// Off the list, with their password and their codes; what they wrote is
+/// erased before this (`leave::erase`).
 pub fn remove(home: &Path, id: &str) -> Result<(), String> {
     let mut people = list(home);
     let before = people.len();
@@ -322,7 +350,8 @@ pub fn remove(home: &Path, id: &str) -> Result<(), String> {
         .filter(|c| match &c.errand {
             Errand::Parola { id: who }
             | Errand::Dogrula { id: who, .. }
-            | Errand::Anahtar { id: who } => who != id,
+            | Errand::Anahtar { id: who }
+            | Errand::Kal { id: who } => who != id,
             Errand::Davet { .. } => true,
         })
         .collect();
@@ -475,7 +504,7 @@ fn codes_alone() -> std::sync::MutexGuard<'static, ()> {
 
 /// A code for `errand`, good once for `secs`. A code for the same thing
 /// made before goes: only the newest works.
-fn make(home: &Path, errand: Errand, secs: u64) -> Result<String, String> {
+pub(crate) fn make(home: &Path, errand: Errand, secs: u64) -> Result<String, String> {
     let code = crate::door::code().map_err(|e| e.to_string())?;
     let _one = codes_alone();
     let mut all = codes(home);
@@ -499,7 +528,7 @@ pub fn peek(home: &Path, code: &str) -> Option<Errand> {
 }
 
 /// Uses `code` up, if it works and `fits` its errand.
-fn take(home: &Path, code: &str, fits: impl Fn(&Errand) -> bool) -> Option<Errand> {
+pub(crate) fn take(home: &Path, code: &str, fits: impl Fn(&Errand) -> bool) -> Option<Errand> {
     let _one = codes_alone();
     let mut all = codes(home);
     let at = all
@@ -703,6 +732,8 @@ fn open_account(
         mail,
         checked,
         by_link: own,
+        took: 0,
+        leaving: None,
     };
     people.push(person.clone());
     keep(home, &people)?;

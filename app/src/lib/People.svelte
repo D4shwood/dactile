@@ -59,8 +59,11 @@
   async function remove(id: string, e: MouseEvent) {
     const who = all?.people.find((p) => p.id === id)?.name || id;
     const yes = await ask({
-      title: l(`${who} listeden çıkarılsın mı?`, `Remove ${who} from the list?`),
-      detail: l("Oyunları yerinde kalır.", "Their plays stay."),
+      title: l(`${who} siteden çıkarılsın mı?`, `Take ${who} off the site?`),
+      detail: l(
+        "Hesabı ve oyunları 30 gün sonra silinir. O güne kadar girip oyunlarını indirebilir; sen de vazgeçebilirsin.",
+        "Their account and plays are erased in 30 days. Until then they can come in and download their plays, and you can change your mind.",
+      ),
       yes: l("Çıkar", "Remove"),
       no: l("Vazgeç", "Cancel"),
       danger: true,
@@ -72,6 +75,8 @@
       if (link?.key === id) link = null;
     });
   }
+
+  const keep = (id: string) => act(() => api.personKeep(id));
 
   async function copy() {
     if (!link) return;
@@ -121,10 +126,13 @@
             <td class="muted">
               {p.role === "owner" ? l("sahip", "owner") : ""}
               {#if !p.password}{l("parolasız", "no password")}{/if}
+              {#if p.leaves}<span class="warn">{l(`${day(p.leaves)} günü silinecek`, `erased on ${day(p.leaves)}`)}</span>{/if}
             </td>
             <td class="does">
               <button onclick={() => reset(p.id)}>{l("Parola bağlantısı", "Password link")}</button>
-              {#if p.role !== "owner"}
+              {#if p.leaves}
+                <button onclick={() => keep(p.id)}>{l("Kalsın", "Keep")}</button>
+              {:else if p.role !== "owner"}
                 <button onclick={(e) => remove(p.id, e)}>{l("Çıkar", "Remove")}</button>
               {/if}
             </td>

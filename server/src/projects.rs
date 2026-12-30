@@ -409,21 +409,17 @@ pub fn leave(home: &Path, id: &str, who: &str) -> Result<Project, String> {
     Ok(p)
 }
 
-/// Someone taken off the site is taken out of every project too. A project
-/// left with no admin gets the site's owner as its admin: its plays stay
-/// someone's.
-pub fn forget(home: &Path, who: &str) -> Result<(), String> {
-    let owner = people::list(home)
-        .into_iter()
-        .find(|p| p.role == "owner" && p.id != who)
-        .map(|p| p.id);
+/// `who` out of every project, and the projects in `go` off the list. One
+/// left with no admin gets the first of those who write in it as its admin.
+pub fn without(home: &Path, who: &str, go: &[Project]) -> Result<(), String> {
     let mut all = list(home);
+    all.retain(|p| !go.iter().any(|g| g.id == p.id));
     for p in &mut all {
         if p.members.remove(who).is_some()
             && !p.members.values().any(|r| *r == Role::Admin)
-            && let Some(o) = &owner
+            && let Some(r) = p.members.values_mut().find(|r| r.writes())
         {
-            p.members.insert(o.clone(), Role::Admin);
+            *r = Role::Admin;
         }
     }
     keep(home, &all)
@@ -487,10 +483,8 @@ mod tests {
         leave(&h, &p.id, "cem").unwrap();
         assert!(reach(&h, "cem").is_empty());
 
-        // Ada taken off the site: the project goes to the owner, or stays
-        // with an admin it has.
-        set_member(&h, &p.id, "ada", "baran", Some(Role::Admin)).unwrap();
-        forget(&h, "ada").unwrap();
+        // Ada off the site: who writes in the project keeps it.
+        without(&h, "ada", &[]).unwrap();
         assert_eq!(
             find(&h, &p.id).unwrap().members.get("baran"),
             Some(&Role::Admin)
