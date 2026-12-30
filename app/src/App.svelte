@@ -174,7 +174,7 @@
     left: 50%;
     transform: translateX(-50%);
     background: var(--claret);
-    color: #f6efe4;
+    color: var(--on-claret);
     max-width: 80vw;
     overflow-wrap: anywhere;
     padding: 8px 14px;

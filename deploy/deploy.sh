@@ -128,6 +128,17 @@ put "$here/dactile.service" "$here/dactile-pbe.service" "$here/backup.service" "
 
 if [ -n "$desktop" ]; then
   echo "== desktop (built here, signed, handed out by the site)"
+  # Its version carries the commit's time: a desktop takes it when its own
+  # is older (build.rs stamps each the same way).
+  version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' "$repo/Cargo.toml")
+  announced="$version+$(git -C "$repo" log -1 --format=%ct)"
+  # A desktop takes only what was signed for the very version the site
+  # announces, the time too; `tauri build` signs for the bare one.
+  sign() {
+    (cd "$repo/app" && TAURI_SIGNING_PRIVATE_KEY="$(cat "$key")" TAURI_SIGNING_PRIVATE_KEY_PASSWORD="" \
+      npx --no-install tauri signer sign --app-version "$announced" "$1" >/dev/null)
+    base64 -d "$1.sig" | grep -qP "\tversion:\Q$announced\E$" || { echo "$1 is not signed for $announced: nothing is handed out." >&2; exit 1; }
+  }
   "$repo/packaging/ocr-bundle.sh" "$repo/target/ocr"
   deskconf=$(mktemp /tmp/dactile-desk.XXXXXX.json)
   # The desktop's own OCR build (tauri.ocr.json), with the signed update.
@@ -137,6 +148,7 @@ if [ -n "$desktop" ]; then
     flock "$HOME/.cache/dactile-team/build.lock" npm run --silent tauri build -- --bundles appimage --config "$deskconf" >/dev/null)
   case $deskconf in /tmp/dactile-desk.*) rm -- "$deskconf" ;; esac
   image=$(ls -t "$repo"/target/release/bundle/appimage/*.AppImage | head -1)
+  sign "$image"
   platforms=$(printf '"linux-x86_64":{"url":"https://%s/indir/Dactile.AppImage","signature":"%s"}' "$domain" "$(cat "$image.sig")")
   if [ -n "$windows" ]; then
     echo "== Windows's desktop"
@@ -145,6 +157,7 @@ if [ -n "$desktop" ]; then
       --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis \
       --config '{"bundle":{"createUpdaterArtifacts":true}}' >/dev/null)
     setup=$(ls -t "$repo"/target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe | head -1)
+    sign "$setup"
     platforms+=$(printf ',"windows-x86_64":{"url":"https://%s/indir/Dactile-kurulum.exe","signature":"%s"}' "$domain" "$(cat "$setup.sig")")
     # The portable copy the site hands out: the same exe in a folder, in a
     # zip. It updates itself to the exe alone, signed here
@@ -152,8 +165,7 @@ if [ -n "$desktop" ]; then
     portable=$(mktemp -d /tmp/dactile-portable.XXXXXX)
     mkdir "$portable/Dactile"
     cp "$repo/target/x86_64-pc-windows-msvc/release/dactile.exe" "$portable/Dactile.exe"
-    (cd "$repo/app" && TAURI_SIGNING_PRIVATE_KEY="$(cat "$key")" TAURI_SIGNING_PRIVATE_KEY_PASSWORD="" \
-      npx --no-install tauri signer sign "$portable/Dactile.exe" >/dev/null)
+    sign "$portable/Dactile.exe"
     cp "$portable/Dactile.exe" "$repo/packaging/windows/OKU.txt" "$portable/Dactile/"
     python3 -c 'import sys, zipfile, pathlib
 d = pathlib.Path(sys.argv[1])
@@ -162,13 +174,9 @@ with zipfile.ZipFile(d / "Dactile-tasinabilir.zip", "w", zipfile.ZIP_DEFLATED) a
         z.write(d / f, f)' "$portable"
     platforms+=$(printf ',"windows-x86_64-portable":{"url":"https://%s/indir/Dactile.exe","signature":"%s"}' "$domain" "$(cat "$portable/Dactile.exe.sig")")
   fi
-  # Its version carries the commit's time: a desktop takes it when its own
-  # is older (build.rs stamps each the same way).
-  version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' "$repo/Cargo.toml")
-  stamp=$(git -C "$repo" log -1 --format=%ct)
   latest=$(mktemp /tmp/dactile-latest.XXXXXX.json)
-  printf '{"version":"%s+%s","pub_date":"%s","platforms":{%s}}\n' \
-    "$version" "$stamp" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$platforms" > "$latest"
+  printf '{"version":"%s","pub_date":"%s","platforms":{%s}}\n' \
+    "$announced" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$platforms" > "$latest"
   run "mkdir -p $home/web/indir"
   # The image first: the list never names one that isn't there yet.
   put "$image" "$to:$home/web/indir/Dactile.AppImage"
