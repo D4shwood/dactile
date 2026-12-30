@@ -8,9 +8,8 @@
 # makeappx: on Windows, in Git's bash. The package is not signed: the Store
 # signs what is uploaded to it, with Microsoft's certificate.
 #
-# STORE_NAME, STORE_PUBLISHER and STORE_PUBLISHER_NAME are Partner Center's
-# (the app's "Product identity"). Without them it is a package to try, which
-# the Store takes for no one's.
+# The name and the publisher are the ones Partner Center gave the app (its
+# "Product identity"): every installed copy shows them.
 
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -26,16 +25,13 @@ beta=${BASH_REMATCH[5]:-99}
 [ -z "${BASH_REMATCH[4]}" ] || [ "$beta" -lt 99 ] || { echo "Too many betas: $said." >&2; exit 1; }
 version="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] * 100 + beta)).0"
 
-filled() { # a value, safe in the XML and in sed's replacement
-  printf '%s' "$1" | sed -e 's/&/\&amp;/g; s/</\&lt;/g; s/"/\&quot;/g' -e 's/[&|\\]/\\&/g'
-}
 mkdir -p "$folder/Assets"
 cp "$exe" "$folder/Dactile.exe"
 cp "$here"/*.png "$folder/Assets/"
 cp "$repo/LICENSE" "$folder/LICENSE.txt"
-sed -e "s|@NAME@|$(filled "${STORE_NAME:-Dactile.Deneme}")|" \
-  -e "s|@PUBLISHER@|$(filled "${STORE_PUBLISHER:-CN=Dactile Deneme}")|" \
-  -e "s|@PUBLISHER_NAME@|$(filled "${STORE_PUBLISHER_NAME:-Dactile}")|" \
+sed -e "s|@NAME@|D4shwood.Dactile|" \
+  -e "s|@PUBLISHER@|CN=58288901-7597-495D-8DE8-21E5B57D1CD3|" \
+  -e "s|@PUBLISHER_NAME@|D4shwood|" \
   -e "s|@VERSION@|$version|" "$here/AppxManifest.xml" > "$folder/AppxManifest.xml"
 echo "Dactile $said, for the Store $version"
 

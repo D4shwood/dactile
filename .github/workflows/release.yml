@@ -113,10 +113,6 @@ jobs:
       # The Microsoft Store's package, to upload there by hand. It is not
       # signed (the Store signs it), so it is no use in the release.
       - name: The Store's package
-        env:
-          STORE_NAME: ${{ vars.STORE_NAME }}
-          STORE_PUBLISHER: ${{ vars.STORE_PUBLISHER }}
-          STORE_PUBLISHER_NAME: ${{ vars.STORE_PUBLISHER_NAME }}
         run: packaging/windows/store/pack.sh target/release/dactile.exe magaza "Dactile-${VERSION}-magaza.msix"
       - name: It installs and opens
         run: packaging/windows/store/try.ps1 magaza
