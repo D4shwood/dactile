@@ -369,3 +369,19 @@ fn real_plays_convert() {
     }
     assert!(n > 0);
 }
+
+/// Members that are each within bounds, and together are not.
+#[test]
+fn a_play_that_swells_is_refused() {
+    use std::io::Write;
+    let mut z = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    let how = zip::write::SimpleFileOptions::default();
+    let much = vec![b'a'; 22 << 20];
+    for name in ["a", "b", "c"] {
+        z.start_file(name, how).unwrap();
+        z.write_all(&much).unwrap();
+    }
+    let bytes = z.finish().unwrap().into_inner();
+    let why = Pack::read(&bytes).err().unwrap().to_string();
+    assert!(why.starts_with("c:"), "{why}");
+}

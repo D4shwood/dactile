@@ -629,7 +629,8 @@ async fn upload(
         .unwrap_or_default();
     let stem = Path::new(&name)
         .file_stem()
-        .map(|n| n.to_string_lossy().to_string())
+        // A name longer than a disk takes is cut.
+        .map(|n| n.to_string_lossy().chars().take(60).collect::<String>())
         .unwrap_or_default();
     if let Some(room) = quota()
         && !fits(&s.root, body.len() as u64, room)

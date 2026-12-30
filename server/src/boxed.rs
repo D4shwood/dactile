@@ -9,6 +9,10 @@
 use std::path::Path;
 use std::process::Command;
 
+/// The memory one person's server, or a program it runs, may take: past it
+/// that program stops, not everyone's site.
+const MEMORY: &str = "--data=3221225472";
+
 /// `server`, to be started with what `env` says and nothing else of the
 /// gate's environment. It writes in `writes`; `reads` are what else it needs.
 pub fn server(server: &Path, writes: &[&Path], reads: &[&Path]) -> Command {
@@ -41,6 +45,7 @@ pub fn server(server: &Path, writes: &[&Path], reads: &[&Path]) -> Command {
         c.arg("--bind").arg(w).arg(w);
     }
     c.arg("--ro-bind").arg(server).arg("/tmp/dactile-server");
-    c.args(["--chdir", "/tmp", "--", "/tmp/dactile-server"]);
+    c.args(["--chdir", "/tmp", "--", "/usr/bin/prlimit", MEMORY]);
+    c.args(["--", "/tmp/dactile-server"]);
     c
 }

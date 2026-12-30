@@ -28,8 +28,9 @@ pub const EXTENSION: &str = "dakt";
 const MIME: &str = "application/vnd.dactile.play+zip";
 /// Raised when an older Dactile would lose something by writing the file.
 const FORMAT: u32 = 1;
-/// No member of a play is near this; a file that says so is not one.
-const MOST: u64 = 256 * 1024 * 1024;
+/// No play unpacked is near this, all its members together; a file that says
+/// so is not one.
+const MOST: u64 = 64 * 1024 * 1024;
 
 const TEXT: &str = "play.txt";
 const DATA: &str = "play.toml";
@@ -76,6 +77,7 @@ impl Pack {
         ))?;
         let mut pack = Pack::default();
         let mut found = false;
+        let mut left = MOST;
         for i in 0..zip.len() {
             let member = zip.by_index(i)?;
             if member.is_dir() {
@@ -83,10 +85,10 @@ impl Pack {
             }
             let name = member.name()?.to_string();
             let mut bytes = Vec::new();
-            member.take(MOST + 1).read_to_end(&mut bytes)?;
-            if bytes.len() as u64 > MOST {
-                bail!("{name}: {}", lang::l("fazla büyük", "too big"));
-            }
+            member.take(left + 1).read_to_end(&mut bytes)?;
+            left = left
+                .checked_sub(bytes.len() as u64)
+                .with_context(|| format!("{name}: {}", lang::l("fazla büyük", "too big")))?;
             match name.as_str() {
                 "mimetype" => {}
                 TEXT => {

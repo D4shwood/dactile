@@ -1,9 +1,13 @@
 //! A small tree of an XML part of a .docx or .odt: a play's document is a
 //! few megabytes at most, and a tree keeps the readers plain.
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use quick_xml::Reader;
 use quick_xml::events::Event;
+
+/// How many elements may be one in another: a table in a table is a dozen or
+/// so. The tree is walked by recursion, which a file made deep would break.
+const DEEPEST: usize = 256;
 
 #[derive(Debug, Default)]
 pub struct Element {
@@ -68,7 +72,15 @@ pub fn parse(xml: &str) -> Result<Element> {
             .read_event()
             .context(crate::lang::l("XML okunamadı", "reading XML"))?
         {
-            Event::Start(e) => stack.push(element(&e)?),
+            Event::Start(e) => {
+                if stack.len() > DEEPEST {
+                    bail!(crate::lang::l(
+                        "bu belge fazla iç içe",
+                        "this document is nested too deep"
+                    ));
+                }
+                stack.push(element(&e)?);
+            }
             Event::Empty(e) => {
                 let el = element(&e)?;
                 push(&mut stack, Kid::El(el));

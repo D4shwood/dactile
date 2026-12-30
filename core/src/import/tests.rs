@@ -904,3 +904,31 @@ fn a_volumes_front_matter_starts_after_its_contents() {
     let src = volume();
     assert_eq!(src.front_matter(), "Chronology\n\n1990 Born.");
 }
+
+/// A small file that swells past any document's size is refused, not read to
+/// its end.
+#[test]
+fn a_document_that_swells_is_refused() {
+    use std::io::Write;
+    let mut z = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    let how = zip::write::SimpleFileOptions::default();
+    z.start_file("word/document.xml", how).unwrap();
+    let much = vec![b'a'; 1 << 20];
+    for _ in 0..65 {
+        z.write_all(&much).unwrap();
+    }
+    let bytes = z.finish().unwrap().into_inner();
+    assert!(bytes.len() < 1 << 20);
+    let why = docx::read(&bytes).err().unwrap().to_string();
+    assert!(why.contains("word/document.xml"), "{why}");
+}
+
+/// One nested past any document's depth is refused: reading it would have run
+/// out of stack, and taken the whole app with it.
+#[test]
+fn a_document_nested_without_end_is_refused() {
+    let deep = "<w:tbl>".repeat(200_000);
+    assert!(xml::parse(&format!("<w:document>{deep}")).is_err());
+    let fine = format!("{}a{}", "<w:tbl>".repeat(50), "</w:tbl>".repeat(50));
+    assert_eq!(xml::parse(&fine).unwrap().text(), "a");
+}

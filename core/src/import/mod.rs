@@ -322,9 +322,13 @@ fn table_row(cells: Vec<Vec<Para>>) -> Vec<Para> {
 }
 
 /// A zip member as text, if it is there.
+/// What one part of a document may come to, unpacked: a long novel's is a
+/// tenth of it. A small file can be made to swell without end.
+const MOST: u64 = 64 * 1024 * 1024;
+
 fn member(zip: &mut zip::ZipArchive<std::io::Cursor<&[u8]>>, name: &str) -> Result<Option<String>> {
     use std::io::Read;
-    let mut f = match zip.by_name(name) {
+    let f = match zip.by_name(name) {
         Ok(f) => f,
         Err(zip::result::ZipError::FileNotFound) => return Ok(None),
         Err(e) => {
@@ -333,8 +337,12 @@ fn member(zip: &mut zip::ZipArchive<std::io::Cursor<&[u8]>>, name: &str) -> Resu
         }
     };
     let mut s = String::new();
-    f.read_to_string(&mut s)
+    f.take(MOST + 1)
+        .read_to_string(&mut s)
         .with_context(|| crate::lang::f("{} okunamadı", "Couldn't read {}", &[&name]))?;
+    if s.len() as u64 > MOST {
+        anyhow::bail!("{name}: {}", crate::lang::l("fazla büyük", "too big"));
+    }
     Ok(Some(s))
 }
 
