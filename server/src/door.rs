@@ -242,15 +242,31 @@ impl Door {
 
     /// A wrong password from `address`.
     pub fn wrong(&self, address: &str) {
+        self.guess(address);
+    }
+
+    /// One more guess from `address`, counted now, before it is known to be
+    /// wrong; `false`, and not counted, where it has to wait. Looked at and
+    /// counted at once, so a crowd sent together is counted one by one.
+    pub fn guess(&self, address: &str) -> bool {
         let now = now();
         let mut guesses = self.guesses();
+        if guesses
+            .get(address)
+            .is_some_and(|(n, until)| *n >= GUESSES && *until > now)
+        {
+            return false;
+        }
         guesses.retain(|_, (_, until)| *until > now);
+        // Full: the addresses go, an account's own count (`@id`) stays. There
+        // are no more of those than there are people.
         if guesses.len() >= ADDRESSES {
-            guesses.clear();
+            guesses.retain(|k, _| k.starts_with('@'));
         }
         let g = guesses.entry(address.to_string()).or_insert((0, 0));
         g.0 += 1;
         g.1 = now + WAIT.as_secs();
+        true
     }
 
     /// The right password from `address`: its wrong guesses are forgotten.
@@ -262,6 +278,23 @@ impl Door {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_guess_is_counted_as_it_comes_and_names_outlast_a_flood() {
+        let door = Door::open(file("guess"));
+        for _ in 0..GUESSES {
+            assert!(door.guess("@ada") && door.guess("10.0.0.1"));
+        }
+        assert!(!door.guess("@ada") && door.waiting("@ada"));
+        // Made-up names and addresses by the thousand: Ada's count stays.
+        for k in 0..ADDRESSES + 10 {
+            door.wrong(&format!("?kimse-{k}"));
+        }
+        assert!(door.waiting("@ada"));
+        assert!(!door.waiting("10.0.0.1"), "the addresses went");
+        door.right("@ada");
+        assert!(door.guess("@ada"));
+    }
 
     fn file(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("dactile-door-{name}-{}", std::process::id()));

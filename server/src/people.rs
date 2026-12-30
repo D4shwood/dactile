@@ -389,6 +389,34 @@ fn keep_hashes(home: &Path, all: &[(String, String)]) -> Result<(), String> {
     write(&passwords_file(home), &text, true).map_err(|e| e.to_string())
 }
 
+/// Passwords hashed at once, at the most: each takes 19 MiB while it is,
+/// and a crowd of sign-ins at the same moment would take all there is.
+/// The others wait their turn.
+const HASHING: usize = 2;
+
+fn few_at_once<T>(f: impl FnOnce() -> T) -> T {
+    use std::sync::{Condvar, Mutex};
+    static NOW: (Mutex<usize>, Condvar) = (Mutex::new(0), Condvar::new());
+    let (busy, freed) = &NOW;
+    {
+        let mut n = busy.lock().unwrap_or_else(|e| e.into_inner());
+        while *n >= HASHING {
+            n = freed.wait(n).unwrap_or_else(|e| e.into_inner());
+        }
+        *n += 1;
+    }
+    // Given back however `f` ends.
+    struct Done<'a>(&'a Mutex<usize>, &'a Condvar);
+    impl Drop for Done<'_> {
+        fn drop(&mut self) {
+            *self.0.lock().unwrap_or_else(|e| e.into_inner()) -= 1;
+            self.1.notify_one();
+        }
+    }
+    let _done = Done(busy, freed);
+    f()
+}
+
 pub fn has_password(home: &Path, id: &str) -> bool {
     hashes(home).iter().any(|(who, _)| who == id)
 }
@@ -397,10 +425,12 @@ pub fn set_password(home: &Path, id: &str, password: &str) -> Result<(), String>
     fit_password(password)?;
     let salt = random().map_err(|e| e.to_string())?;
     let salt = SaltString::encode_b64(&salt.as_bytes()[..16]).map_err(|e| e.to_string())?;
-    let hash = argon2::Argon2::default()
-        .hash_password(password.as_bytes(), &salt)
-        .map_err(|e| e.to_string())?
-        .to_string();
+    let hash = few_at_once(|| {
+        argon2::Argon2::default()
+            .hash_password(password.as_bytes(), &salt)
+            .map(|h| h.to_string())
+    })
+    .map_err(|e| e.to_string())?;
     let mut all = hashes(home);
     all.retain(|(who, _)| who != id);
     all.push((id.to_string(), hash));
@@ -455,9 +485,11 @@ pub fn check_password(home: &Path, who: &str, password: &str) -> Option<Person> 
         .map(|(_, h)| h);
     let stored = hash.as_deref().unwrap_or(NO_ONE);
     let right = PasswordHash::new(stored).is_ok_and(|h| {
-        argon2::Argon2::default()
-            .verify_password(password.as_bytes(), &h)
-            .is_ok()
+        few_at_once(|| {
+            argon2::Argon2::default()
+                .verify_password(password.as_bytes(), &h)
+                .is_ok()
+        })
     });
     (right && hash.is_some()).then_some(person).flatten()
 }

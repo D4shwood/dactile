@@ -614,12 +614,19 @@ async fn sign_in(State(g): State<Shared>, headers: HeaderMap, Json(s): Json<Sign
         return not_from_here();
     }
     let from = address(&headers);
-    // The account's own count, by name or by address alike.
+    // The account's own count, by name or by address alike. A name no one
+    // has is counted too, as a name, so waiting tells no one who has an
+    // account; such counts go first when there are too many.
     let account = match people::find_by_either(&g.home, &s.who) {
         Some(p) => format!("@{}", p.id),
-        None => format!("@{}", s.who.trim().to_lowercase()),
+        None => format!("?{}", s.who.trim().to_lowercase()),
     };
-    if g.door.waiting(&from) || g.door.waiting(&account) {
+    // Counted before it is checked, and looked at with the same lock: a
+    // crowd sent at once is counted as it comes, not after each is hashed.
+    if !g.door.guess(&from) {
+        return too_many();
+    }
+    if !g.door.guess(&account) {
         return too_many();
     }
     let home = g.home.clone();
@@ -629,8 +636,6 @@ async fn sign_in(State(g): State<Shared>, headers: HeaderMap, Json(s): Json<Sign
             .ok()
             .flatten();
     let Some(person) = checked else {
-        g.door.wrong(&from);
-        g.door.wrong(&account);
         return fail(
             StatusCode::UNAUTHORIZED,
             l(
@@ -640,7 +645,7 @@ async fn sign_in(State(g): State<Shared>, headers: HeaderMap, Json(s): Json<Sign
         );
     };
     g.door.right(&from);
-    g.door.right(&account);
+    g.door.right(&format!("@{}", person.id));
     signed_in_as(&g, &person)
 }
 
@@ -1782,7 +1787,9 @@ async fn room_join(
         name: me.name,
     };
     let rooms = g.rooms.clone();
-    ws.on_upgrade(move |socket| async move { rooms.join(&play.path, who, socket).await })
+    ws.max_message_size(room::MESSAGE)
+        .max_frame_size(room::MESSAGE)
+        .on_upgrade(move |socket| async move { rooms.join(&play.path, who, socket).await })
 }
 
 /// A linked desktop's ticket into a room: its WebSocket can't carry the
@@ -1820,7 +1827,9 @@ async fn room_by_ticket(
         name: me.name,
     };
     let rooms = g.rooms.clone();
-    ws.on_upgrade(move |socket| async move { rooms.join(&path, who, socket).await })
+    ws.max_message_size(room::MESSAGE)
+        .max_frame_size(room::MESSAGE)
+        .on_upgrade(move |socket| async move { rooms.join(&path, who, socket).await })
 }
 
 // ------------------------------------------------------ linking a desktop
@@ -2346,7 +2355,12 @@ async fn link_notes(
     // The same person keeps the same animal, told by nothing of theirs.
     let called = |name: &str| match name.trim() {
         "" => String::new(),
-        name => room::animal(&format!("{} {} {name}", link.code, project.id)),
+        name => room::animal(&format!(
+            "{} {} {} {name}",
+            room::salt(),
+            link.code,
+            project.id
+        )),
     };
     let shown: Vec<Value> = dactile_backend::notes::cards(&text, &notes)
         .into_iter()
@@ -2379,13 +2393,15 @@ async fn link_room(
     if let Err(no) = by_code(&g, &headers, &code) {
         return no;
     }
-    ws.on_upgrade(move |socket| async move {
-        // Asked again: it may have been closed on the way here.
-        if let Some((link, project, play)) = links::find(&g.home, &code) {
-            let guest = room::Guest { notes: link.notes };
-            g.rooms.look(&play, &project, guest, socket).await;
-        }
-    })
+    ws.max_message_size(room::MESSAGE)
+        .max_frame_size(room::MESSAGE)
+        .on_upgrade(move |socket| async move {
+            // Asked again: it may have been closed on the way here.
+            if let Some((link, project, play)) = links::find(&g.home, &code) {
+                let guest = room::Guest { notes: link.notes };
+                g.rooms.look(&play, &project, guest, socket).await;
+            }
+        })
 }
 
 /// In the play, with the link's role; where it is, for the page to open.

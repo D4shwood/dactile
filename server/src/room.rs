@@ -74,6 +74,24 @@ const GUESTS: usize = 60;
 /// The name of the shared text in the document; the page uses the same.
 pub const TEXT: &str = "play";
 
+/// One message from a page, at the most: a long play pasted in whole fits.
+pub const MESSAGE: usize = 4 << 20;
+/// A play written in a room grows no longer than this: what would make it
+/// longer is not taken. The longest plays are a tenth of it.
+const LONGEST: usize = 8 << 20;
+/// The editors one page says it has, and how much each says of itself.
+const CURSORS: usize = 8;
+const CURSOR: usize = 8 << 10;
+
+/// What the animals are drawn from beside what a guest knows, so they
+/// can't be told back to a name. Anew each time the gate starts.
+pub fn salt() -> &'static str {
+    static SALT: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    SALT.get_or_init(|| {
+        door::random().unwrap_or_else(|_| format!("{:?}", std::time::SystemTime::now()))
+    })
+}
+
 fn l(tr: &str, en: &str) -> String {
     dactile::lang::f(tr, en, &[])
 }
@@ -417,7 +435,7 @@ impl Inner {
     /// What `who` is called: to a guest, never by name.
     fn called(&self, who: &Who, to_guest: bool) -> String {
         if to_guest && !who.id.starts_with(GUEST) {
-            animal(&format!("{} {}", self.epoch, who.id))
+            animal(&format!("{} {} {}", salt(), self.epoch, who.id))
         } else {
             who.name.clone()
         }
@@ -513,6 +531,21 @@ impl Room {
                 let Ok(update) = Update::decode_v1(&u) else {
                     return vec![];
                 };
+                // What would make the play too long is not taken: new text
+                // is no longer than the update that brings it. Deleting
+                // brings none and always is.
+                let grows = {
+                    let t = i.doc.transact();
+                    let (sv, has) = (t.state_vector(), i.text.len(&t) as usize);
+                    let new = update
+                        .state_vector_lower()
+                        .iter()
+                        .any(|(c, from)| *from >= sv.get(c));
+                    new && has.saturating_add(u.len()) > LONGEST
+                };
+                if grows {
+                    return vec![said(REFUSED, json!({}))];
+                }
                 // What the play took from it: new text, and what was
                 // deleted (a deletion leaves the state vector as it was),
                 // with anything held back earlier that this let in.
@@ -555,6 +588,14 @@ impl Room {
                 for (id, entry) in update.clients {
                     // An editor's cursor is said only by the page it is on.
                     if i.cursors.get(&id).is_some_and(|(_, _, by)| *by != conn) {
+                        continue;
+                    }
+                    // A page has an editor or two, and says little of each:
+                    // what is more is not kept, nor passed on.
+                    let theirs = i.conns.get(&conn).map_or(0, |c| c.clients.len());
+                    if entry.json.len() > CURSOR
+                        || (!i.cursors.contains_key(&id) && theirs >= CURSORS)
+                    {
                         continue;
                     }
                     if i.cursors.get(&id).is_some_and(|(c, _, _)| *c > entry.clock) {
@@ -876,7 +917,16 @@ impl Room {
             tokio::select! {
                 got = ws.recv() => match got {
                     Some(Ok(Ws::Binary(b))) => {
-                        for back in self.hear(conn, &b) {
+                        // A message Yjs breaks on closes this page, and the
+                        // room still lets it go.
+                        let heard = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                            self.hear(conn, &b)
+                        }));
+                        let heard = heard.unwrap_or_else(|_| {
+                            open = false;
+                            vec![]
+                        });
+                        for back in heard {
                             if ws.send(Ws::Binary(back.into())).await.is_err() {
                                 open = false;
                             }

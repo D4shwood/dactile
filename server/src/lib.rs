@@ -311,7 +311,24 @@ pub fn address(headers: &HeaderMap) -> String {
         .flat_map(|v| v.split(','))
         .map(|a| a.trim().to_string())
         .rfind(|a| !a.is_empty())
+        .map(|a| block(&a))
         .unwrap_or_else(|| "local".into())
+}
+
+/// One who has an IPv6 address has the 2^64 of its block to send from:
+/// it is the block that is counted.
+fn block(address: &str) -> String {
+    match address.parse::<std::net::Ipv6Addr>() {
+        Ok(a) if a.to_ipv4_mapped().is_none() => {
+            let s = a.segments();
+            format!("{:x}:{:x}:{:x}:{:x}::/64", s[0], s[1], s[2], s[3])
+        }
+        Ok(a) => a
+            .to_ipv4_mapped()
+            .map(|v| v.to_string())
+            .unwrap_or_default(),
+        Err(_) => address.to_string(),
+    }
 }
 
 #[derive(Deserialize)]
@@ -776,6 +793,20 @@ async fn version() -> Json<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_ipv6_address_counts_as_its_block() {
+        let from = |a: &str| {
+            let mut h = HeaderMap::new();
+            h.insert("x-forwarded-for", a.parse().unwrap());
+            address(&h)
+        };
+        assert_eq!(from("2001:db8:1:2:aa::1"), from("2001:db8:1:2:ffff::9"));
+        assert_ne!(from("2001:db8:1:2::1"), from("2001:db8:1:3::1"));
+        assert_eq!(from("198.51.100.7"), "198.51.100.7");
+        assert_eq!(from("::ffff:198.51.100.7"), "198.51.100.7");
+        assert_eq!(from("10.0.0.1, 203.0.113.5"), "203.0.113.5");
+    }
 
     #[test]
     fn a_full_space_stops_new_files_and_no_writing() {

@@ -721,3 +721,94 @@ async fn a_play_begun_in_a_project_takes_its_title_for_a_name() {
     assert_eq!(b.now(), "Kar Masalı\nYazan: Ada\n");
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn no_page_swells_the_room() {
+    let dir = std::env::temp_dir().join(format!("dactile-rooms-swell-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let home = dir.canonicalize().unwrap();
+    for (id, name, owner) in [("ada", "Ada Yıldız", true), ("baran", "Baran Deniz", false)] {
+        people::add(&home, id, name, owner, None).unwrap();
+        people::set_password(&home, id, &format!("{id} için parola")).unwrap();
+    }
+    let p = projects::create(&home, "Kar Masalı", "ada").unwrap();
+    projects::set_member(&home, &p.id, "ada", "baran", Some(projects::Role::Writer)).unwrap();
+    projects::set_mode(&home, &p.id, "ada", projects::Mode::Together).unwrap();
+    let play = projects::folder(&home, &p.id).join("kar.tex");
+    std::fs::write(&play, "Kar yağıyor.\n").unwrap();
+    let path = play.display().to_string();
+    let server = env!("CARGO_BIN_EXE_dactile-server").into();
+    let g = Arc::new(gate::Gate::new(home.clone(), server, false));
+    let app = gate::router(g.clone(), None);
+    let addr = serve(g.clone()).await;
+    let ada = sign_in(&app, "ada").await;
+    let baran = sign_in(&app, "baran").await;
+    let mut a = Page::open(&addr, &ada, &path, None).await;
+    let mut b = Page::open(&addr, &baran, &path, None).await;
+
+    // Three million letters twice are taken; a third time the play would
+    // be longer than any is, and it is not.
+    let block = "BARAN: Kar.\n".repeat(250_000);
+    for _ in 0..2 {
+        let end = b.now().len() as u32;
+        b.write(end, &block).await;
+        a.listen(Duration::from_secs(2)).await;
+    }
+    let long = a.now().len();
+    assert!(long > 6_000_000, "{long}");
+    assert!(!b.refused);
+    let end = b.now().len() as u32;
+    b.write(end, &block).await;
+    b.listen(Duration::from_secs(3)).await;
+    a.listen(SHORT).await;
+    assert!(b.refused);
+    assert_eq!(a.now().len(), long);
+
+    // Making it shorter always is: Ada deletes, and it goes.
+    a.delete(0, 3_000_000).await;
+    tokio::time::sleep(SHORT).await;
+    let mut a2 = Page::open(&addr, &ada, &path, None).await;
+    a2.listen(SHORT).await;
+    assert_eq!(a2.now().len(), long - 3_000_000);
+
+    // A page says it has a few editors, and little of each: more than that
+    // reaches no one.
+    let me = b.doc.client_id().get();
+    let many = AwarenessUpdate {
+        clients: (0..40u64)
+            .map(|k| {
+                let json = if k == 0 {
+                    format!(r#"{{"x":"{}"}}"#, "a".repeat(20_000))
+                } else {
+                    r#"{"cursor":null}"#.to_string()
+                };
+                (
+                    ClientID::new(me + k),
+                    AwarenessUpdateEntry {
+                        clock: 1,
+                        json: json.into(),
+                    },
+                )
+            })
+            .collect(),
+    };
+    a2.names.clear();
+    b.send(Message::Awareness(many)).await;
+    a2.listen(SHORT).await;
+    assert!(
+        !a2.names.is_empty() && a2.names.len() <= 8,
+        "{}",
+        a2.names.len()
+    );
+
+    // One message longer than a page ever sends closes that page alone.
+    let huge = vec![b'x'; 5 << 20];
+    let _ = b.ws.send(Ws::Binary(huge.into())).await;
+    b.listen(SHORT).await;
+    let mut b2 = Page::open(&addr, &baran, &path, None).await;
+    b2.listen(SHORT).await;
+    assert_eq!(b2.now().len(), long - 3_000_000);
+    drop((a, b, b2));
+    let _ = std::fs::remove_dir_all(&dir);
+}
