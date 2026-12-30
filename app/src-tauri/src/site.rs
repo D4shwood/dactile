@@ -435,12 +435,33 @@ fn stamp_of(v: &semver::Version) -> u64 {
     v.build.as_str().parse().unwrap_or(0)
 }
 
+/// Whether this is the Microsoft Store's copy (packaging/windows/store/): a
+/// package Windows keeps, its folder closed to us. The Store updates it, and
+/// no site does.
+#[cfg(windows)]
+fn from_store() -> bool {
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetCurrentPackageFullName(length: *mut u32, name: *mut u16) -> i32;
+    }
+    const APPMODEL_ERROR_NO_PACKAGE: i32 = 15700;
+    let mut length = 0;
+    // SAFETY: with no room given it writes the length it needs, and only that.
+    let said = unsafe { GetCurrentPackageFullName(&mut length, std::ptr::null_mut()) };
+    said != APPMODEL_ERROR_NO_PACKAGE
+}
+
+#[cfg(not(windows))]
+fn from_store() -> bool {
+    false
+}
+
 /// Windows's portable copy (the site's Dactile-tasinabilir.zip): a
 /// Dactile.exe with no installer's uninstall.exe beside it. It updates by
 /// putting the site's newer exe in its own place, not by running the
 /// installer, which would install a second copy and leave this one old.
 fn portable() -> Option<PathBuf> {
-    if !cfg!(windows) {
+    if !cfg!(windows) || from_store() {
         return None;
     }
     let exe = std::env::current_exe().ok()?;
@@ -464,6 +485,9 @@ fn updater(app: &tauri::AppHandle) -> Result<Option<tauri_plugin_updater::Update
     // Only an AppImage can put a new one in its own place on Linux; on
     // Windows the installer does it, or the portable copy itself.
     if !cfg!(windows) && std::env::var_os("APPIMAGE").is_none() {
+        return Ok(None);
+    }
+    if from_store() {
         return Ok(None);
     }
     let Some(link) = read() else {
@@ -573,6 +597,11 @@ mod tests {
         let v = |s: &str| semver::Version::parse(s).unwrap();
         assert_eq!(stamp_of(&v("0.3.0-beta.2+1795258000")), 1_795_258_000);
         assert_eq!(stamp_of(&v("0.3.0-beta.2")), 0);
+    }
+
+    #[test]
+    fn a_copy_not_from_the_store_knows_it() {
+        assert!(!from_store());
     }
 
     #[test]

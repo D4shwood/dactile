@@ -27,3 +27,9 @@ web=app/public
 cp "$app/logo-small.svg" "$web/icon.svg"
 render "$app/logo.svg" 64 "$web/icon.png"
 render "$app/logo.svg" 180 "$web/apple-touch-icon.png"
+
+# The Microsoft Store's package (packaging/windows/store/).
+store=packaging/windows/store
+render "$app/logo.svg" 50 "$store/StoreLogo.png"
+render "$app/logo.svg" 44 "$store/Square44.png"
+render "$app/logo.svg" 150 "$store/Square150.png"

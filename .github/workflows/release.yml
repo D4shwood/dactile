@@ -110,6 +110,21 @@ jobs:
           path: |
             Dactile-*-kurulum.exe
             Dactile-*-tasinabilir.zip
+      # The Microsoft Store's package, to upload there by hand. It is not
+      # signed (the Store signs it), so it is no use in the release.
+      - name: The Store's package
+        env:
+          STORE_NAME: ${{ vars.STORE_NAME }}
+          STORE_PUBLISHER: ${{ vars.STORE_PUBLISHER }}
+          STORE_PUBLISHER_NAME: ${{ vars.STORE_PUBLISHER_NAME }}
+        run: packaging/windows/store/pack.sh target/release/dactile.exe magaza "Dactile-${VERSION}-magaza.msix"
+      - name: It installs and opens
+        run: packaging/windows/store/try.ps1 magaza
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: store
+          path: Dactile-*-magaza.msix
 
   publish:
     if: github.ref_type == 'tag'
@@ -119,6 +134,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
+          # Not the Store's package.
+          pattern: "{app,windows}"
           path: dist
           merge-multiple: true
       - name: Publish
