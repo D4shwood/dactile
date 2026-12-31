@@ -847,6 +847,9 @@ async fn no_page_swells_the_room() {
     );
 
     // One message longer than a page ever sends closes that page alone.
+    // Baran's page first reads what came meanwhile, as a browser does: with
+    // megabytes unread both ends could wait for the other to read.
+    b.listen(Duration::from_secs(2)).await;
     let huge = vec![b'x'; 5 << 20];
     let _ = b.ws.send(Ws::Binary(huge.into())).await;
     b.listen(SHORT).await;
