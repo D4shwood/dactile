@@ -38,6 +38,7 @@
     let last = 0;
     let px = 0;
     let frame = 0;
+    let seen = true;
     const draw = (now: number) => {
       const dt = Math.min(50, now - last) / 1000;
       last = now;
@@ -62,7 +63,6 @@
       }
       if (!still && seen) frame = requestAnimationFrame(draw);
     };
-    let seen = true;
     // Only while it is on the screen.
     const watch = new IntersectionObserver(([e]) => {
       cancelAnimationFrame(frame);
@@ -97,11 +97,13 @@
       <path fill="#f6efe0" d="M1098 300h44v52h-44Z" />
       <path stroke="#262626" stroke-width="6" d="M1120 300v52M1098 326h44" />
     {/if}
-    <g transform="translate(1120 140)"><g class="sails" fill="none" stroke="#4a4a4a" stroke-width="7">
-      {#each [0, 90, 180, 270] as turn (turn)}
-        <path transform="rotate({turn})" d="M0 0V-390M0 -380H66V-70H0M0 -318H66M0 -256H66M0 -194H66M0 -132H66" />
-      {/each}
-    </g></g>
+    <g transform="translate(1120 140)">
+      <g class="sails" fill="none" stroke="#4a4a4a" stroke-width="7">
+        {#each [0, 90, 180, 270] as turn (turn)}
+          <path transform="rotate({turn})" d="M0 0V-390M0 -380H66V-70H0M0 -318H66M0 -256H66M0 -194H66M0 -132H66" />
+        {/each}
+      </g>
+    </g>
     <circle cx="1120" cy="140" r="17" fill="#e63e1e" />
     <!-- Snow on the ground, and the light on it. -->
     <path fill="#353535" d="M-3000 760Q-400 690 500 728T1500 722T5000 770V4000H-3000Z" />

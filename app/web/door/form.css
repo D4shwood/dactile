@@ -16,10 +16,8 @@
 }
 .way-in h1 {
   margin: 0 0 20px;
-  font-size: 30px;
-  font-weight: 700;
-  line-height: 1.15;
-  letter-spacing: -0.01em;
+  font: 700 34px/1.12 "Dactile Literata", Georgia, serif;
+  letter-spacing: -0.015em;
   text-wrap: balance;
 }
 .way-in p {
@@ -128,6 +126,7 @@
     padding: 26px 22px 40px;
   }
   .way-in .card {
+    max-width: 460px;
     margin: 0;
     padding: 28px 0;
   }

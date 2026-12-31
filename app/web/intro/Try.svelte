@@ -16,7 +16,7 @@
   let list: HTMLElement;
   let next = 100;
   /// Someone wrote here: what writes itself stops.
-  let touched = false;
+  let touched = $state(false);
 
   const field = (i: number) => list.querySelectorAll("textarea")[i];
   const other = (who: string) => (who === "ADA" ? "BARAN" : "ADA");
@@ -100,17 +100,19 @@
           line.who = other(line.who);
         }}>{line.who}</button
       >
-      <textarea
-        rows="1"
-        spellcheck="false"
-        aria-label="{line.who} konuşuyor"
-        placeholder={i === lines.length - 1 ? "Sıra sende. Yaz, sonra Enter'a bas." : ""}
-        bind:value={line.text}
-        data-at={i}
-        {@attach grow}
-        onfocus={() => (touched = true)}
-        onkeydown={(e) => key(e, i)}
-      ></textarea>
+      <div class={{ yours: !touched && i === lines.length - 1 }}>
+        <textarea
+          rows="1"
+          spellcheck="false"
+          aria-label="{line.who} konuşuyor"
+          placeholder={i === lines.length - 1 ? "Sıra sende. Yaz, sonra Enter'a bas." : ""}
+          bind:value={line.text}
+          data-at={i}
+          {@attach grow}
+          onfocus={() => (touched = true)}
+          onkeydown={(e) => key(e, i)}
+        ></textarea>
+      </div>
     </div>
   {/each}
 </div>
@@ -139,6 +141,25 @@
     line-height: 2.15;
     text-align: right;
     cursor: pointer;
+  }
+  /* A cursor waits where one would go on, until they do. */
+  .yours {
+    position: relative;
+  }
+  .yours::before {
+    content: "";
+    position: absolute;
+    top: 0.2em;
+    left: -4px;
+    width: 2px;
+    height: 1.2em;
+    background: #e63e1e;
+    animation: blink 1.06s steps(1) infinite;
+  }
+  @keyframes blink {
+    50% {
+      opacity: 0;
+    }
   }
   textarea {
     display: block;

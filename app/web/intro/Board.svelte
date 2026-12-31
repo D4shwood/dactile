@@ -111,8 +111,8 @@
     display: grid;
     align-content: start;
     gap: 6px;
-    width: clamp(138px, 27%, 230px);
-    min-height: 118px;
+    width: clamp(138px, 27%, 270px);
+    min-height: 124px;
     padding: 22px 14px 14px;
     border: 0;
     border-radius: 0;
@@ -134,13 +134,13 @@
     outline: 3px solid #e63e1e;
   }
   b {
-    font-size: 15px;
+    font-size: clamp(15px, 0.95vw, 18px);
     line-height: 1.3;
   }
   span {
     display: -webkit-box;
     overflow: hidden;
-    font-size: 14px;
+    font-size: clamp(14px, 0.87vw, 16px);
     line-height: 1.4;
     color: #555;
     -webkit-box-orient: vertical;

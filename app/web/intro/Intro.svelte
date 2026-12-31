@@ -95,7 +95,7 @@
 <svelte:window bind:innerWidth={wide} />
 
 <div class="page">
-  <header class={{ lit, over }} inert={over} data-mode={lit ? "light" : "dark"}>
+  <header class={{ lit, over, in: into > 0.95 }} inert={over} data-mode={lit ? "light" : "dark"}>
     <a class="logo" href="/" aria-label="Dactile"><Logo height={wide < 860 ? 30 : 36} /></a>
     <a class="quiet" href="#yaz">Neler yapar</a>
     <a class="quiet" href="#indir">İndir</a>
@@ -105,7 +105,7 @@
   <main>
     <div class="outside">
       <div class="view">
-        <Scene at={wide < 860 ? 0.5 : 0.74} near={wide < 860 ? 1.3 : 1} low={wide < 860 ? 0.66 : 0.585} {into} />
+        <Scene at={wide < 860 ? 0.5 : 0.74} near={wide < 860 ? 1.4 : 1} low={wide < 860 ? 0.66 : 0.585} {into} />
         <div class="first" style:opacity={1 - into * 3} style:translate="0 {-into * 160}px" inert={into > 0.3}>
           <h1>Tiyatro oyunu yazmak için</h1>
           <p>Sen sözü yazarsın. Adlar kenarda, sözler tek hizada, sahneler sırasında durur.</p>
@@ -133,23 +133,23 @@
 
       <div class="play">
         <section id="yaz">
-          <p class="scene-no">Sahne 1</p>
+          <p class="scene-no"><small>Sahne 1</small></p>
           <h2>Sen sözü yaz</h2>
-          <p class="about">Kimin konuştuğunu yazmazsın. Enter'a basınca sıra ötekine geçer, adı kendiliğinden gelir. Dene:</p>
+          <p class="about"><span>Kimin konuştuğunu yazmazsın. Enter'a basınca sıra ötekine geçer, adı kendiliğinden gelir. Dene:</span></p>
           <Try bind:lines colors={COLORS} />
         </section>
 
         <section id="pano">
-          <p class="scene-no">Sahne 2</p>
+          <p class="scene-no"><small>Sahne 2</small></p>
           <h2>Sahneleri panoya as</h2>
-          <p class="about">Her sahne bir kart. Tut, istediğin yere koy; ipi de arkasından gelir.</p>
+          <p class="about"><span>Her sahne bir kart. Tut, istediğin yere koy; ipi de arkasından gelir.</span></p>
           <div class="wide"><Board {cards} /></div>
         </section>
 
         <section id="kadro">
-          <p class="scene-no">Sahne 3</p>
+          <p class="scene-no"><small>Sahne 3</small></p>
           <h2>Kim ne kadar konuşuyor</h2>
-          <p class="about">Yukarıda yazdıkların da burada. Birinin sözü uzadıkça payı da büyür.</p>
+          <p class="about"><span>Yukarıda yazdıkların da burada. Birinin sözü uzadıkça payı da büyür.</span></p>
           <div class="wide cast" role="img" aria-label="Karakterlerin sahnelere göre konuşma payı">
             {#each CAST as c (c)}
               <b style:color={COLORS[c]}>{c}</b>
@@ -164,9 +164,9 @@
         </section>
 
         <section id="birlikte">
-          <p class="scene-no">Sahne 4</p>
+          <p class="scene-no"><small>Sahne 4</small></p>
           <h2>Birlikte yazın</h2>
-          <p class="about">Oyunu bir arkadaşına aç, aynı sayfada yazın. Kim okur, kim yazar, sen seçersin.</p>
+          <p class="about"><span>Oyunu bir arkadaşına aç, aynı sayfada yazın. Kim okur, kim yazar, sen seçersin.</span></p>
           <Together colors={COLORS} />
         </section>
       </div>
@@ -257,6 +257,8 @@
   }
   header.lit {
     color: var(--ink);
+  }
+  header.in {
     background: var(--sheet);
   }
   header.over {
@@ -316,9 +318,22 @@
     letter-spacing: -0.02em;
     text-wrap: balance;
   }
+  .first > * {
+    animation: rise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  }
+  .first .row {
+    animation-delay: 0.3s;
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(26px);
+    }
+  }
   .first p {
     max-width: 30em;
     margin: 24px 0 32px;
+    animation-delay: 0.15s;
     color: #d6d6d6;
     font-size: 20px;
   }
@@ -395,43 +410,47 @@
     font-weight: 700;
   }
   .play {
-    --names: 108px;
-    --gap: 24px;
-    max-width: 1020px;
-    font-size: clamp(19px, 1.65vw, 25px);
+    --size: clamp(20px, 1.8vw, 32px);
+    --names: calc(5.2 * var(--size));
+    --gap: calc(1.1 * var(--size));
+    max-width: 1280px;
+    font-size: var(--size);
   }
   section {
     display: flow-root;
-    min-height: 78vh;
-    padding: 17vh 0 6vh;
+    min-height: 70vh;
+    padding: 17vh 0 5vh;
     scroll-margin-top: -6vh;
   }
   .scene-no {
     float: left;
     width: var(--names);
     color: #6b6b6b;
-    font-size: 15px;
-    line-height: clamp(34px, 3.8vw, 58px);
+    line-height: clamp(34px, 4vw, 72px);
     text-align: right;
   }
+  .scene-no small {
+    font-size: 15px;
+  }
   section h2,
-  .about {
+  .about,
+  .wide {
     margin-left: calc(var(--names) + var(--gap));
   }
   h2 {
-    font: 700 clamp(32px, 3.6vw, 56px) / 1.06 var(--display);
+    font: 700 clamp(32px, 3.8vw, 68px) / 1.06 var(--display);
     letter-spacing: -0.015em;
     text-wrap: balance;
   }
   .about {
-    max-width: 34em;
     margin-top: 16px;
-    margin-bottom: 44px;
+    margin-bottom: 2em;
     color: var(--soft);
-    font-size: 18px;
   }
-  .wide {
-    margin-left: calc(var(--names) + var(--gap));
+  .about span {
+    display: block;
+    max-width: 34em;
+    font-size: clamp(17px, 1.15vw, 21px);
   }
   .cast {
     display: grid;
@@ -560,9 +579,9 @@
       font-size: 16px;
     }
     .play {
+      --size: 18px;
       --names: 62px;
       --gap: 12px;
-      font-size: 18px;
     }
     .scene-no {
       float: none;
@@ -593,6 +612,9 @@
     }
     .outside {
       height: 100vh;
+    }
+    .first > * {
+      animation: none;
     }
     .bars span,
     .bars i,
