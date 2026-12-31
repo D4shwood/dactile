@@ -33,6 +33,14 @@ for doc in ornek-oyun final nonotes empty others; do
     echo "ok: $doc.pdf"
 done
 
+# As many pages as Typst makes of it (app/src-tauri/src/typeset.rs asks for the
+# same numbers).
+while read -r mode pages; do
+    case $mode in draft) doc=ornek-oyun ;; *) doc=$mode ;; esac
+    made=$(pdfinfo "$doc.pdf" | sed -n 's/^Pages: *//p')
+    [ "$made" = "$pages" ] || { echo "FAIL: $mode has $made pages, not $pages: Typst's look must follow"; exit 1; }
+done < "$root/tex/test/pages.txt"
+
 pdftotext -layout others.pdf others.txt
 grep -q 'Köylüler, çobanlar\.' others.txt || { echo "FAIL: others missing"; cat others.txt; exit 1; }
 grep -q 'Eski bir söz\.' others.txt || { echo "FAIL: footnote in a line missing"; cat others.txt; exit 1; }

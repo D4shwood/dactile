@@ -341,13 +341,23 @@ mod tests {
     #[test]
     fn the_example_is_set() {
         let dir = folder("typst");
+        // As many pages as the class makes of it: tex/test/run.sh asks XeLaTeX
+        // for the same numbers, so the two looks don't part unseen.
+        let class: HashMap<&str, &str> = include_str!("../../../tex/test/pages.txt")
+            .lines()
+            .filter_map(|l| l.split_once(' '))
+            .collect();
         for (mode, to) in [("draft", "[draft]"), ("final", "[final]")] {
             let play = dir.join(format!("{mode}.tex"));
             let text = EXAMPLE.replacen("[draft]", to, 1);
-            let Typeset::Built { pdf, left, .. } = build(&play, &text, true).unwrap() else {
+            let Typeset::Built {
+                pdf, left, copies, ..
+            } = build(&play, &text, true).unwrap()
+            else {
                 panic!("not for XeLaTeX");
             };
             assert_eq!(left, "");
+            assert_eq!(copies.to_string(), class[mode], "{mode}: pages");
             assert_eq!(Path::new(&pdf), dir.join(format!("{mode}.pdf")));
             assert!(std::fs::read(&pdf).unwrap().starts_with(b"%PDF"));
         }
