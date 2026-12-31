@@ -88,6 +88,13 @@ PROFILE
   apparmor_parser -r /etc/apparmor.d/bwrap || echo "the bwrap profile didn't load: deploy.sh will stop until bwrap starts"
 fi
 
+# What went wrong is written to the machine's log, and may name a person's
+# user name, a play's file or the address a request came from: it is forgotten
+# after thirty days, as the site's text on privacy says.
+install -d -m 755 /etc/systemd/journald.conf.d
+printf '[Journal]\nMaxRetentionSec=30day\nMaxFileSec=1day\n' > /etc/systemd/journald.conf.d/dactile.conf
+systemctl restart systemd-journald
+
 # Caddy: HTTPS with its own Let's Encrypt certificate, renewed by itself, in
 # front of Dactile, which listens on this machine alone.
 # Each site: its domain, the port its gate listens on, any header more, and

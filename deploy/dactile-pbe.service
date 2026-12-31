@@ -8,6 +8,15 @@ ExecStart=%h/pbe/bin/dactile-gate
 Restart=on-failure
 RestartSec=3
 UMask=0077
+# The gate and everyone's servers under it together. What goes past it ends
+# alone: the others, Caddy and the backup go on.
+MemoryHigh=40%
+MemoryMax=50%
+OOMPolicy=continue
+TasksMax=2048
+LimitNOFILE=65536
+# What is in memory is people's plays: none of it is written down in a crash.
+LimitCORE=0
 
 [Install]
 WantedBy=default.target
