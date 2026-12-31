@@ -5,6 +5,9 @@
   import { onMount } from "svelte";
   import Agree from "../terms/Agree.svelte";
   import Logo from "../../src/lib/Logo.svelte";
+  import G from "./G.svelte";
+  import Scene from "./Scene.svelte";
+  import "./form.css";
 
   /// `terms`: the day of the text on privacy and use that holds, if any.
   type Way = { google: boolean; mail: boolean; joins: boolean; terms: string };
@@ -174,347 +177,263 @@
 </script>
 
 <main>
-  <header class="brand"><Logo height={56} /></header>
+  <div class="way-in">
+    <a class="brand" href="/" aria-label="Dactile"><Logo height={38} /></a>
 
-  <section class="card">
-    {#if gone}
-      <h1>Bu bağlantı artık geçerli değil</h1>
-      <p class="muted">Kullanılmış ya da süresi dolmuş olabilir.</p>
-      <div class="row">
-        <button class="primary" onclick={() => go("/")}>Girişe dön</button>
-        {#if screen === "parola" && way.mail}
-          <button onclick={() => go("/parola")}>Yeni bağlantı iste</button>
-        {/if}
-      </div>
-    {:else if screen === "giris"}
-      <h1>Giriş</h1>
-      {#if way.google}
-        <a class="google" href="/giris/google"><span class="g">G</span> Google ile gir</a>
-        <div class="or"><span>ya da</span></div>
-      {/if}
-      <form
-        onsubmit={(e) => {
-          e.preventDefault();
-          void signIn();
-        }}
-      >
-        <label>
-          Kullanıcı adı ya da e-posta
-          <input bind:value={who} autocomplete="username" autocapitalize="none" spellcheck="false" required />
-        </label>
-        <label>
-          Parola
-          <input bind:value={password} type="password" autocomplete="current-password" required />
-        </label>
-        {#if error}<p class="error" role="alert">{error}</p>{/if}
-        <button class="primary" disabled={busy}>Gir</button>
-      </form>
-      <button class="link" onclick={() => go("/parola")}>Parolamı unuttum</button>
-    {:else if screen === "davet"}
-      {#if invited}
-        <h1>Dactile'a hoş geldin</h1>
-        <p class="lead">
-          {#if invited.own}
-            {invited.mail} adresiyle hesabını aç.
-          {:else}
-            {invited.by || "Site sahibi"} seni Dactile'a çağırıyor. Hesabını aç; kullanıcı adın klasörünün adı da olacak.
+    <section class="card">
+      {#if gone}
+        <h1>Bu bağlantı artık geçerli değil</h1>
+        <p class="muted">Kullanılmış ya da süresi dolmuş olabilir.</p>
+        <div class="row">
+          <button class="primary" onclick={() => go("/giris")}>Girişe dön</button>
+          {#if screen === "parola" && way.mail}
+            <button onclick={() => go("/parola")}>Yeni bağlantı iste</button>
           {/if}
-        </p>
+        </div>
+      {:else if screen === "giris"}
+        <h1>Giriş yap</h1>
         <form
           onsubmit={(e) => {
             e.preventDefault();
-            void accept();
+            void signIn();
           }}
         >
           <label>
-            Kullanıcı adı
-            <input
-              bind:value={id}
-              autocomplete="username"
-              autocapitalize="none"
-              spellcheck="false"
-              maxlength="32"
-              placeholder="ornek-ad"
-              required
-            />
-            <small class={{ bad: id !== "" && !idOk }}>Küçük harf, rakam ve tire; sonradan değişmez.</small>
+            Kullanıcı adı ya da e-posta
+            <input bind:value={who} autocomplete="username" autocapitalize="none" spellcheck="false" required />
           </label>
-          <label>
-            Görünen ad
-            <input bind:value={name} autocomplete="name" placeholder="Adın Soyadın" />
-          </label>
-          {#if way.google}
-            <button type="button" class="google" disabled={busy} onclick={acceptWithGoogle}>
-              <span class="g">G</span> Google hesabımla devam et
-            </button>
-            <div class="or"><span>ya da parolayla</span></div>
-          {/if}
-          {#if !invited.own}
-            <label>
-              E-posta
-              <input bind:value={mail} type="email" autocomplete="email" required />
-              {#if mail.trim().toLowerCase() !== invited.mail}
-                <small>Bu adrese bir doğrulama bağlantısı gidecek.</small>
-              {/if}
-            </label>
-          {/if}
           <label>
             Parola
-            <input bind:value={password} type="password" autocomplete="new-password" minlength="10" required />
-            <small>En az 10 karakter.</small>
-          </label>
-          <label>
-            Parola (yeniden)
-            <input bind:value={again} type="password" autocomplete="new-password" minlength="10" required />
-          </label>
-          {#if way.terms}<Agree bind:on={agrees} />{/if}
-          {#if error}<p class="error" role="alert">{error}</p>{/if}
-          <button class="primary" disabled={busy || !idOk}>Hesabı aç</button>
-        </form>
-      {:else}
-        <p class="muted">Davet açılıyor…</p>
-      {/if}
-    {:else if screen === "kayit"}
-      <h1>Hesap aç</h1>
-      {#if !way.joins}
-        <p>Şu anda yeni hesap açılmıyor. Bir davetin varsa postandaki bağlantıyı aç.</p>
-      {:else if asked}
-        <p>{newMail.trim()} adresine bir bağlantı gönderdik. Hesabını oradan açacaksın; bir gün geçerli.</p>
-        <p class="muted">Gelmediyse istenmeyen postalara da bak.</p>
-      {:else}
-        <form
-          onsubmit={(e) => {
-            e.preventDefault();
-            void join();
-          }}
-        >
-          <label>
-            E-posta
-            <input bind:value={newMail} type="email" autocomplete="email" required />
-            <small>Hesabını açacağın bağlantı bu adrese gelecek.</small>
+            <input bind:value={password} type="password" autocomplete="current-password" required />
           </label>
           {#if error}<p class="error" role="alert">{error}</p>{/if}
-          <button class="primary" disabled={busy}>Bağlantı gönder</button>
+          <button class="primary" disabled={busy}>Gir</button>
         </form>
-      {/if}
-      <button class="link" onclick={() => go("/")}>Girişe dön</button>
-    {:else if screen === "unuttum"}
-      <h1>Parolamı unuttum</h1>
-      {#if !way.mail}
-        <p>Bu site posta göndermiyor. Yeni bir parola bağlantısı için site sahibine yaz.</p>
-      {:else if sent}
-        <p>Bu adresle bir hesap varsa yeni parola bağlantısını gönderdik. Bir saat geçerli.</p>
-        <p class="muted">Gelmediyse istenmeyen postalara da bak.</p>
-      {:else}
-        <form
-          onsubmit={(e) => {
-            e.preventDefault();
-            void forgot();
-          }}
-        >
-          <label>
-            Hesabının e-posta adresi
-            <input bind:value={forgotMail} type="email" autocomplete="email" required />
-          </label>
+        {#if way.google}<a class="button google" href="/giris/google"><G /> Google ile gir</a>{/if}
+        <button class="link" onclick={() => go("/parola")}>Parolamı unuttum</button>
+      {:else if screen === "davet"}
+        {#if invited}
+          <h1>Dactile'a hoş geldin</h1>
+          <p class="lead">
+            {#if invited.own}
+              {invited.mail} adresiyle hesabını aç.
+            {:else}
+              {invited.by || "Site sahibi"} seni Dactile'a çağırıyor. Hesabını aç; kullanıcı adın klasörünün adı da olacak.
+            {/if}
+          </p>
+          <form
+            onsubmit={(e) => {
+              e.preventDefault();
+              void accept();
+            }}
+          >
+            <label>
+              Kullanıcı adı
+              <input
+                bind:value={id}
+                autocomplete="username"
+                autocapitalize="none"
+                spellcheck="false"
+                maxlength="32"
+                placeholder="ornek-ad"
+                required
+              />
+              <small class={{ bad: id !== "" && !idOk }}>Küçük harf, rakam ve tire; sonradan değişmez.</small>
+            </label>
+            <label>
+              Görünen ad
+              <input bind:value={name} autocomplete="name" placeholder="Adın Soyadın" />
+            </label>
+            {#if way.google}
+              <button type="button" class="google" disabled={busy} onclick={acceptWithGoogle}>
+                <G /> Google hesabımla devam et
+              </button>
+              <div class="or"><span>ya da parolayla</span></div>
+            {/if}
+            {#if !invited.own}
+              <label>
+                E-posta
+                <input bind:value={mail} type="email" autocomplete="email" required />
+                {#if mail.trim().toLowerCase() !== invited.mail}
+                  <small>Bu adrese bir doğrulama bağlantısı gidecek.</small>
+                {/if}
+              </label>
+            {/if}
+            <label>
+              Parola
+              <input bind:value={password} type="password" autocomplete="new-password" minlength="10" required />
+              <small>En az 10 karakter.</small>
+            </label>
+            <label>
+              Parola (yeniden)
+              <input bind:value={again} type="password" autocomplete="new-password" minlength="10" required />
+            </label>
+            {#if way.terms}<Agree bind:on={agrees} />{/if}
+            {#if error}<p class="error" role="alert">{error}</p>{/if}
+            <button class="primary" disabled={busy || !idOk}>Hesabı aç</button>
+          </form>
+        {:else}
+          <p class="muted">Davet açılıyor…</p>
+        {/if}
+      {:else if screen === "kayit"}
+        <h1>Hesap aç</h1>
+        {#if !way.joins}
+          <p>Şu anda yeni hesap açılmıyor. Bir davetin varsa postandaki bağlantıyı aç.</p>
+        {:else if asked}
+          <p>{newMail.trim()} adresine bir bağlantı gönderdik. Hesabını oradan açacaksın; bir gün geçerli.</p>
+          <p class="muted">Gelmediyse istenmeyen postalara da bak.</p>
+        {:else}
+          <form
+            onsubmit={(e) => {
+              e.preventDefault();
+              void join();
+            }}
+          >
+            <label>
+              E-posta
+              <input bind:value={newMail} type="email" autocomplete="email" required />
+              <small>Hesabını açacağın bağlantı bu adrese gelecek.</small>
+            </label>
+            {#if error}<p class="error" role="alert">{error}</p>{/if}
+            <button class="primary" disabled={busy}>Bağlantı gönder</button>
+          </form>
+        {/if}
+        <button class="link" onclick={() => go("/giris")}>Girişe dön</button>
+      {:else if screen === "unuttum"}
+        <h1>Parolamı unuttum</h1>
+        {#if !way.mail}
+          <p>Bu site posta göndermiyor. Yeni bir parola bağlantısı için site sahibine yaz.</p>
+        {:else if sent}
+          <p>Bu adresle bir hesap varsa yeni parola bağlantısını gönderdik. Bir saat geçerli.</p>
+          <p class="muted">Gelmediyse istenmeyen postalara da bak.</p>
+        {:else}
+          <form
+            onsubmit={(e) => {
+              e.preventDefault();
+              void forgot();
+            }}
+          >
+            <label>
+              Hesabının e-posta adresi
+              <input bind:value={forgotMail} type="email" autocomplete="email" required />
+            </label>
+            {#if error}<p class="error" role="alert">{error}</p>{/if}
+            <button class="primary" disabled={busy}>Bağlantı gönder</button>
+          </form>
+        {/if}
+        <button class="link" onclick={() => go("/giris")}>Girişe dön</button>
+      {:else if screen === "parola"}
+        {#if whose}
+          <h1>Yeni parola</h1>
+          <p class="lead">Merhaba {whose.name}. Yeni parolanı seç; öteki cihazlardaki oturumların kapanacak.</p>
+          <form
+            onsubmit={(e) => {
+              e.preventDefault();
+              void reset();
+            }}
+          >
+            <label>
+              Yeni parola
+              <input bind:value={password} type="password" autocomplete="new-password" minlength="10" required />
+              <small>En az 10 karakter.</small>
+            </label>
+            <label>
+              Yeni parola (yeniden)
+              <input bind:value={again} type="password" autocomplete="new-password" minlength="10" required />
+            </label>
+            {#if error}<p class="error" role="alert">{error}</p>{/if}
+            <button class="primary" disabled={busy}>Parolayı kaydet ve gir</button>
+          </form>
+        {:else}
+          <p class="muted">Bağlantı açılıyor…</p>
+        {/if}
+      {:else if screen === "cihaz"}
+        {#if linked === true}
+          <h1>Bilgisayar bağlandı</h1>
+          <p>Masaüstündeki Dactile'a dönebilirsin; sitedeki oyunların orada da görünecek.</p>
+          <p class="muted">Bağlı bilgisayarları Ayarlar &gt; Hesabım'dan kaldırabilirsin.</p>
+        {:else if linked === false}
+          <h1>Bağlanmadı</h1>
+          <p>Bu bilgisayar hesabına bağlanmadı.</p>
+          <a class="button" href="/">Dactile'a git</a>
+        {:else if desk}
+          <h1>Bu bilgisayar bağlansın mı?</h1>
+          <p class="lead"><b>{desk.name || "Adı olmayan bir bilgisayar"}</b> hesabına bağlanmak istiyor.</p>
+          <p class="code" aria-label="Kod">{desk.code.slice(0, 4)}-{desk.code.slice(4)}</p>
+          <p class="muted">
+            Bu kod masaüstündeki Dactile'da görünenle aynı değilse ya da bağlanmayı sen istemediysen Hayır de. Bağlanan bilgisayar
+            oyunlarını açıp yazabilir.
+          </p>
           {#if error}<p class="error" role="alert">{error}</p>{/if}
-          <button class="primary" disabled={busy}>Bağlantı gönder</button>
-        </form>
-      {/if}
-      <button class="link" onclick={() => go("/")}>Girişe dön</button>
-    {:else if screen === "parola"}
-      {#if whose}
-        <h1>Yeni parola</h1>
-        <p class="lead">Merhaba {whose.name}. Yeni parolanı seç; öteki cihazlardaki oturumların kapanacak.</p>
-        <form
-          onsubmit={(e) => {
-            e.preventDefault();
-            void reset();
-          }}
-        >
-          <label>
-            Yeni parola
-            <input bind:value={password} type="password" autocomplete="new-password" minlength="10" required />
-            <small>En az 10 karakter.</small>
-          </label>
-          <label>
-            Yeni parola (yeniden)
-            <input bind:value={again} type="password" autocomplete="new-password" minlength="10" required />
-          </label>
+          <div class="row">
+            <button class="primary" disabled={busy} onclick={() => answerDesk(true)}>Evet, bağla</button>
+            <button disabled={busy} onclick={() => answerDesk(false)}>Hayır</button>
+          </div>
+        {:else}
+          <p class="muted">Açılıyor…</p>
+        {/if}
+      {:else if screen === "dogrula"}
+        {#if checkedMail}
+          <h1>Adresin doğrulandı</h1>
+          <p>{checkedMail} artık hesabının adresi.</p>
+          <a class="button primary" href="/">Dactile'a git</a>
+        {:else}
+          <p class="muted">Doğrulanıyor…</p>
+        {/if}
+      {:else if screen === "kal"}
+        {#if stayed}
+          <h1>Hesabın duruyor</h1>
+          <p>Silme durduruldu; oyunların yerinde.</p>
+          <a class="button primary" href="/">Dactile'a git</a>
+        {:else}
+          <h1>Hesabın kalsın mı?</h1>
+          <p class="lead">Hesabın silinmek üzere. Vazgeçersen hesabın da oyunların da olduğu gibi kalır.</p>
           {#if error}<p class="error" role="alert">{error}</p>{/if}
-          <button class="primary" disabled={busy}>Parolayı kaydet ve gir</button>
-        </form>
-      {:else}
-        <p class="muted">Bağlantı açılıyor…</p>
+          <button class="primary" disabled={busy} onclick={stay}>Silmekten vazgeç</button>
+        {/if}
       {/if}
-    {:else if screen === "cihaz"}
-      {#if linked === true}
-        <h1>Bilgisayar bağlandı</h1>
-        <p>Masaüstündeki Dactile'a dönebilirsin; sitedeki oyunların orada da görünecek.</p>
-        <p class="muted">Bağlı bilgisayarları Ayarlar &gt; Hesabım'dan kaldırabilirsin.</p>
-      {:else if linked === false}
-        <h1>Bağlanmadı</h1>
-        <p>Bu bilgisayar hesabına bağlanmadı.</p>
-        <a class="button" href="/">Dactile'a git</a>
-      {:else if desk}
-        <h1>Bu bilgisayar bağlansın mı?</h1>
-        <p class="lead"><b>{desk.name || "Adı olmayan bir bilgisayar"}</b> hesabına bağlanmak istiyor.</p>
-        <p class="code" aria-label="Kod">{desk.code.slice(0, 4)}-{desk.code.slice(4)}</p>
-        <p class="muted">
-          Bu kod masaüstündeki Dactile'da görünenle aynı değilse ya da bağlanmayı sen istemediysen Hayır de. Bağlanan bilgisayar
-          oyunlarını açıp yazabilir.
-        </p>
-        {#if error}<p class="error" role="alert">{error}</p>{/if}
-        <div class="row">
-          <button class="primary" disabled={busy} onclick={() => answerDesk(true)}>Evet, bağla</button>
-          <button disabled={busy} onclick={() => answerDesk(false)}>Hayır</button>
-        </div>
-      {:else}
-        <p class="muted">Açılıyor…</p>
-      {/if}
-    {:else if screen === "dogrula"}
-      {#if checkedMail}
-        <h1>Adresin doğrulandı</h1>
-        <p>{checkedMail} artık hesabının adresi.</p>
-        <a class="button primary" href="/">Dactile'a git</a>
-      {:else}
-        <p class="muted">Doğrulanıyor…</p>
-      {/if}
-    {:else if screen === "kal"}
-      {#if stayed}
-        <h1>Hesabın duruyor</h1>
-        <p>Silme durduruldu; oyunların yerinde.</p>
-        <a class="button primary" href="/">Dactile'a git</a>
-      {:else}
-        <h1>Hesabın kalsın mı?</h1>
-        <p class="lead">Hesabın silinmek üzere. Vazgeçersen hesabın da oyunların da olduğu gibi kalır.</p>
-        {#if error}<p class="error" role="alert">{error}</p>{/if}
-        <button class="primary" disabled={busy} onclick={stay}>Silmekten vazgeç</button>
-      {/if}
-    {/if}
-  </section>
+    </section>
 
-  {#if screen === "giris" && !gone}
-    {#if way.joins}
-      <p class="foot">Hesabın yok mu? <button class="link here" onclick={() => go("/kayit")}>Hesap aç</button></p>
-    {:else}
-      <p class="foot">Hesabın yok mu? Dactile yalnızca davetle açılır: seni çağıracak kişiye yaz.</p>
+    {#if screen === "giris" && !gone}
+      {#if way.joins}
+        <p class="foot">Hesabın yok mu? <button class="link here" onclick={() => go("/kayit")}>Hesap aç</button></p>
+      {:else}
+        <p class="foot">Hesabın yok mu? Dactile yalnızca davetle açılır: seni çağıracak kişiye yaz.</p>
+      {/if}
+      {#if way.terms}<p class="foot"><a href="/gizlilik">Gizlilik ve kullanım</a></p>{/if}
     {/if}
-    {#if way.terms}<p class="foot"><a href="/gizlilik">Gizlilik ve kullanım</a></p>{/if}
-  {/if}
+  </div>
+  <Scene />
 </main>
 
 <style>
   :global(body) {
-    min-height: 100vh;
     overflow: auto;
     user-select: auto;
     background: var(--page);
     color: var(--fg);
   }
   main {
-    max-width: 392px;
-    margin: 0 auto;
-    padding: 14vh 16px 40px;
+    display: grid;
+    grid-template-columns: clamp(380px, 32vw, 480px) minmax(0, 1fr);
+  }
+  .way-in {
+    min-height: 100vh;
   }
   .brand {
-    margin-bottom: 44px;
-  }
-  h1 {
-    font-weight: 700;
-    font-size: 22px;
-    margin: 0 0 16px;
-    color: var(--fg);
+    align-self: flex-start;
   }
   .code {
     margin: 4px 0 10px;
-    color: var(--fg);
     font: 600 26px var(--mono);
     text-align: center;
-  }
-  .lead {
-    margin: -6px 0 16px;
-    line-height: 1.45;
-  }
-  form {
-    display: grid;
-    gap: 14px;
-  }
-  label {
-    display: grid;
-    gap: 5px;
-    font-size: 13px;
-    color: var(--chrome-muted);
-  }
-  input {
-    font: inherit;
-    font-size: 15px;
-    color: var(--fg);
-    background: var(--page);
-    border: 1px solid var(--faint);
-    padding: 9px 12px;
-  }
-  input:focus {
-    outline: none;
-    border-color: var(--fg);
-    box-shadow: inset 0 0 0 1px var(--fg);
-  }
-  small {
-    font-size: 12px;
-    color: var(--muted);
-  }
-  small.bad {
-    color: var(--claret-deep);
-  }
-  button,
-  .button {
-    font: inherit;
-    font-size: 15px;
-    padding: 10px 14px;
-    border: 1px solid var(--chrome-line);
-    background: var(--chrome-2);
-    color: var(--chrome-fg);
-    cursor: pointer;
-    text-align: center;
-    text-decoration: none;
-  }
-  .primary {
-    background: var(--fg);
-    border-color: var(--fg);
-    color: var(--page);
-    font-weight: 600;
-  }
-  .primary:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--fg) 85%, var(--page));
-  }
-  button:disabled {
-    opacity: 0.6;
-    cursor: default;
-  }
-  .google {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    width: 100%;
-    box-sizing: border-box;
-    padding: 10px 14px;
-    border: 1px solid var(--chrome-line);
-    background: var(--page);
-    color: var(--fg);
-    text-decoration: none;
-    font-size: 15px;
-  }
-  .g {
-    font-weight: 700;
-    color: #4285f4;
   }
   .or {
     display: flex;
     align-items: center;
     gap: 10px;
-    margin: 14px 0;
-    color: var(--faint);
-    font-size: 12px;
+    color: var(--muted);
+    font-size: 13px;
   }
   .or::before,
   .or::after {
@@ -522,41 +441,31 @@
     flex: 1;
     border-top: 1px solid var(--chrome-line);
   }
-  .link {
-    background: none;
-    border: 0;
-    padding: 0;
-    margin-top: 14px;
-    color: var(--fg);
-    font-size: 14px;
-    text-decoration: underline;
-  }
-  .here {
-    margin: 0;
-    font-size: inherit;
-  }
   .row {
     display: flex;
     gap: 10px;
-    flex-wrap: wrap;
   }
-  .muted {
-    color: var(--muted);
-  }
-  .error {
+  .way-in .here {
     margin: 0;
-    padding: 8px 12px;
-    color: var(--danger);
+    font-size: inherit;
+  }
+  .foot {
+    margin: 0 0 8px;
     font-size: 14px;
-    border: 1px solid var(--danger);
+    color: var(--chrome-muted);
   }
   .foot a {
     color: inherit;
   }
-  .foot {
-    margin: 16px 0 0;
-    font-size: 13px;
-    line-height: 1.45;
-    color: var(--chrome-muted);
+  @media (max-width: 860px) {
+    main {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    main > :global(.scene) {
+      order: -1;
+    }
+    .way-in {
+      min-height: 0;
+    }
   }
 </style>

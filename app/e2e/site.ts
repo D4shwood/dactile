@@ -121,7 +121,7 @@ async function start(browser: Browser): Promise<{ site: Site; stop: () => Promis
     DACTILE_SANDBOX: process.env.DACTILE_SANDBOX ?? "",
   };
   const codes = Object.entries(PEOPLE).map(([id, name]) => {
-    execFileSync(GATE, ["add", id, name, ...(id === "ada" ? ["--owner"] : [])], { env });
+    execFileSync(GATE, ["add", id, name, "--mail", `${id}@example.com`, ...(id === "ada" ? ["--owner"] : [])], { env });
     const link = execFileSync(GATE, ["reset", id], { env, stdio: ["ignore", "pipe", "ignore"] });
     return [id as Who, link.toString().trim().split("/").pop()!] as const;
   });
@@ -168,7 +168,7 @@ async function start(browser: Browser): Promise<{ site: Site; stop: () => Promis
       await page.addInitScript(() =>
         document.addEventListener("securitypolicyviolation", (e) => console.error(`blocked: ${e.violatedDirective} ${e.blockedURI} ${e.sourceFile}`)),
       );
-      await page.goto(url);
+      await page.goto(`${url}/giris`);
       await page.getByLabel("Kullanıcı adı ya da e-posta").fill(who);
       await page.getByLabel("Parola", { exact: true }).fill(password(who));
       await page.getByRole("button", { name: "Gir", exact: true }).click();

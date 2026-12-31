@@ -12,6 +12,7 @@ pub(super) fn routes() -> Router<Shared> {
         .route("/hesap", get(account).post(account_rename))
         .route("/hesap/parola", post(account_password))
         .route("/hesap/eposta", post(account_mail))
+        .route("/hesap/google", post(account_google))
         .route("/hesap/cik", post(account_out))
         .route("/hesap/indir", get(account_take))
         .route("/hesap/sil", post(account_leave))
@@ -62,6 +63,7 @@ async fn account(State(g): State<Shared>, Extension(p): Extension<Person>) -> Js
         "role": p.role,
         "mail": p.mail,
         "checked": p.checked,
+        "checking": people::checking(&g.home, &p.id),
         "password": people::has_password(&g.home, &p.id),
         "google": g.google.is_some(),
         "sends": g.mail.is_some(),
@@ -281,6 +283,16 @@ async fn account_mail(
                 "The mail couldn't be sent; try again in a moment.",
             ),
         )
+    }
+}
+
+/// To Google, to say an address is theirs: no mail has to be sent for it.
+async fn account_google(State(g): State<Shared>, Extension(p): Extension<Person>) -> Response {
+    match outside::set_out(&g, Some(outside::Trip::Own(p.id))) {
+        Ok((cookie, to)) => {
+            ([(header::SET_COOKIE, cookie)], Json(json!({ "to": to }))).into_response()
+        }
+        Err(r) => *r,
     }
 }
 

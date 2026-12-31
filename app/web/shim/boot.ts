@@ -1,5 +1,6 @@
-// The page's start: signed in, the interface comes; signed out, the door:
-// the gate's sign-in page (web/door/), or a password where one server runs
+// The page's start: signed in, the interface comes; signed out, a page on
+// what Dactile is (web/intro/) and, from it, the door: the gate's sign-in
+// page (web/door/), or a password where one server runs
 // for one person. Signed out later, the page asks again.
 
 import { post } from "./core";
@@ -30,6 +31,12 @@ function askPassword(wrong = false) {
     }
   });
 }
+
+/// What an account lacks is asked for on whatever page its person came to.
+/// Where they were on their way to is kept for the way back from Google.
+const complete = async (kept: [string, string | null]) => {
+  if ((await door)?.kind === "accounts") await (await import("../door/setup")).setup(kept);
+};
 
 /// The links mail brings: an invitation, a new password, an address; and
 /// the page a desktop opens to be linked. They open the door's page whether or not this browser is signed in.
@@ -82,8 +89,18 @@ if (TERMS.test(location.pathname)) {
   const { open } = await import("../link/main");
   const d = await door;
   open(link, { google: d?.google === true, terms: d?.terms ?? "" });
-} else if (!DOOR.test(location.pathname) && (await signedIn())) {
+  void complete(["dactile-link", link]);
+} else if ((!DOOR.test(location.pathname) || location.pathname === "/giris") && (await signedIn())) {
+  if (location.pathname === "/giris") history.replaceState(null, "", "/");
   sessionStorage.removeItem("dactile-link");
   if (reading) location.replace(`/p/${reading}`);
-  else await import("../../src/main");
+  else {
+    const play = sessionStorage.getItem("dactile-open");
+    await import("../../src/main");
+    void complete(["dactile-open", play]);
+  }
+} else if (location.pathname === "/" && (await door)?.kind === "accounts") {
+  // Someone new, or signed out: what this is, and the way in.
+  const { open } = await import("../intro/main");
+  open({ joins: (await door).joins === true, terms: (await door).terms ?? "" });
 } else await ask();

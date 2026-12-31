@@ -43,7 +43,7 @@ mod outside;
 mod owner;
 mod plays;
 
-use outside::{Asked, Joining};
+use outside::{Asked, Trip};
 
 /// A person's server, while it runs.
 struct Theirs {
@@ -122,8 +122,9 @@ pub struct Gate {
     door: Door,
     /// The browsers accounts were signed in from (`KNOWN`).
     known: Door,
-    /// Invitations being taken up with Google, for the trip: by its state.
-    trips: std::sync::Mutex<HashMap<String, (u64, Joining)>>,
+    /// What trips to Google were set out on for, by their state; one that
+    /// only signs in isn't here.
+    trips: std::sync::Mutex<HashMap<String, (u64, Trip)>>,
     running: tokio::sync::Mutex<HashMap<String, Arc<Theirs>>>,
     client: Client<HttpConnector, Body>,
     /// The projects' plays open now, written live (`room.rs`).

@@ -1,0 +1,134 @@
+/* The column at the left, of the door and of the step that asks an account
+   for a password: one look for both. */
+.way-in {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: 40px 44px;
+  background: var(--page);
+  color: var(--fg);
+  font-size: 16px;
+  line-height: 1.5;
+}
+.way-in .card {
+  margin: auto 0;
+  padding: 36px 0;
+}
+.way-in h1 {
+  margin: 0 0 20px;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.way-in p {
+  margin: 0 0 14px;
+}
+.way-in .lead {
+  margin: -8px 0 20px;
+  color: var(--chrome-muted);
+}
+.way-in form {
+  display: grid;
+  gap: 14px;
+}
+.way-in label {
+  display: grid;
+  gap: 5px;
+  font-size: 14px;
+  color: var(--chrome-muted);
+}
+.way-in input:not([type="checkbox"]) {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 11px 13px;
+  border: 1px solid var(--faint);
+  border-radius: 0;
+  background: var(--page);
+  color: var(--fg);
+  font: inherit;
+  font-size: 17px;
+}
+.way-in input:not([type="checkbox"]):focus {
+  outline: 2px solid var(--fg);
+  outline-offset: -1px;
+}
+.way-in small {
+  font-size: 13px;
+  color: var(--muted);
+}
+.way-in small.bad {
+  color: var(--claret-deep);
+}
+.way-in button,
+.way-in .button {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 11px;
+  width: 100%;
+  padding: 12px 20px;
+  border: 1px solid var(--faint);
+  border-radius: 0;
+  background: var(--page);
+  color: var(--fg);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.way-in button:hover:not(:disabled),
+.way-in .button:hover {
+  background: var(--chrome-2);
+}
+.way-in .primary,
+.way-in .primary:hover:not(:disabled) {
+  border-color: var(--fg);
+  background: var(--fg);
+  color: var(--page);
+}
+.way-in .primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--fg) 85%, var(--page));
+}
+.way-in button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.way-in :is(button, a):focus-visible {
+  outline: 3px solid #e63e1e;
+  outline-offset: 2px;
+}
+.way-in .google {
+  margin-top: 8px;
+}
+.way-in .link,
+.way-in .link:hover:not(:disabled) {
+  display: inline;
+  width: auto;
+  margin-top: 16px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 15px;
+  font-weight: 400;
+  text-decoration: underline;
+}
+.way-in .muted {
+  color: var(--muted);
+}
+.way-in .error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 15px;
+}
+@media (max-width: 860px) {
+  .way-in {
+    padding: 26px 22px 40px;
+  }
+  .way-in .card {
+    margin: 0;
+    padding: 28px 0;
+  }
+}

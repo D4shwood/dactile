@@ -2,6 +2,7 @@
 // in, and for the links mail brings (an invitation, a new password, an
 // address to check).
 import { mount } from "svelte";
+import "../../src/fonts/fonts.css";
 import "../../src/lib/theme.css";
 import { applyLook } from "../../src/lib/look";
 import { LOOK } from "../link/look";

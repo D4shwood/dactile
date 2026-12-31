@@ -196,6 +196,74 @@ async fn the_address_on_the_list_comes_in_and_no_other() {
         people::peek(&home, &code).is_none(),
         "the invitation is used up"
     );
+    // Someone signed in with a password, without an address: Google says
+    // which is theirs, and it is their account's from then on.
+    people::add(&home, "cem", "Cem Ak", false, None).unwrap();
+    people::set_password(&home, "cem", "cem için parola").unwrap();
+    let r = Request::post("/api/giris")
+        .header(header::CONTENT_TYPE, "application/json")
+        .header("sec-fetch-site", "same-origin")
+        .body(Body::from(
+            json!({ "who": "cem", "password": "cem için parola" }).to_string(),
+        ))
+        .unwrap();
+    let (s, cookies, _) = send(&app, r).await;
+    assert_eq!(s, StatusCode::OK);
+    let cem = cookies
+        .iter()
+        .find(|c| c.starts_with("dactile="))
+        .unwrap()
+        .clone();
+    let bind = |who: String| {
+        let r = Request::post("/api/hesap/google")
+            .header(header::COOKIE, who)
+            .header("x-dactile", "1")
+            .body(Body::empty())
+            .unwrap();
+        let app = app.clone();
+        async move {
+            let r = app.oneshot(r).await.unwrap();
+            let s = r.status();
+            let trip = r.headers().get(header::SET_COOKIE).cloned();
+            let trip = trip.map(|c| c.to_str().unwrap().split(';').next().unwrap().to_string());
+            let said = r.into_body().collect().await.unwrap().to_bytes();
+            let to = serde_json::from_slice::<Value>(&said).unwrap()["to"]
+                .as_str()
+                .unwrap_or_default()
+                .to_string();
+            (s, trip.unwrap_or_default(), to)
+        }
+    };
+    let (s, _, _) = bind(String::new()).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED, "no one signed in, no trip");
+    // Back in a browser no longer signed in as Cem, or as someone else: no.
+    let ada = session.clone();
+    for other in [String::new(), format!("; {ada}")] {
+        let (_, trip, to) = bind(cem.clone()).await;
+        *claims.lock().unwrap() = good(&param(&to, "nonce"), "cem@gmail.com");
+        let r = get(&back(&param(&to, "state")), &format!("{trip}{other}"));
+        assert_eq!(send(&app, r).await.0, StatusCode::BAD_REQUEST);
+        assert_eq!(people::find(&home, "cem").unwrap().mail, "");
+    }
+    // An address that is someone else's stays theirs.
+    for (mail, answer) in [
+        ("ada@example.com", StatusCode::BAD_REQUEST),
+        ("Cem@Gmail.com", StatusCode::SEE_OTHER),
+    ] {
+        let (s, trip, to) = bind(cem.clone()).await;
+        assert_eq!(s, StatusCode::OK);
+        *claims.lock().unwrap() = good(&param(&to, "nonce"), mail);
+        let r = get(&back(&param(&to, "state")), &format!("{trip}; {cem}"));
+        let (s, cookies, _) = send(&app, r).await;
+        assert_eq!(s, answer, "{mail}");
+        assert!(
+            !cookies.iter().any(|c| c.starts_with("dactile=")),
+            "no one is signed in by it"
+        );
+    }
+    let p = people::find(&home, "cem").unwrap();
+    assert_eq!((p.mail.as_str(), p.checked), ("cem@gmail.com", true));
+    assert_eq!(people::find(&home, "ada").unwrap().mail, "ada@example.com");
     // Next time Google alone lets her in.
     let (trip, state, nonce) = set_out().await;
     *claims.lock().unwrap() = good(&nonce, "ece@gmail.com");

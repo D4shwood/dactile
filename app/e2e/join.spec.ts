@@ -5,7 +5,7 @@ import { expect, test } from "./site";
 test("someone with no invitation opens an account from the mail", async ({ browser, site }) => {
   const page = await (await browser.newContext({ locale: "tr-TR", viewport: { width: 1100, height: 760 } })).newPage();
   await page.goto(site.url);
-  await page.getByRole("button", { name: "Hesap aç" }).click();
+  await page.getByRole("link", { name: "Hesap aç" }).click();
   await expect(page).toHaveURL(/\/kayit$/);
   await page.getByLabel("E-posta").fill("deniz@example.com");
   await page.getByRole("button", { name: "Bağlantı gönder" }).click();

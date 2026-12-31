@@ -288,12 +288,12 @@ async fn invitation_by_google(
     }
     match set_out(
         &g,
-        Some(Joining {
+        Some(Trip::Join(Joining {
             code,
             id,
             name: b.name,
             agreed: b.agreed,
-        }),
+        })),
     ) {
         Ok((cookie, to)) => {
             ([(header::SET_COOKIE, cookie)], Json(json!({ "to": to }))).into_response()
@@ -567,7 +567,7 @@ async fn key_in(State(g): State<Shared>, headers: HeaderMap, Url(code): Url<Stri
         Some(person) => let_in(&g, &headers, &person),
         None => {
             g.door.wrong(&from);
-            Redirect::to("/").into_response()
+            Redirect::to("/giris").into_response()
         }
     }
 }
@@ -590,8 +590,15 @@ pub(super) struct Joining {
     agreed: String,
 }
 
+/// What a trip to Google is for, when it isn't to sign in.
+pub(super) enum Trip {
+    Join(Joining),
+    /// Whoever set out, signed in as this one, says the address is theirs.
+    Own(String),
+}
+
 /// A trip to Google: its cookie, and where the browser goes.
-fn set_out(g: &Gate, joining: Option<Joining>) -> Result<(String, String), Box<Response>> {
+pub(super) fn set_out(g: &Gate, what: Option<Trip>) -> Result<(String, String), Box<Response>> {
     let Some(google) = &g.google else {
         return Err(Box::new(no_longer_good()));
     };
@@ -601,14 +608,14 @@ fn set_out(g: &Gate, joining: Option<Joining>) -> Result<(String, String), Box<R
             "no randomness",
         )));
     };
-    if let Some(j) = joining {
+    if let Some(what) = what {
         let mut trips = g.trips.lock().unwrap_or_else(|e| e.into_inner());
         let now = door::now();
         trips.retain(|_, (since, _)| now.saturating_sub(*since) < 600);
         if trips.len() > 1000 {
             trips.clear();
         }
-        trips.insert(state.clone(), (now, j));
+        trips.insert(state.clone(), (now, what));
     }
     let secure = if g.secure { "; Secure" } else { "" };
     let cookie =
@@ -637,9 +644,8 @@ fn page(title: &str, body: &str) -> Html<String> {
         r#"<!doctype html><html lang="tr"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="robots" content="noindex">
 <title>Dactile</title></head>
-<body style="max-width:22rem;margin:20vh auto;padding:0 1rem;font-family:system-ui,sans-serif;background:#f6f1e7;color:#2b2522">
-<h1 style="font-family:monospace;letter-spacing:.4em;margin:0 0 1.5rem">DACTILE</h1>
-<p style="font-size:1.1rem;margin:0 0 1rem">{title}</p>{body}</body></html>"#
+<body style="max-width:26rem;margin:18vh auto;padding:0 1.25rem;font:16px/1.5 system-ui,sans-serif;background:#fbfbfb;color:#111">
+<h1 style="font-size:1.6rem;line-height:1.2;margin:0 0 1rem">{title}</h1>{body}</body></html>"#
     ))
 }
 
@@ -648,7 +654,7 @@ fn not_on_the_list() -> Response {
         StatusCode::FORBIDDEN,
         page(
             "Bu Google hesabıyla açılmış bir Dactile hesabı yok.",
-            r#"<p>Dactile yalnızca davetle açılır. Davet aldıysan postadaki bağlantıdan hesabını aç; hesabın varsa <a href="/">kullanıcı adınla gir</a>.</p>"#,
+            r#"<p>Dactile yalnızca davetle açılır. Davet aldıysan postadaki bağlantıdan hesabını aç; hesabın varsa <a href="/giris">kullanıcı adınla gir</a>.</p>"#,
         ),
     )
         .into_response()
@@ -660,7 +666,7 @@ fn google_failed(why: &str) -> Response {
         StatusCode::BAD_REQUEST,
         page(
             "Google ile giriş tamamlanamadı.",
-            &format!(r#"<p>{why}</p><p><a href="/">Girişe dön</a>.</p>"#),
+            &format!(r#"<p>{why}</p><p><a href="/giris">Geri dön</a>.</p>"#),
         ),
     )
         .into_response()
@@ -689,12 +695,12 @@ async fn from_google(
     let Some((state, nonce)) = trip.filter(|(state, _)| door::same(state, &back.state)) else {
         return google_failed("");
     };
-    let joining = g
+    let what = g
         .trips
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .remove(&state)
-        .map(|(_, j)| j);
+        .map(|(_, what)| what);
     let asked = tokio::task::spawn_blocking(move || google.whose(&back.code, &nonce)).await;
     let mail = match asked {
         Ok(Ok(mail)) => mail,
@@ -705,8 +711,25 @@ async fn from_google(
         }
         Err(_) => return google_failed(""),
     };
-    let person = match joining {
-        Some(j) => {
+    let person = match what {
+        // The one who set out, and still signed in here as them: their own
+        // address from now on. No one is signed in by it.
+        Some(Trip::Own(id)) => {
+            let still = session(&headers)
+                .and_then(|t| g.door.who(&t))
+                .is_some_and(|who| who == id);
+            if !still {
+                return google_failed("");
+            }
+            let home = g.home.clone();
+            let kept = tokio::task::spawn_blocking(move || people::own_address(&home, &id, &mail));
+            return match kept.await {
+                Ok(Ok(_)) => trip_over(Redirect::to("/").into_response()),
+                Ok(Err(why)) => google_failed(&why),
+                Err(_) => google_failed(""),
+            };
+        }
+        Some(Trip::Join(j)) => {
             if !still_open(&g, &j.code) {
                 return google_failed(NO_ROOM.0);
             }
@@ -746,8 +769,11 @@ async fn from_google(
         },
     };
     g.door.right(&from);
-    let mut answer = let_in(&g, &headers, &person);
-    // The trip is over.
+    trip_over(let_in(&g, &headers, &person))
+}
+
+/// `answer`, with the trip's cookie taken back.
+fn trip_over(mut answer: Response) -> Response {
     if let Ok(over) = HeaderValue::from_str(&format!("{TRIP}=; Path=/giris; Max-Age=0")) {
         answer.headers_mut().append(header::SET_COOKIE, over);
     }

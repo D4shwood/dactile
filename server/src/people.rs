@@ -835,6 +835,14 @@ pub fn check_address(home: &Path, id: &str, mail: &str) -> Result<String, String
     )
 }
 
+/// Whether an address was sent a mail to say it is `id`'s, and can still be
+/// opened.
+pub fn checking(home: &Path, id: &str) -> bool {
+    codes(home)
+        .iter()
+        .any(|c| matches!(&c.errand, Errand::Dogrula { id: who, .. } if who == id))
+}
+
 /// Uses an address's code: the account, now with that address, checked.
 pub fn checked(home: &Path, code: &str) -> Result<Person, String> {
     let no = || {
@@ -848,10 +856,20 @@ pub fn checked(home: &Path, code: &str) -> Result<Person, String> {
     else {
         return Err(no());
     };
+    own_address(home, &id, &mail)
+}
+
+/// `mail` is `id`'s, as something sent to it, or Google, says: their
+/// address from now on, checked.
+pub fn own_address(home: &Path, id: &str, mail: &str) -> Result<Person, String> {
+    let mail = address(mail)?;
     let _one = one_at_a_time();
     let mut people = list(home);
-    free_address(&people, &mail, &id)?;
-    let p = people.iter_mut().find(|p| p.id == id).ok_or_else(no)?;
+    free_address(&people, &mail, id)?;
+    let p = people
+        .iter_mut()
+        .find(|p| p.id == id)
+        .ok_or_else(|| lang("Böyle bir hesap yok.", "There is no such account."))?;
     p.mail = mail;
     p.checked = true;
     let p = p.clone();
