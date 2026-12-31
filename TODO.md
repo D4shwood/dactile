@@ -1,11 +1,11 @@
 # TODO
 
-## After 2.0
+## Next
 
-- Plays kept in step between the computer and a site, with nothing lost when both changed.
-- Plays of one's own on Windows, not a site's alone; a signed installer.
+- 2.1 out of its beta: plays kept in step between the computer and a site, and plays of one's own on Windows.
+- A signed installer for Windows, by way of the Store.
 - An app for Android.
-- Every PDF by Typst: actors' copies, copies with notes, books. Then XeLaTeX goes.
+- The sites' PDFs by Typst too, as the desktop's are. Then XeLaTeX goes.
 - Books in the new format; the old editor goes once old plays are converted.
 - In the new format: templates of one's own, small caps, superscript.
 

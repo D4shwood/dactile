@@ -507,13 +507,41 @@ fn updater(app: &tauri::AppHandle) -> Result<Option<tauri_plugin_updater::Update
     builder.build().map(Some).map_err(|e| e.to_string())
 }
 
+/// What stopped an update, for the writer: what it means for them first.
+fn why(e: tauri_plugin_updater::Error) -> String {
+    use tauri_plugin_updater::Error as E;
+    match e {
+        E::Io(e) => not_put(e),
+        E::Reqwest(_) | E::Network(_) | E::ReleaseNotFound => l(
+            "siteye ulaşılamadı ya da indirme yarıda kaldı. İnternetine bakıp yeniden dene.",
+            "the site couldn't be reached, or the download stopped half way. Check your connection and try again.",
+        )
+        .into(),
+        E::Minisign(_) | E::Base64(_) | E::SignatureUtf8(_) | E::MissingSignedVersion | E::SignedVersionMismatch { .. } => l(
+            "inen dosyanın imzası tutmadı, bu yüzden kurulmadı. Dactile'ın olduğu gibi duruyor; yeniden dene.",
+            "what was downloaded isn't signed as it should be, so it wasn't put in. Your Dactile is as it was; try again.",
+        )
+        .into(),
+        e => e.to_string(),
+    }
+}
+
+/// The new one is here, and couldn't take the old one's place.
+fn not_put(e: std::io::Error) -> String {
+    dactile::lang::f(
+        "yeni sürüm yerine konamadı. Dactile'ın olduğu gibi duruyor; diskte yer olduğuna bak. Nedeni: {}",
+        "the new version couldn't be put in place. Your Dactile is as it was; see that the disk has room. Why: {}",
+        &[&e.to_string()],
+    )
+}
+
 /// The site's desktop, if it is newer than this one: its version.
 #[tauri::command]
 pub async fn site_update(app: tauri::AppHandle) -> Res<Option<String>> {
     let Some(u) = updater(&app)? else {
         return Ok(None);
     };
-    let found = u.check().await.map_err(|e| e.to_string())?;
+    let found = u.check().await.map_err(why)?;
     Ok(found.map(|r| r.version))
 }
 
@@ -527,31 +555,28 @@ pub async fn site_update_install(app: tauri::AppHandle) -> Res<()> {
         )
         .into());
     };
-    let Some(release) = u.check().await.map_err(|e| e.to_string())? else {
+    let Some(release) = u.check().await.map_err(why)? else {
         return Ok(());
     };
     if let Some(exe) = portable() {
         // The new exe, its signature checked, in the running one's place:
         // Windows lets a running exe be renamed, not written over.
-        let bytes = release
-            .download(|_, _| {}, || {})
-            .await
-            .map_err(|e| e.to_string())?;
+        let bytes = release.download(|_, _| {}, || {}).await.map_err(why)?;
         let new = exe.with_extension("exe.yeni");
-        std::fs::write(&new, bytes).map_err(|e| e.to_string())?;
+        std::fs::write(&new, bytes).map_err(not_put)?;
         let old = set_aside(&exe);
         let _ = std::fs::remove_file(&old);
-        std::fs::rename(&exe, &old).map_err(|e| e.to_string())?;
+        std::fs::rename(&exe, &old).map_err(not_put)?;
         if let Err(e) = std::fs::rename(&new, &exe) {
             let _ = std::fs::rename(&old, &exe);
-            return Err(e.to_string());
+            return Err(not_put(e));
         }
         app.restart()
     }
     release
         .download_and_install(|_, _| {}, || {})
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(why)?;
     app.restart()
 }
 
