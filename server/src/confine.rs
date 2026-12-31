@@ -219,6 +219,7 @@ pub const FILLS: &[&str] = &[
     "casting_pdf",
     "casting_copies",
     "book_pdf",
+    "save_template",
 ];
 
 /// Of `WRITES`, those one who only reads a play still runs there: they
@@ -476,6 +477,148 @@ mod tests {
         }
         for n in WRITES.iter().chain(READS).chain(FILLS) {
             assert!(names.contains(n), "{n} is no command");
+        }
+        for n in NOTE_WRITES {
+            assert!(WRITES.contains(n), "{n} writes notes, and isn't in WRITES");
+        }
+    }
+
+    type Rows = Vec<(String, String)>;
+
+    /// The command table as it is written: each command's name and arguments,
+    /// those of the text-only block first.
+    fn table() -> (Rows, Rows) {
+        let src = include_str!("../../backend/src/commands.rs");
+        let all = src.split("\ncommands! {").nth(1).expect("the table");
+        let (text, rest) = all.split_once("\n    rest {").expect("two blocks");
+        let lines = |block: &str| -> Rows {
+            block
+                .lines()
+                .filter_map(|l| l.trim().strip_suffix(");")?.split_once('('))
+                .map(|(n, args)| (n.to_string(), args.to_string()))
+                .collect()
+        };
+        (lines(text), lines(rest))
+    }
+
+    /// What `check` lets by unseen must be nothing: an argument that says
+    /// where a file is has one of the names it looks at.
+    #[test]
+    fn no_command_takes_a_place_the_check_does_not_know() {
+        const PLACES: &[&str] = &["path", "paths", "pdf", "folder", "file", "draft"];
+        // Words, not places: a play's title, a person, a text, a setting.
+        const WORDS: &[&str] = &[
+            "text", "title", "today", "name", "query", "old", "new", "alias", "from", "into",
+            "words", "author", "body", "state", "ids", "id", "reply", "word", "summary", "color",
+            "role", "key", "details",
+        ];
+        let (text, rest) = table();
+        assert_eq!(
+            text.len() + rest.len(),
+            dactile_backend::commands::NAMES.len()
+        );
+        for (n, args) in text.iter().chain(&rest) {
+            for arg in args.split(", ").filter(|a| a.contains("String")) {
+                // `BTreeMap<String, String>` is cut in two: its name is in
+                // the first half.
+                let Some((arg, _)) = arg.split_once(": ") else {
+                    continue;
+                };
+                assert!(
+                    PLACES.contains(&arg) || WORDS.contains(&arg),
+                    "{n}: is `{arg}` a place? Then `check` must look at it"
+                );
+            }
+        }
+        for (n, args) in &text {
+            for p in PLACES {
+                assert!(
+                    !args.split(", ").any(|a| a.starts_with(&format!("{p}:"))),
+                    "{n} is text only, and takes a {p}"
+                );
+            }
+        }
+    }
+
+    /// The text-only commands are in neither list, so nothing asks whether
+    /// one may write: none may.
+    #[test]
+    fn the_text_only_commands_touch_no_file() {
+        let (text, _) = table();
+        let src = include_str!("../../backend/src/commands.rs");
+        for (n, _) in &text {
+            let body = src
+                .split(&format!("\npub fn {n}("))
+                .nth(1)
+                .or_else(|| src.split(&format!("\nfn {n}(")).nth(1))
+                .unwrap_or_else(|| panic!("{n} is not found"));
+            let body = &body[..body.find("\n}\n").unwrap_or(body.len())];
+            // A file's name made of a title is a word still.
+            let body = body.replace("library::file_name(", "");
+            for no in [" app: ", "(app: ", "fs::", "file::", "library::", "disk::"] {
+                assert!(!body.contains(no), "{n} is text only, and has `{no}`");
+            }
+        }
+    }
+
+    /// Each command that makes a file is stopped by a full space.
+    #[test]
+    fn a_command_that_makes_a_file_is_in_fills() {
+        // Of those that write, the ones that make no other file: they change
+        // the play, what is kept beside it, or move it. (An old play turned
+        // into the new format is one more file, once: no one is kept from it.)
+        const SAME: &[&str] = &[
+            "play_imported",
+            "save",
+            "clash_choose",
+            "follow_title",
+            "leave",
+            "note_add",
+            "note_set",
+            "note_set_many",
+            "note_reply",
+            "notes_paste",
+            "note_fix",
+            "note_fix_many",
+            "learn",
+            "character_edit",
+            "summary_set",
+            "scene_color",
+            "play_cover_set",
+            "corkboard_edit",
+            "scene_split",
+            "scene_join",
+            "casting_edit",
+            "memo",
+            "fork_file",
+            "play_rename",
+            "play_convert",
+            "play_keep_old",
+            "play_archive",
+            "archive_back",
+            "archive_erase",
+            "play_throw",
+            "play_restore",
+            "play_wpm",
+            "play_unlearn",
+        ];
+        for n in WRITES {
+            assert!(
+                FILLS.contains(n) != SAME.contains(n),
+                "{n}: does it make a file? Then FILLS, else here"
+            );
+        }
+        // And of those that write only in their own folder.
+        for n in [
+            "create",
+            "example",
+            "rehearsal",
+            "import_write",
+            "import_write_all",
+            "book_gather",
+            "save_template",
+        ] {
+            assert!(FILLS.contains(&n), "{n} makes a play");
         }
     }
 }
