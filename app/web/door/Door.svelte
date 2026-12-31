@@ -3,9 +3,11 @@
   // taken up, a forgotten password, an address checked. Which of them, the
   // address says. Turkish: the site is.
   import { onMount } from "svelte";
+  import Agree from "../terms/Agree.svelte";
   import Logo from "../../src/lib/Logo.svelte";
 
-  type Way = { google: boolean; mail: boolean; joins: boolean };
+  /// `terms`: the day of the text on privacy and use that holds, if any.
+  type Way = { google: boolean; mail: boolean; joins: boolean; terms: string };
   let { way }: { way: Way } = $props();
 
   const path = location.pathname;
@@ -80,17 +82,20 @@
   let name = $state("");
   let mail = $state("");
   let again = $state("");
+  let agrees = $state(false);
+  const agreed = $derived(agrees ? way.terms : "");
   const idOk = $derived(/^[a-z0-9][a-z0-9-]{0,31}$/.test(id));
   const accept = () =>
     act(async () => {
       if (password !== again) throw "İki parola aynı değil.";
-      await ask(`/api/davet/${davet}`, { id, name, mail, password });
+      await ask(`/api/davet/${davet}`, { id, name, mail, password, agreed });
       location.href = "/";
     });
   const acceptWithGoogle = () =>
     act(async () => {
       if (!idOk) throw "Önce bir kullanıcı adı seç.";
-      const r = await ask<{ to: string }>(`/api/davet/${davet}/google`, { id, name });
+      if (way.terms && !agrees) throw "Önce aşağıdaki kutuyu işaretle.";
+      const r = await ask<{ to: string }>(`/api/davet/${davet}/google`, { id, name, agreed });
       location.href = r.to;
     });
 
@@ -262,6 +267,7 @@
             Parola (yeniden)
             <input bind:value={again} type="password" autocomplete="new-password" minlength="10" required />
           </label>
+          {#if way.terms}<Agree bind:on={agrees} />{/if}
           {#if error}<p class="error" role="alert">{error}</p>{/if}
           <button class="primary" disabled={busy || !idOk}>Hesabı aç</button>
         </form>
@@ -393,6 +399,7 @@
     {:else}
       <p class="foot">Hesabın yok mu? Dactile yalnızca davetle açılır: seni çağıracak kişiye yaz.</p>
     {/if}
+    {#if way.terms}<p class="foot"><a href="/gizlilik">Gizlilik ve kullanım</a></p>{/if}
   {/if}
 </main>
 
@@ -542,6 +549,9 @@
     color: var(--danger);
     font-size: 14px;
     border: 1px solid var(--danger);
+  }
+  .foot a {
+    color: inherit;
   }
   .foot {
     margin: 16px 0 0;

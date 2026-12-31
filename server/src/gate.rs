@@ -20,7 +20,7 @@ use crate::mail::{self, Mail};
 use crate::people::{self, Account, Errand, Person};
 use crate::projects::{self, Mode, Role};
 use crate::room::{self, Rooms};
-use crate::{COOKIE, GATE, address, fail, leave, links, session, share};
+use crate::{COOKIE, GATE, address, fail, leave, links, session, share, terms};
 use axum::body::Body;
 use axum::extract::{Path as Url, Request, State};
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, Uri, header};
@@ -107,6 +107,9 @@ pub struct Gate {
     /// Anyone may make an account of their own until the site has this many
     /// people; at 0, only who is invited.
     pub open: usize,
+    /// The site's text on privacy and use (`terms.rs`). With none, no one
+    /// opens an account uninvited, whatever `open` says.
+    pub terms: Option<PathBuf>,
     /// Who asked for an account today, against mail sent without end.
     asked: std::sync::Mutex<Asked>,
     door: Door,
@@ -149,6 +152,7 @@ impl Gate {
             stage: String::new(),
             boxed: false,
             open: 0,
+            terms: None,
             asked: std::sync::Mutex::new(Asked::default()),
             trips: std::sync::Mutex::new(HashMap::new()),
             running: tokio::sync::Mutex::new(HashMap::new()),
@@ -426,6 +430,8 @@ pub fn router(gate: Shared, web: Option<PathBuf>) -> Router {
         .route("/davet/{code}", get(invitation).post(take_invitation))
         .route("/davet/{code}/google", post(invitation_by_google))
         .route("/kayit", post(sign_up))
+        .route("/metin", get(terms_now))
+        .route("/metin/{day}", get(terms_of))
         .route("/parola", post(forgot))
         .route("/parola/{code}", get(reset_page).post(reset))
         .route("/dogrula/{code}", post(check))
@@ -497,6 +503,7 @@ async fn door_kind(State(g): State<Shared>) -> Json<Value> {
         "google": g.google.is_some(),
         "mail": g.mail.is_some(),
         "joins": g.mail.is_some() && has_room(&g),
+        "terms": terms::days(g.terms.as_deref()).first(),
         "stage": g.stage,
         "sync": if syncs(&g) { dactile::sync::SPEAKS } else { 0 },
         "version": env!("CARGO_PKG_VERSION"),
@@ -508,6 +515,43 @@ async fn door_kind(State(g): State<Shared>) -> Json<Value> {
 /// real one's alone. To the trial site a play goes only as it is sent there.
 fn syncs(g: &Gate) -> bool {
     g.stage != "pbe"
+}
+
+/// The text on privacy and use that holds, and the days of all there were.
+async fn terms_now(State(g): State<Shared>) -> Response {
+    let days = terms::days(g.terms.as_deref());
+    let day = days.first().cloned().unwrap_or_default();
+    terms_page(&g, &day, days)
+}
+
+/// The text as it was from `day` on.
+async fn terms_of(State(g): State<Shared>, Url(day): Url<String>) -> Response {
+    terms_page(&g, &day, terms::days(g.terms.as_deref()))
+}
+
+fn terms_page(g: &Gate, day: &str, days: Vec<String>) -> Response {
+    match terms::text(g.terms.as_deref(), day) {
+        Some(text) => Json(json!({ "day": day, "days": days, "text": text })).into_response(),
+        None => fail(
+            StatusCode::NOT_FOUND,
+            l("Böyle bir metin yok.", "There is no such text."),
+        ),
+    }
+}
+
+/// Whether who opens an account agreed to the text that holds now, where
+/// there is one.
+fn agreed(g: &Gate, day: &str) -> Result<(), Box<Response>> {
+    match terms::days(g.terms.as_deref()).first() {
+        Some(now) if now != day => Err(Box::new(fail(
+            StatusCode::BAD_REQUEST,
+            l(
+                "Hesap açmak için yaşını ve kullanım koşullarını onayla. Onayladıysan metin az önce değişmiştir: sayfayı yenile.",
+                "To open an account, confirm your age and the terms of use. If you did, the text has just changed: reload the page.",
+            ),
+        ))),
+        _ => Ok(()),
+    }
 }
 
 async fn no_such_way() -> Response {
@@ -712,6 +756,9 @@ struct NewAccount {
     #[serde(default)]
     mail: String,
     password: String,
+    /// The day of the text they agreed to.
+    #[serde(default)]
+    agreed: String,
 }
 
 /// The account an invitation was for, made: signed in, and an address
@@ -733,6 +780,9 @@ async fn take_invitation(
     if !still_open(&g, &code) {
         return no_room();
     }
+    if let Err(no) = agreed(&g, &a.agreed) {
+        return *no;
+    }
     let made = tokio::task::spawn_blocking(move || {
         let _one = links::one_at_a_time();
         people::accept(
@@ -744,6 +794,7 @@ async fn take_invitation(
                 mail: &a.mail,
                 password: Some(&a.password),
                 google: None,
+                agreed: &a.agreed,
             },
         )
     })
@@ -779,6 +830,8 @@ struct ByGoogle {
     id: String,
     #[serde(default)]
     name: String,
+    #[serde(default)]
+    agreed: String,
 }
 
 /// An invitation taken up with a Google account: the user name and the
@@ -795,6 +848,9 @@ async fn invitation_by_google(
     }
     if !matches!(people::peek(&g.home, &code), Some(Errand::Davet { .. })) {
         return no_longer_good();
+    }
+    if let Err(no) = agreed(&g, &b.agreed) {
+        return *no;
     }
     let id = b.id.trim().to_string();
     if !people::valid_id(&id) {
@@ -821,6 +877,7 @@ async fn invitation_by_google(
             code,
             id,
             name: b.name,
+            agreed: b.agreed,
         }),
     ) {
         Ok((cookie, to)) => {
@@ -871,7 +928,9 @@ impl Asked {
 
 /// Whether someone may make an account here with no invitation.
 fn has_room(g: &Gate) -> bool {
-    g.open > 0 && people::list(&g.home).len() < g.open
+    g.open > 0
+        && people::list(&g.home).len() < g.open
+        && !terms::days(g.terms.as_deref()).is_empty()
 }
 
 /// Whether `code` may still make an account: an invitation always, one's
@@ -1496,6 +1555,7 @@ struct Joining {
     code: String,
     id: String,
     name: String,
+    agreed: String,
 }
 
 /// A trip to Google: its cookie, and where the browser goes.
@@ -1634,6 +1694,7 @@ async fn from_google(
                     mail: "",
                     password: None,
                     google: Some(&mail),
+                    agreed: &j.agreed,
                 },
             );
             match made {
@@ -2468,6 +2529,9 @@ async fn link_account(
             ),
         );
     }
+    if let Err(no) = agreed(&g, &a.agreed) {
+        return *no;
+    }
     let home = g.home.clone();
     let made = tokio::task::spawn_blocking(move || {
         let _one = links::one_at_a_time();
@@ -2477,6 +2541,7 @@ async fn link_account(
             mail: &a.mail,
             password: Some(&a.password),
             google: None,
+            agreed: &a.agreed,
         };
         people::open_by_link(&home, account, || links::count(&home, &code))
     })

@@ -8,7 +8,7 @@ import { applyLook } from "../../src/lib/look";
 import Link from "./Link.svelte";
 import { LOOK } from "./look";
 
-export function open(code: string, way: { google: boolean }) {
+export function open(code: string, way: { google: boolean; terms: string }) {
   applyLook(LOOK);
   document.body.innerHTML = '<div id="app"></div>';
   mount(Link, { target: document.getElementById("app")!, props: { code, way } });

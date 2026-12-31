@@ -17,7 +17,9 @@
 //!   by (`smtps://…`), or `file:///a/folder` to write them there instead.
 //! - `DACTILE_OPEN=100`: anyone may make an account of their own, by a link
 //!   mailed to them, until the site has a hundred people. Not given, only
-//!   who is invited.
+//!   who is invited. It needs a text to agree to:
+//! - `DACTILE_TERMS`: the folder of the site's texts on privacy and use
+//!   (`terms.rs`).
 //! - `DACTILE_STAGE=pbe`: a trial site; the page says so.
 //!
 //! The owner's commands, on the same `DACTILE_HOME`, while it serves or not:
@@ -198,7 +200,10 @@ fn serve() -> anyhow::Result<()> {
         .ok()
         .and_then(|v| v.trim().parse().ok())
         .unwrap_or(0);
-    if gate.open > 0 {
+    gate.terms = std::env::var_os("DACTILE_TERMS").map(PathBuf::from);
+    if gate.open > 0 && dactile_server::terms::days(gate.terms.as_deref()).is_empty() {
+        eprintln!("no one may sign up: DACTILE_TERMS has no text on privacy and use");
+    } else if gate.open > 0 {
         eprintln!("anyone may sign up, to {} people", gate.open);
     }
     // Each person's server in a box of its own, as XeLaTeX is.

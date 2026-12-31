@@ -38,6 +38,9 @@ const DOOR = /^\/(davet|parola|giris|dogrula|kal)(\/[0-9a-f]+)?$|^\/cihaz\/[A-Za
 /// A play's link, for whoever has it (web/link/).
 const LINK = /^\/p\/([0-9a-f]+)$/;
 
+/// The text on privacy and use, for anyone (web/terms/).
+const TERMS = /^\/gizlilik(\/[0-9-]+)?$/;
+
 const door = fetch("/api/door")
   .then((r) => r.json())
   .catch(() => null);
@@ -62,7 +65,7 @@ async function ask() {
   const d = await door;
   if (d?.kind === "accounts") {
     const { open } = await import("../door/main");
-    open({ google: d.google === true, mail: d.mail === true, joins: d.joins === true });
+    open({ google: d.google === true, mail: d.mail === true, joins: d.joins === true, terms: d.terms ?? "" });
   } else askPassword();
 }
 
@@ -72,9 +75,13 @@ window.addEventListener("dactile-signed-out", () => void ask());
 const reading = sessionStorage.getItem("dactile-link");
 
 const link = location.pathname.match(LINK)?.[1];
-if (link) {
+if (TERMS.test(location.pathname)) {
+  const { open } = await import("../terms/main");
+  open();
+} else if (link) {
   const { open } = await import("../link/main");
-  open(link, { google: (await door)?.google === true });
+  const d = await door;
+  open(link, { google: d?.google === true, terms: d?.terms ?? "" });
 } else if (!DOOR.test(location.pathname) && (await signedIn())) {
   sessionStorage.removeItem("dactile-link");
   if (reading) location.replace(`/p/${reading}`);

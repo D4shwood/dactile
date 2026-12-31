@@ -20,6 +20,18 @@ test("someone with no invitation opens an account from the mail", async ({ brows
   await page.getByLabel("Görünen ad").fill("Deniz Ak");
   await page.getByLabel("Parola", { exact: false }).first().fill("deniz için parola");
   await page.getByLabel("Parola (yeniden)").fill("deniz için parola");
+  // The browser itself asks for the box to be ticked.
+  await page.getByRole("button", { name: "Hesabı aç" }).click();
+  await expect(page.getByRole("checkbox")).toBeFocused();
+  const [text] = await Promise.all([
+    page.context().waitForEvent("page"),
+    page.getByRole("link", { name: "kullanım koşullarını" }).click(),
+  ]);
+  await expect(text.getByRole("heading", { name: "Kullanım" })).toHaveAttribute("id", "kullanim");
+  await expect(text.locator("b")).toHaveText("Neyi saklıyoruz.");
+  await expect(text.getByText("15 Ocak 2027 gününden beri geçerli.")).toBeVisible();
+  await text.close();
+  await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Hesabı aç" }).click();
   await expect(page.getByRole("button", { name: "Örnek oyun" })).toBeVisible();
 });

@@ -81,6 +81,17 @@ export async function set(page: Page, key: string, value: string | boolean | num
   expect(status).toBe(200);
 }
 
+const TERMS = `# Gizlilik
+
+**Neyi saklıyoruz.** Yazdığın
+oyunları.
+
+# Kullanım
+
+- Yazdıkların senindir.
+- Parolanı paylaşma.
+`;
+
 async function start(browser: Browser): Promise<{ site: Site; stop: () => Promise<void> }> {
   for (const f of [GATE, WEB]) if (!existsSync(f)) throw new Error(`${f} is not there: npm run e2e builds it`);
   const root = mkdtempSync(join(tmpdir(), "dactile-e2e-"));
@@ -88,6 +99,8 @@ async function start(browser: Browser): Promise<{ site: Site; stop: () => Promis
   const own = join(root, "home");
   mkdirSync(home);
   mkdirSync(own);
+  mkdirSync(join(root, "terms"));
+  writeFileSync(join(root, "terms/2027-01-15.md"), TERMS);
   const port = await freePort();
   const url = `http://127.0.0.1:${port}`;
   const env = {
@@ -103,6 +116,7 @@ async function start(browser: Browser): Promise<{ site: Site; stop: () => Promis
     // Anyone may sign up, and the mail for it is written to a folder.
     DACTILE_MAIL_URL: `file://${join(root, "mail")}`,
     DACTILE_OPEN: "50",
+    DACTILE_TERMS: join(root, "terms"),
     // Boxed as on the real site, when asked: DACTILE_SANDBOX=bwrap npm run e2e
     DACTILE_SANDBOX: process.env.DACTILE_SANDBOX ?? "",
   };

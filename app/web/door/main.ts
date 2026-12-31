@@ -7,7 +7,7 @@ import { applyLook } from "../../src/lib/look";
 import { LOOK } from "../link/look";
 import Door from "./Door.svelte";
 
-export function open(way: { google: boolean; mail: boolean; joins: boolean }) {
+export function open(way: { google: boolean; mail: boolean; joins: boolean; terms: string }) {
   // Day or night, as the visitor's system has it.
   applyLook(LOOK);
   document.body.innerHTML = '<div id="door"></div>';

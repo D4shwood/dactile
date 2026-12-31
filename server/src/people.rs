@@ -43,6 +43,10 @@ pub struct Person {
     /// up: no one invited them by name.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub by_link: bool,
+    /// The day of the text on privacy and use they agreed to (`terms.rs`),
+    /// saying they are old enough; empty where there was none.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub agreed: String,
     /// When they last took a copy of all their plays (`leave.rs`).
     #[serde(default, skip_serializing_if = "zero")]
     pub took: u64,
@@ -207,6 +211,7 @@ pub fn list(home: &Path) -> Vec<Person> {
                 checked: !mail.is_empty(),
                 mail,
                 by_link: false,
+                agreed: String::new(),
                 took: 0,
                 leaving: None,
             })
@@ -295,6 +300,7 @@ pub fn add(
         mail,
         checked,
         by_link: had.as_ref().is_some_and(|p| p.by_link),
+        agreed: had.as_ref().map(|p| p.agreed.clone()).unwrap_or_default(),
         took: had.as_ref().map_or(0, |p| p.took),
         leaving: had.and_then(|p| p.leaving),
     };
@@ -664,6 +670,8 @@ pub struct Account<'a> {
     pub password: Option<&'a str>,
     /// The address Google says is theirs, where they came by Google.
     pub google: Option<&'a str>,
+    /// The day of the text they agreed to.
+    pub agreed: &'a str,
 }
 
 /// Makes the account `code` invited, and uses the code up. The address the
@@ -764,6 +772,7 @@ fn open_account(
         mail,
         checked,
         by_link: own,
+        agreed: a.agreed.to_string(),
         took: 0,
         leaving: None,
     };
@@ -998,6 +1007,7 @@ mod tests {
                     mail,
                     password,
                     google: None,
+                    agreed: "",
                 },
             )
         };
@@ -1026,6 +1036,7 @@ mod tests {
                 mail: "cem@baska.example",
                 password: Some("cemin parolasi"),
                 google: None,
+                agreed: "",
             },
         )
         .unwrap();
@@ -1046,6 +1057,7 @@ mod tests {
                 mail: "",
                 password: None,
                 google: Some("Deniz@Gmail.com"),
+                agreed: "",
             },
         )
         .unwrap();

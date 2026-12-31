@@ -55,7 +55,8 @@ MAIL_FROM="Dactile <dactile@ALAN-ADI>"
 ```
 
   `MAIL_PASS` Resend'in API anahtarıdır; boşken posta kapalıdır. Alan adı önce Resend'de doğrulanır (DNS kayıtları). Tırnaklar gerekli. Kurmadan önce buradan denenir: `bash deploy/posta.sh ada@example.com`.
-- **Herkese açık kayıt:** `site.env`'e `OPEN=100` yazılınca gerçek sitede herkes, yüz kişi olana kadar, e-postasıyla hesap açar. Yazılmazsa yalnızca davetle. Açmadan önce sitede gizlilik ve kullanım metni olmalı.
+- **Herkese açık kayıt:** `site.env`'e `OPEN=100` yazılınca gerçek sitede herkes, yüz kişi olana kadar, e-postasıyla hesap açar. Yazılmazsa yalnızca davetle. Gizlilik ve kullanım metni yoksa yine açılmaz.
+- **Gizlilik ve kullanım metni:** `deploy/metin/2027-01-15.md` gibi, yürürlüğe girdiği günün adıyla (git'e girmez; siteyi yürütenin adı içindedir). Kurulumla siteye gider, `/gizlilik` sayfasında görünür. Metin varsa hesap açan herkes yaşını ve kullanım koşullarını onaylar; hangi günün metnini onayladığı hesabında durur. Metin değişince eskisinin üstüne yazılmaz, yeni gün adıyla ikinci bir dosya konur: eskiler sitede okunabilir kalır.
 - Posta yokken de site çalışır: davet ve parola bağlantılarını sahip üretir ve kendisi iletir.
 - Yedek: makinede her saat, iki sitenin de klasöründe bir git kaydı (`backup.timer`, `backup-pbe.timer`). Makinenin dışına çıkanı aşağıda, "Yedek"te.
 

@@ -2,6 +2,7 @@
   // A play read by its link. Nobody's name is on this page: those writing
   // and reading are animals here, and the site sends nothing else
   // (server/src/room.rs, `Guest`). Turkish, as the door is.
+  import Agree from "../terms/Agree.svelte";
   import { onDestroy, onMount } from "svelte";
   import { EditorState } from "@codemirror/state";
   import { EditorView } from "@codemirror/view";
@@ -16,7 +17,7 @@
   import { loaded, readIn, readNow, readSlowly } from "../../src/lib/reader";
   import { LOOK } from "./look";
 
-  let { code, way }: { code: string; way: { google: boolean } } = $props();
+  let { code, way }: { code: string; way: { google: boolean; terms: string } } = $props();
 
   interface Info {
     title: string;
@@ -49,6 +50,7 @@
   let mail = $state("");
   let password = $state("");
   let again = $state("");
+  let agrees = $state(false);
   let who = $state("");
   const idOk = $derived(/^[a-z0-9][a-z0-9-]{0,31}$/.test(id));
 
@@ -86,7 +88,7 @@
   const openAccount = () =>
     act(async () => {
       if (password !== again) throw "İki parola aynı değil.";
-      enter((await ask<{ path: string }>(`/api/link/${code}/hesap`, { id, name, mail, password })).path);
+      enter((await ask<{ path: string }>(`/api/link/${code}/hesap`, { id, name, mail, password, agreed: agrees ? way.terms : "" })).path);
     });
   const signIn = () =>
     act(async () => {
@@ -266,6 +268,7 @@
                 Parola (yeniden)
                 <input bind:value={again} type="password" autocomplete="new-password" minlength="10" required />
               </label>
+              {#if way.terms}<Agree bind:on={agrees} />{/if}
               {#if error}<p class="bad" role="alert">{error}</p>{/if}
               <button class="ui-btn primary" disabled={busy || !idOk}>Hesabı aç</button>
             </form>

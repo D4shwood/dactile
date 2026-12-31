@@ -49,6 +49,7 @@ test("whoever has the link reads it live, and opens an account to write", async 
   await guest.getByLabel("E-posta").fill("deniz@ornek.com");
   await guest.locator("input[autocomplete=new-password]").first().fill("uzun bir parola");
   await guest.getByLabel("Parola (yeniden)").fill("uzun bir parola");
+  await guest.getByRole("checkbox").check();
   await guest.getByRole("button", { name: "Hesabı aç" }).click();
   await expect(guest.locator("footer.status")).toContainText("canlı");
   await writeUnder(guest, "Demek kar da geldi.", "Hoş geldi.");

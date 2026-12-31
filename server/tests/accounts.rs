@@ -389,6 +389,9 @@ fn open_site(name: &str, open: usize) -> (PathBuf, axum::Router) {
     let mut g = gate::Gate::new(home.clone(), "/bin/false".into(), false);
     g.site = "http://site.example".into();
     g.open = open;
+    std::fs::create_dir_all(home.join("texts")).unwrap();
+    std::fs::write(home.join("texts/2027-01-15.md"), "# Gizlilik").unwrap();
+    g.terms = Some(home.join("texts"));
     g.mail = Some(Mail {
         url: format!("file://{}", home.join("outbox").display()),
         user: String::new(),
@@ -423,6 +426,7 @@ async fn an_account_of_ones_own_is_made_from_the_mail() {
             mail: "baran@example.com",
             password: Some("cemin parolasi"),
             google: None,
+            agreed: "",
         },
         || Ok(()),
     )
@@ -449,12 +453,30 @@ async fn an_account_of_ones_own_is_made_from_the_mail() {
         (&what["mail"], &what["own"]),
         (&json!("baran@example.com"), &json!(true))
     );
-    let account = json!({
+    let mut account = json!({
         "id": "baran", "name": "Baran", "mail": "deniz@example.com", "password": "uzun bir parola",
     });
+    // Nobody has an account without agreeing to the text that holds now.
+    let (_, now, _) = send(&app, get("/api/metin", "")).await;
+    assert_eq!(
+        (&now["day"], &now["text"], &door["terms"]),
+        (&json!("2027-01-15"), &json!("# Gizlilik"), &now["day"])
+    );
+    std::fs::write(home.join("texts/2027-02-01.md"), "# Yeni").unwrap();
+    for not in ["", "2027-01-15"] {
+        account["agreed"] = json!(not);
+        let (s, _, _) = send(&app, page(&format!("/api{link}"), account.clone())).await;
+        assert_eq!(s, StatusCode::BAD_REQUEST, "{not}");
+    }
+    let (_, old, _) = send(&app, get("/api/metin/2027-01-15", "")).await;
+    assert_eq!(old["text"], json!("# Gizlilik"));
+    let (s, _, _) = send(&app, get("/api/metin/..%2Fgate%2Fpeople", "")).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    account["agreed"] = json!("2027-02-01");
     let (s, _, cookie) = send(&app, page(&format!("/api{link}"), account.clone())).await;
     assert_eq!((s, cookie.is_some()), (StatusCode::OK, true));
     let baran = people::find(&home, "baran").unwrap();
+    assert_eq!(baran.agreed, "2027-02-01");
     assert_eq!(
         (baran.mail.as_str(), baran.checked, baran.by_link),
         ("baran@example.com", true, true)
@@ -471,7 +493,7 @@ async fn an_account_of_ones_own_is_made_from_the_mail() {
     assert_eq!(s, StatusCode::FORBIDDEN);
     // A link mailed while there was room opens nothing now; an invitation does.
     let late = people::join(&home, "ece@example.com").unwrap();
-    let ece = json!({ "id": "ece", "mail": "ece@example.com", "password": "uzun bir parola" });
+    let ece = json!({ "id": "ece", "mail": "ece@example.com", "password": "uzun bir parola", "agreed": "2027-02-01" });
     let (s, _, _) = send(&app, page(&format!("/api/davet/{late}"), ece.clone())).await;
     assert_eq!(s, StatusCode::FORBIDDEN);
     let asked = people::invite(&home, "ece@example.com", "", "Ada").unwrap();
@@ -514,6 +536,18 @@ async fn signing_up_sends_no_mail_without_end() {
 
     // Not opened, no one signs up.
     let (home, app) = open_site("closed", 0);
+    let (s, _, _) = send(&app, asks("198.51.100.4", "baran@example.com")).await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+    std::fs::remove_dir_all(&home).unwrap();
+
+    // Nor where there is no text to agree to.
+    let (home, app) = open_site("wordless", 1000);
+    std::fs::remove_file(home.join("texts/2027-01-15.md")).unwrap();
+    let (_, door, _) = send(&app, get("/api/door", "")).await;
+    assert_eq!(
+        (&door["joins"], &door["terms"]),
+        (&json!(false), &Value::Null)
+    );
     let (s, _, _) = send(&app, asks("198.51.100.4", "baran@example.com")).await;
     assert_eq!(s, StatusCode::FORBIDDEN);
     std::fs::remove_dir_all(&home).unwrap();

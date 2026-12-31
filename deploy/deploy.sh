@@ -213,9 +213,18 @@ fi
 # up until it has a hundred. It needs the mail above.
 open=
 if [ "$1" = live ] && [ -n "${OPEN:-}" ]; then open="DACTILE_OPEN=$OPEN\n"; fi
+# The text on privacy and use, by the day it came into force
+# (deploy/metin/2027-01-15.md): the owner's own, not in the repository. The
+# ones put there before stay. With none, no one signs up uninvited.
+terms=
+if ls "$here"/metin/????-??-??.md > /dev/null 2>&1; then
+  run "mkdir -p $home/metin"
+  put "$here"/metin/????-??-??.md "$to:$home/metin/"
+  terms="DACTILE_TERMS=$home/metin\n"
+fi
 trial=
 [ -z "$stage" ] || trial="DACTILE_STAGE=$stage\n"
-printf '%b' "$box$google$mail$open$trial"'DACTILE_SITE=https://'"$domain"'\nDACTILE_HOME='"$home"'/data\nDACTILE_WEB='"$home"'/web\nDACTILE_ADDR=127.0.0.1:'"$port"'\nDACTILE_SECURE=1\nDACTILE_DICT=/home/dactile/dict\nDACTILE_BACKUP='"$backup"'\nDACTILE_QUOTA_MB=2048\n' |
+printf '%b' "$box$google$mail$open$terms$trial"'DACTILE_SITE=https://'"$domain"'\nDACTILE_HOME='"$home"'/data\nDACTILE_WEB='"$home"'/web\nDACTILE_ADDR=127.0.0.1:'"$port"'\nDACTILE_SECURE=1\nDACTILE_DICT=/home/dactile/dict\nDACTILE_BACKUP='"$backup"'\nDACTILE_QUOTA_MB=2048\n' |
   run "umask 077 && mkdir -p ~/.config/$conf && cat > ~/.config/$conf/env"
 
 # Both sites are backed up: friends write real plays on the trial one too.

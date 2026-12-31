@@ -21,3 +21,4 @@
 
 # Where the web server is put up: the owner's own
 /deploy/site.env
+/deploy/metin/

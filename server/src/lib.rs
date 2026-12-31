@@ -19,6 +19,7 @@ pub mod projects;
 pub mod room;
 pub mod share;
 mod sync;
+pub mod terms;
 
 use axum::body::Bytes;
 use axum::extract::{DefaultBodyLimit, Path as Url, Query, Request, State};
