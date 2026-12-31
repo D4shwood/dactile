@@ -1,419 +1,604 @@
 <script lang="ts">
-  // The site's first page: a scene that writes itself, and what the app does,
-  // with the guide's own pictures of it. Turkish: the site is.
+  // The site's first page. It opens outside the mill of the example play, in
+  // the snow; scrolled, one walks in at its door and is in the play itself:
+  // the scenes at the left, their lengths at the right, as in the app, and in
+  // each scene a thing the app does, to try there. Turkish: the site is.
   import { onMount } from "svelte";
   import Logo from "../../src/lib/Logo.svelte";
-  import board from "../../../docs/board.png";
-  import cast from "../../../docs/cast.png";
-  import writer from "../../../docs/writer.png";
+  import Scene from "../door/Scene.svelte";
+  import Board from "./Board.svelte";
+  import Together from "./Together.svelte";
+  import Try, { type Line } from "./Try.svelte";
 
   let { way }: { way: { joins: boolean; terms: string } } = $props();
 
   const SOURCE = "https://github.com/D4shwood/dactile";
-  const LINES: [string, string][] = [
-    ["", "(Rüzgâr. Kapı aralık.)"],
-    ["ADA", "Kapıyı kim açık bıraktı?"],
-    ["BARAN", "Rüzgâr açtı, kar getirdi."],
-    ["ADA", "Rüzgâr kapı çalmayı bilmez. Sen açtın."],
-    ["BARAN", "Belki de biri gelsin istedim."],
-  ];
-  const COLORS: Record<string, string> = { ADA: "var(--who-0)", BARAN: "var(--who-1)" };
+  const COLORS: Record<string, string> = { ADA: "#4f6b00", BARAN: "#2f5bb0", CEM: "#a33f1b", DENİZ: "#00705f" };
+  const STRIP = ["#7db2ea", "#f0a673", "#b9a2ee", "#86cf98"];
 
-  /// How far the scene is written: whole lines, and letters of the next.
-  let line = $state(LINES.length);
-  let letters = $state(0);
+  let lines = $state<Line[]>([
+    { id: 1, who: "ADA", text: "Kapıyı kim açık bıraktı?" },
+    { id: 2, who: "BARAN", text: "Rüzgâr açtı, kar getirdi." },
+    { id: 3, who: "ADA", text: "Rüzgâr kapı çalmayı bilmez. Sen açtın." },
+    { id: 4, who: "BARAN", text: "" },
+  ]);
+
+  /// Who says how many words where: the first scene is the one written above.
+  const words = (t: string) => t.split(/\s+/).filter(Boolean).length;
+  const SPOKEN: Record<string, number>[] = [
+    { CEM: 16, DENİZ: 7 },
+    { ADA: 14, BARAN: 11, CEM: 6 },
+    { ADA: 8, CEM: 9, DENİZ: 17 },
+  ];
+  const CAST = Object.keys(COLORS);
+  const first = $derived(
+    Object.fromEntries(CAST.map((c) => [c, lines.filter((l) => l.who === c).reduce((n, l) => n + words(l.text), 0)])),
+  );
+  const table = $derived([first, ...SPOKEN]);
+  const all = $derived(table.map((s) => Math.max(1, Object.values(s).reduce((a, b) => a + b, 0))));
+  const total = $derived(all.reduce((a, b) => a + b, 0));
+  const share = (c: string) => Math.round((table.reduce((n, s) => n + (s[c] ?? 0), 0) / total) * 100);
+
+  const cards = $derived([
+    { name: "Değirmen — Akşam", says: lines.find((l) => l.text)?.text ?? "", color: "#3d84d6" },
+    { name: "Köprü — Gece", says: "Kimse yok mu? Bir ışık olsun yeter.", color: "#d9702c" },
+    { name: "Değirmen — Gece", says: "Bu sefer rüzgâr değil.", color: "#8463d8" },
+    { name: "Meydan — Sabah", says: "Gelen gitmiş, giden iz yok.", color: "#2f9d4c" },
+    { name: "Köprü — Akşam", says: "Bahar geliyor diyorlar.", color: "#d1477d" },
+  ]);
+
+  const SCENES = [
+    ["yaz", "Sen sözü yaz"],
+    ["pano", "Sahneleri panoya as"],
+    ["kadro", "Kim ne kadar konuşuyor"],
+    ["birlikte", "Birlikte yazın"],
+  ];
+
+  /// How far in at the door, how far the curtain is, and the scene read.
+  let into = $state(0);
+  let shut = $state(0);
+  let here = $state(0);
+  /// How far into it, 0 to 1.
+  let read = $state(0);
+  /// Where that is on the strip, whose parts are as long as the scenes.
+  const place = $derived((all.slice(0, here).reduce((a, b) => a + b, 0) + all[here] * read) / total);
+  let sheet: HTMLElement;
+  let end: HTMLElement;
 
   onMount(() => {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    let next: ReturnType<typeof setTimeout>;
-    const write = () => {
-      let wait = 40 + Math.random() * 45;
-      if (line >= LINES.length) {
-        line = letters = 0;
-        wait = 600;
-      } else if (letters < LINES[line][1].length) letters += 1;
-      else {
-        line += 1;
-        letters = 0;
-        wait = line < LINES.length ? 900 : 7000;
-      }
-      next = setTimeout(write, wait);
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const clamp = (n: number) => Math.max(0, Math.min(1, n));
+    const at = () => {
+      const vh = innerHeight;
+      into = still ? 0 : clamp(scrollY / (vh * 1.25));
+      const e = end.getBoundingClientRect();
+      shut = still ? 1 : clamp((vh * 0.75 - e.top) / (vh * 0.85));
+      const spots = [...sheet.querySelectorAll("section")].map((x) => x.getBoundingClientRect());
+      here = Math.max(0, spots.filter((s) => s.top < vh * 0.45).length - 1);
+      read = clamp((vh * 0.45 - spots[here].top) / spots[here].height);
     };
-    write();
-    return () => clearTimeout(next);
+    at();
+    addEventListener("scroll", at, { passive: true });
+    addEventListener("resize", at);
+    return () => {
+      removeEventListener("scroll", at);
+      removeEventListener("resize", at);
+    };
   });
+
+  let wide = $state(1400);
+  const lit = $derived(into > (wide < 860 ? 0.5 : 0.76));
+  /// The curtain is as red as the logo: nothing is written over it.
+  const over = $derived(shut > 0.7);
 </script>
 
-<div class="page">
-  <div class="wrap">
-    <header>
-      <span class="logo"><Logo height={34} /></span>
-      <a class="quiet" href="#neler-yapar">Neler yapar</a>
-      <a class="quiet" href="#indir">İndir</a>
-      <a class="button full" href="/giris">Giriş yap</a>
-    </header>
+<svelte:window bind:innerWidth={wide} />
 
-    <main>
-      <section class="first">
-        <div>
+<div class="page">
+  <header class={{ lit, over }} inert={over} data-mode={lit ? "light" : "dark"}>
+    <a class="logo" href="/" aria-label="Dactile"><Logo height={wide < 860 ? 30 : 36} /></a>
+    <a class="quiet" href="#yaz">Neler yapar</a>
+    <a class="quiet" href="#indir">İndir</a>
+    <a class="way" href="/giris">Giriş yap</a>
+  </header>
+
+  <main>
+    <div class="outside">
+      <div class="view">
+        <Scene at={wide < 860 ? 0.5 : 0.74} near={wide < 860 ? 1.3 : 1} low={wide < 860 ? 0.66 : 0.585} {into} />
+        <div class="first" style:opacity={1 - into * 3} style:translate="0 {-into * 160}px" inert={into > 0.3}>
           <h1>Tiyatro oyunu yazmak için</h1>
           <p>Sen sözü yazarsın. Adlar kenarda, sözler tek hizada, sahneler sırasında durur.</p>
           <div class="row">
             {#if way.joins}
-              <a class="button full" href="/kayit">Hesap aç</a>
+              <a class="button" href="/kayit">Hesap aç</a>
             {:else}
-              <a class="button full" href="/giris">Tarayıcıda yaz</a>
+              <a class="button" href="/giris">Tarayıcıda yaz</a>
             {/if}
-            <a class="button" href="#indir">Bilgisayarına indir</a>
+            <a class="button ghost" href="#indir">Bilgisayarına indir</a>
           </div>
         </div>
-        <div class="play" role="img" aria-label="Örnek oyundan, yazılmakta olan bir sahne">
-          <div class="name">Değirmen — Akşam</div>
-          {#each LINES as [who, words], i (i)}
-            {#if i <= line}
-              <div class="line">
-                <b style:color={COLORS[who]}>{who}</b>
-                <span class={{ direction: !who }}
-                  >{i < line ? words : words.slice(0, letters)}{#if i === Math.min(line, LINES.length - 1)}<i class="cursor"></i>{/if}</span
-                >
-              </div>
-            {/if}
-          {/each}
-        </div>
-      </section>
-
-      <section id="neler-yapar">
-        <div>
-          <h2>Oyunun tamamı gözünün önünde</h2>
-          <p>Her sahne, uzunluğu kadar yer tutar. Hangisi şişmiş, hangisi eksik, bakınca görürsün.</p>
-        </div>
-        <img src={writer} width="1400" height="860" alt="Yazı ekranı: solda sahneler, ortada metin, sağda sahnelerin uzunlukları" />
-      </section>
-
-      <section class="turned">
-        <div>
-          <h2>Sahneleri panoya as</h2>
-          <p>Kartı istediğin yere koy, birbirine değen sahneleri iple bağla.</p>
-        </div>
-        <img src={board} width="1400" height="860" loading="lazy" alt="Pano: her sahne raptiyeli bir kart" />
-      </section>
-
-      <section>
-        <div>
-          <h2>Kim nerede, ne kadar konuşuyor</h2>
-          <p>Her karakterin girdiği sahneler, replikleri ve payı tek tabloda. Oyuncu kopyaları da buradan çıkar.</p>
-        </div>
-        <img src={cast} width="1400" height="860" loading="lazy" alt="Karakterler: kimin hangi sahnede konuştuğu" />
-      </section>
-
-      <section class="turned">
-        <div>
-          <h2>Birlikte yazın</h2>
-          <p>Oyunu bir arkadaşına aç. Aynı sayfada yazın, kenarına not düşün. Kim okur, kim yazar, sen seçersin.</p>
-        </div>
-        <div class="play two" role="img" aria-label="Örnek oyundan, iki kişinin birlikte yazdığı bir sahne">
-          <div class="name">Köprü — Gece</div>
-          <div class="line">
-            <b style:color="var(--who-2)">CEM</b>
-            <span>Kimse yok mu? Bir ışık olsun yeter.<i class="who" style:--c="#2f62ae">Ece</i></span>
-          </div>
-          <div class="line">
-            <b style:color="var(--who-3)">DENİZ</b>
-            <span>Işık değirmende. Ama değirmenci konuk sevmez.</span>
-          </div>
-          <div class="line">
-            <b style:color="var(--who-2)">CEM</b>
-            <span>Ben konuk sayılmam. Beş dakika<i class="who" style:--c="#b3230a">Baran</i></span>
-          </div>
-        </div>
-      </section>
-    </main>
-  </div>
-
-  <div class="end" id="indir">
-    <div class="wrap">
-      <h2>Perdeyi aç</h2>
-      <a class="button full" href="{SOURCE}/releases/latest">Linux ve Windows için indir</a>
+        <div class="light" style:opacity={Math.max(0, (into - 0.8) * 5)}></div>
+      </div>
     </div>
-  </div>
 
-  <footer class="wrap">
-    {#if way.terms}<a href="/gizlilik">Gizlilik ve kullanım</a>{/if}
-    <a href={SOURCE}>Kaynak kodu</a>
-  </footer>
+    <div class="sheet" bind:this={sheet}>
+      <nav aria-label="Sahneler">
+        <ol>
+          {#each SCENES as [id, name], i (id)}
+            <li><a href="#{id}" aria-current={here === i ? "true" : undefined} style:--c={STRIP[i]}>{name}</a></li>
+          {/each}
+        </ol>
+      </nav>
+
+      <div class="play">
+        <section id="yaz">
+          <p class="scene-no">Sahne 1</p>
+          <h2>Sen sözü yaz</h2>
+          <p class="about">Kimin konuştuğunu yazmazsın. Enter'a basınca sıra ötekine geçer, adı kendiliğinden gelir. Dene:</p>
+          <Try bind:lines colors={COLORS} />
+        </section>
+
+        <section id="pano">
+          <p class="scene-no">Sahne 2</p>
+          <h2>Sahneleri panoya as</h2>
+          <p class="about">Her sahne bir kart. Tut, istediğin yere koy; ipi de arkasından gelir.</p>
+          <div class="wide"><Board {cards} /></div>
+        </section>
+
+        <section id="kadro">
+          <p class="scene-no">Sahne 3</p>
+          <h2>Kim ne kadar konuşuyor</h2>
+          <p class="about">Yukarıda yazdıkların da burada. Birinin sözü uzadıkça payı da büyür.</p>
+          <div class="wide cast" role="img" aria-label="Karakterlerin sahnelere göre konuşma payı">
+            {#each CAST as c (c)}
+              <b style:color={COLORS[c]}>{c}</b>
+              <div class="bars">
+                {#each table as s, i (i)}
+                  <span style:flex-grow={all[i]}><i style:scale="{(s[c] ?? 0) / all[i]} 1" style:background={COLORS[c]}></i></span>
+                {/each}
+              </div>
+              <span class="share">%{share(c)}</span>
+            {/each}
+          </div>
+        </section>
+
+        <section id="birlikte">
+          <p class="scene-no">Sahne 4</p>
+          <h2>Birlikte yazın</h2>
+          <p class="about">Oyunu bir arkadaşına aç, aynı sayfada yazın. Kim okur, kim yazar, sen seçersin.</p>
+          <Together colors={COLORS} />
+        </section>
+      </div>
+
+      <div class="strip" aria-hidden="true">
+        <div>
+          {#each STRIP as c, i (c)}<span style:background={c} style:flex-grow={all[i]}></span>{/each}
+          <i style:top="{place * 100}%"></i>
+        </div>
+      </div>
+    </div>
+
+    <div class="end" bind:this={end}>
+      <div id="indir"></div>
+      <div class="view">
+        <div class="half" style:scale="{shut} 1"></div>
+        <div class="half right" style:scale="{shut} 1"></div>
+        <div class="last" style:opacity={(shut - 0.75) * 4} inert={shut < 0.8}>
+          <h2>Perde senin</h2>
+          <div class="row">
+            <a class="button dark" href="{SOURCE}/releases/latest">Linux ve Windows için indir</a>
+            <a class="button line" href="/giris">Tarayıcıda yaz</a>
+          </div>
+          <footer>
+            {#if way.terms}<a href="/gizlilik">Gizlilik ve kullanım</a>{/if}
+            <a href={SOURCE}>Kaynak kodu</a>
+          </footer>
+        </div>
+      </div>
+    </div>
+  </main>
 </div>
 
 <style>
   :global(html) {
     scroll-behavior: smooth;
   }
+  :global(html),
   :global(body) {
-    overflow: auto;
+    height: auto;
+  }
+  :global(body) {
+    overflow: visible;
     user-select: auto;
-    background: var(--page);
-    color: var(--fg);
+    background: var(--sheet);
+  }
+  :global(:root) {
+    --sheet: #fbfbfb;
+    --ink: #111;
+    --soft: #555;
+    --light: #f6efe0;
+    --red: #e63e1e;
+    --display: "Dactile Literata", Georgia, serif;
   }
   .page {
-    overflow-x: clip;
-    font-size: 16px;
-    line-height: 1.55;
-  }
-  .wrap {
-    max-width: 1240px;
-    margin: 0 auto;
-    padding: 0 32px;
+    color: var(--ink);
+    font: 18px/1.55 var(--sans);
   }
   h1,
   h2,
-  p {
+  p,
+  ol {
     margin: 0;
-  }
-  h1,
-  h2 {
-    text-wrap: balance;
+    padding: 0;
   }
   a {
     color: inherit;
   }
   a:focus-visible {
-    outline: 3px solid #e63e1e;
-    outline-offset: 2px;
+    outline: 3px solid var(--red);
+    outline-offset: 3px;
   }
-  .button {
-    padding: 12px 20px;
-    border: 1px solid var(--fg);
-    font-weight: 600;
-    text-align: center;
-    text-decoration: none;
-  }
-  .button:hover {
-    background: var(--chrome-2);
-  }
-  .full {
-    background: var(--fg);
-    color: var(--page);
-  }
-  .full:hover {
-    background: color-mix(in srgb, var(--fg) 82%, var(--page));
-  }
+
   header {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 30;
     display: flex;
     align-items: center;
-    gap: 28px;
-    padding: 22px 0;
+    gap: 30px;
+    padding: 20px clamp(20px, 4vw, 60px);
+    color: #fff;
+    font-size: 16px;
+    transition:
+      color 0.3s,
+      background 0.3s,
+      opacity 0.3s;
+  }
+  header.lit {
+    color: var(--ink);
+    background: var(--sheet);
+  }
+  header.over {
+    opacity: 0;
   }
   .logo {
     margin-right: auto;
   }
   .quiet {
-    color: var(--chrome-muted);
     text-decoration: none;
   }
   .quiet:hover {
-    color: var(--fg);
+    text-decoration: underline;
+    text-underline-offset: 5px;
   }
-  section {
-    display: grid;
-    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
-    gap: 56px;
-    align-items: start;
-    padding: 84px 0;
-    border-top: 1px solid var(--chrome-line);
+  .way {
+    padding: 9px 18px;
+    border: 1px solid currentColor;
+    font-weight: 600;
+    text-decoration: none;
   }
-  .turned {
-    grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
+  .way:hover {
+    background: var(--red);
+    border-color: var(--red);
+    color: #fff;
   }
-  .turned > div:first-child {
-    order: 1;
+
+  .outside {
+    height: 235vh;
   }
-  section h2 {
-    font-size: clamp(28px, 3vw, 40px);
-    line-height: 1.12;
-    letter-spacing: -0.015em;
+  .view {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    height: 100svh;
+    overflow: clip;
   }
-  section p {
-    max-width: 36ch;
-    margin-top: 16px;
-    font-size: 18px;
-    color: var(--chrome-muted);
+  .outside .view {
+    background: #111;
   }
-  img {
-    display: block;
-    width: 100%;
-    height: auto;
-    border: 1px solid var(--chrome-line);
+  .light {
+    position: absolute;
+    inset: 0;
+    background: var(--sheet);
+    pointer-events: none;
   }
   .first {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-    align-items: center;
-    padding: 52px 0 88px;
-    border: 0;
+    position: absolute;
+    top: 50%;
+    left: clamp(20px, 6vw, 110px);
+    width: min(46%, 640px);
+    margin-top: -190px;
+    color: #fff;
   }
   h1 {
-    font-size: clamp(40px, 5.2vw, 68px);
-    line-height: 1.04;
-    letter-spacing: -0.025em;
+    font: 700 clamp(44px, 5.6vw, 88px) / 1.02 var(--display);
+    letter-spacing: -0.02em;
+    text-wrap: balance;
   }
   .first p {
-    margin: 22px 0 30px;
-    font-size: 19px;
+    max-width: 30em;
+    margin: 24px 0 32px;
+    color: #d6d6d6;
+    font-size: 20px;
   }
   .row {
     display: flex;
     flex-wrap: wrap;
     gap: 12px;
   }
-  .play {
-    min-height: 430px;
-    padding: 34px 34px 34px 20px;
-    border: 1px solid var(--chrome-line);
-    font-size: 19px;
+  .button {
+    padding: 14px 24px;
+    border: 1px solid var(--light);
+    background: var(--light);
+    color: #111;
+    font-weight: 600;
+    text-decoration: none;
+    transition:
+      background 0.15s,
+      color 0.15s;
   }
-  .two {
-    min-height: 0;
-    padding-bottom: 44px;
+  .button:hover {
+    border-color: #fff;
+    background: #fff;
   }
-  .name {
-    margin: 0 0 20px 118px;
-    font-size: 25px;
-    font-weight: 700;
-  }
+  .ghost,
   .line {
-    display: grid;
-    grid-template-columns: 100px minmax(0, 1fr);
-    gap: 18px;
-    min-height: 30px;
-    margin: 9px 0;
-  }
-  .line b {
-    font-size: 15px;
-    line-height: 30px;
-    text-align: right;
-  }
-  .direction {
-    font-style: italic;
-    color: var(--muted);
-  }
-  .cursor {
-    display: inline-block;
-    width: 2px;
-    height: 1.15em;
-    background: var(--fg);
-    vertical-align: -0.2em;
-    animation: blink 1.06s steps(1) infinite;
-  }
-  @keyframes blink {
-    50% {
-      opacity: 0;
-    }
-  }
-  .who {
-    position: relative;
-    display: inline-block;
-    margin-left: 2px;
-    padding: 4px 6px;
-    background: var(--c);
-    color: #fff;
-    font: 600 12px/1 var(--sans);
-    vertical-align: 0.35em;
-  }
-  .who::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: -2px;
-    width: 2px;
-    height: 25px;
-    background: var(--c);
-  }
-  .end {
-    background: #e63e1e;
+    border-color: #fff;
+    background: none;
     color: #fff;
   }
-  .end .wrap {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 40px;
-    padding-top: 72px;
-    padding-bottom: 72px;
+  .ghost:hover,
+  .line:hover {
+    color: #111;
   }
-  .end h2 {
-    flex: 1 1 420px;
-    font-size: clamp(32px, 4.4vw, 56px);
-    line-height: 1.05;
-    letter-spacing: -0.02em;
-  }
-  .end .button {
-    padding: 16px 28px;
+  .dark {
     border-color: #111;
     background: #111;
     color: #fff;
+  }
+  .dark:hover {
+    border-color: #fff;
+    color: #111;
+  }
+
+  .sheet {
+    display: grid;
+    grid-template-columns: 250px minmax(0, 1fr) 22px;
+    gap: clamp(24px, 4vw, 70px);
+    padding: 0 clamp(20px, 4vw, 60px);
+    background: var(--sheet);
+  }
+  nav ol {
+    position: sticky;
+    top: 21vh;
+    list-style: none;
+    font-size: 16px;
+  }
+  nav a {
+    display: block;
+    padding: 9px 0 9px 16px;
+    border-left: 5px solid var(--c);
+    color: var(--soft);
+    text-decoration: none;
+    transition: border-width 0.2s;
+  }
+  nav li + li {
+    margin-top: 3px;
+  }
+  nav a:hover {
+    color: var(--ink);
+  }
+  nav a[aria-current] {
+    border-left-width: 14px;
+    color: var(--ink);
+    font-weight: 700;
+  }
+  .play {
+    --names: 108px;
+    --gap: 24px;
+    max-width: 1020px;
+    font-size: clamp(19px, 1.65vw, 25px);
+  }
+  section {
+    display: flow-root;
+    min-height: 78vh;
+    padding: 17vh 0 6vh;
+    scroll-margin-top: -6vh;
+  }
+  .scene-no {
+    float: left;
+    width: var(--names);
+    color: #6b6b6b;
+    font-size: 15px;
+    line-height: clamp(34px, 3.8vw, 58px);
+    text-align: right;
+  }
+  section h2,
+  .about {
+    margin-left: calc(var(--names) + var(--gap));
+  }
+  h2 {
+    font: 700 clamp(32px, 3.6vw, 56px) / 1.06 var(--display);
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+  .about {
+    max-width: 34em;
+    margin-top: 16px;
+    margin-bottom: 44px;
+    color: var(--soft);
     font-size: 18px;
   }
-  .end .button:hover {
-    background: #333;
+  .wide {
+    margin-left: calc(var(--names) + var(--gap));
   }
-  .end .button:focus-visible {
-    outline-color: #fff;
+  .cast {
+    display: grid;
+    grid-template-columns: 74px minmax(0, 1fr) 60px;
+    align-items: center;
+    gap: 16px 18px;
   }
-  footer.wrap {
+  .cast b {
+    font-size: 16px;
+  }
+  .share {
+    font-size: 24px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+  .bars {
     display: flex;
-    flex-wrap: wrap;
-    gap: 26px;
-    padding-top: 28px;
-    padding-bottom: 48px;
-    color: var(--chrome-muted);
+    gap: 4px;
+    height: 46px;
+  }
+  .bars span {
+    flex: 1 1 0;
+    background: #ececec;
+    transition: flex-grow 0.4s;
+  }
+  .bars i {
+    display: block;
+    height: 100%;
+    transform-origin: 0 0;
+    transition: scale 0.4s;
+  }
+  .strip > div {
+    position: sticky;
+    top: 14vh;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    height: 72vh;
+  }
+  .strip span {
+    flex: 1 1 0;
+    transition: flex-grow 0.4s;
+  }
+  .strip i {
+    position: absolute;
+    left: -7px;
+    right: -7px;
+    height: 4px;
+    background: var(--ink);
+  }
+
+  .end {
+    position: relative;
+    height: 170vh;
+  }
+  #indir {
+    position: absolute;
+    top: 30vh;
+  }
+  .half {
+    position: absolute;
+    inset: 0 50% 0 0;
+    background: repeating-linear-gradient(90deg, #e63e1e 0 5%, #d93718 5% 7.5%, #c22f12 7.5% 10%);
+    transform-origin: 0 0;
+  }
+  .right {
+    inset: 0 0 0 50%;
+    transform-origin: 100% 0;
+  }
+  .last {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 34px;
+    padding: 0 20px;
+    color: #fff;
+    text-align: center;
+  }
+  .last h2 {
+    font-size: clamp(56px, 10vw, 150px);
+    line-height: 1;
+  }
+  .last .row {
+    justify-content: center;
+  }
+  footer {
+    position: absolute;
+    bottom: 70px;
+    display: flex;
+    gap: 28px;
+    font-size: 16px;
+  }
+
+  @media (max-width: 1080px) {
+    .sheet {
+      grid-template-columns: minmax(0, 1fr) 14px;
+      gap: 18px;
+    }
+    nav {
+      display: none;
+    }
   }
   @media (max-width: 860px) {
-    .wrap {
-      padding: 0 20px;
-    }
     header {
       gap: 16px;
+      padding: 14px 20px;
     }
     .quiet {
       display: none;
     }
-    section,
-    .first,
-    .turned {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 34px;
-      padding: 56px 0;
-    }
     .first {
-      padding: 28px 0 60px;
+      top: 84px;
+      right: 20px;
+      width: auto;
+      margin: 0;
     }
-    .turned > div:first-child {
-      order: 0;
+    .first p {
+      margin: 14px 0 20px;
+      font-size: 17px;
     }
-    .end h2 {
-      flex-basis: 100%;
-    }
-    .play {
-      min-height: 370px;
-      padding: 22px 16px 22px 6px;
+    .button {
+      padding: 12px 18px;
       font-size: 16px;
     }
-    .two {
+    .play {
+      --names: 62px;
+      --gap: 12px;
+      font-size: 18px;
+    }
+    .scene-no {
+      float: none;
+      width: auto;
+      text-align: left;
+      line-height: 1.6;
+    }
+    section {
       min-height: 0;
+      padding: 13vh 0 5vh;
     }
-    .name {
-      margin-left: 88px;
-      font-size: 20px;
+    section h2,
+    .about,
+    .wide {
+      margin-left: 0;
     }
-    .line {
-      grid-template-columns: 74px minmax(0, 1fr);
-      gap: 14px;
+    .cast {
+      grid-template-columns: 58px minmax(0, 1fr) 50px;
+      gap: 14px 10px;
     }
-    .line b {
-      font-size: 13px;
+    .cast b {
+      font-size: 14px;
     }
   }
   @media (prefers-reduced-motion: reduce) {
     :global(html) {
       scroll-behavior: auto;
+    }
+    .outside {
+      height: 100vh;
+    }
+    .bars span,
+    .bars i,
+    .strip span,
+    nav a {
+      transition: none;
     }
   }
 </style>

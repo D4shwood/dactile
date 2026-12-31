@@ -7,7 +7,8 @@ import { LOOK } from "../link/look";
 import Intro from "./Intro.svelte";
 
 export function open(way: { joins: boolean; terms: string }) {
-  applyLook(LOOK);
+  // Day always: the page comes out of the night into a lit sheet.
+  applyLook({ ...LOOK, tone: "day" });
   document.body.innerHTML = '<div id="intro"></div>';
   mount(Intro, { target: document.getElementById("intro")!, props: { way } });
 }

@@ -19,16 +19,35 @@ test("someone new reads what it is, and goes in from there", async ({ browser, s
   await page.goto(site.url);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tiyatro oyunu yazmak için");
   await expect(page.getByRole("link", { name: "Hesap aç" })).toBeInViewport({ ratio: 1 });
-  // The scene writes itself, and every picture loads.
-  await expect(page.getByText("Kapıyı kim açık bıraktı?")).toBeVisible();
-  for (const i of await page.locator("img").all()) {
-    await i.scrollIntoViewIfNeeded();
-    await expect.poll(() => i.evaluate((e: HTMLImageElement) => e.naturalWidth)).toBe(1400);
-  }
+
+  // In at the door: the scene there is one's own to go on with.
+  await page.getByRole("link", { name: "Neler yapar" }).click();
+  await page.getByPlaceholder("Sıra sende").fill("Belki de biri gelsin istedim.");
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("ADA konuşuyor").last()).toBeFocused();
+  await page.keyboard.type("Kim gelecekti ki bu havada, bu saatte, bu değirmene?");
+  // The shares below go with it: 41 of the 116 words.
+  const share = page.locator("#kadro .share").first();
+  await share.scrollIntoViewIfNeeded();
+  await expect(share).toHaveText("%35");
+
+  const card = page.getByRole("button", { name: "Köprü — Gece" });
+  await card.scrollIntoViewIfNeeded();
+  const was = (await card.boundingBox())!;
+  await page.mouse.move(was.x + 40, was.y + 40);
+  await page.mouse.down();
+  await page.mouse.move(was.x + 100, was.y + 90, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => Math.round((await card.boundingBox())!.x - was.x)).toBe(60);
+
+  await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
+  await expect(page.getByRole("link", { name: "Linux ve Windows için indir" })).toBeInViewport();
+  await page.getByRole("link", { name: "Kaynak kodu" }).click({ trial: true });
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 800 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   }
+  await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
   await page.getByRole("link", { name: "Giriş yap" }).click();
   await expect(page).toHaveURL(/\/giris$/);
   await expect(page.getByRole("heading", { name: "Giriş yap" })).toBeVisible();

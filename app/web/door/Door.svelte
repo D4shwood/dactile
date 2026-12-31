@@ -7,6 +7,7 @@
   import Logo from "../../src/lib/Logo.svelte";
   import G from "./G.svelte";
   import Scene from "./Scene.svelte";
+  import { MediaQuery } from "svelte/reactivity";
   import "./form.css";
 
   /// `terms`: the day of the text on privacy and use that holds, if any.
@@ -26,6 +27,7 @@
   const cihaz = path.match(/^\/cihaz\/([A-Za-z0-9-]{4,16})$/)?.[1] ?? "";
   type Screen = "giris" | "davet" | "kayit" | "unuttum" | "parola" | "dogrula" | "kal" | "cihaz";
   const at = (to: string): Screen => (to === "/parola" ? "unuttum" : to === "/kayit" ? "kayit" : "giris");
+  const narrow = new MediaQuery("(max-width: 860px)");
   let screen = $state<Screen>(
     cihaz ? "cihaz" : davet ? "davet" : parola ? "parola" : dogrula ? "dogrula" : kal ? "kal" : at(path),
   );
@@ -403,7 +405,13 @@
       {#if way.terms}<p class="foot"><a href="/gizlilik">Gizlilik ve kullanım</a></p>{/if}
     {/if}
   </div>
-  <Scene />
+  <div class="art">
+    <Scene at={0.55} near={narrow.current ? 0.95 : 1} low={0.6} />
+    <div class="said" aria-hidden="true">
+      <p><b>ADA</b> Kapıyı kim açık bıraktı?</p>
+      <p><b>BARAN</b> Rüzgâr açtı, kar getirdi.</p>
+    </div>
+  </div>
 </main>
 
 <style>
@@ -419,6 +427,42 @@
   }
   .way-in {
     min-height: 100vh;
+  }
+  .art {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+  }
+  .said {
+    position: absolute;
+    top: 7%;
+    left: 7%;
+    color: #f6efe0;
+    font: 500 clamp(19px, 1.9vw, 28px) / 1.4 "Dactile Literata", serif;
+  }
+  .said p {
+    margin: 0;
+    color: inherit;
+    animation: said 0.7s 0.6s backwards;
+  }
+  .said p + p {
+    animation-delay: 2.2s;
+  }
+  .said b {
+    margin-right: 0.5em;
+    font: 700 0.58em var(--sans);
+    color: #ff5a3a;
+  }
+  @keyframes said {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .said p {
+      animation: none;
+    }
   }
   .brand {
     align-self: flex-start;
@@ -461,8 +505,15 @@
     main {
       grid-template-columns: minmax(0, 1fr);
     }
-    main > :global(.scene) {
+    .art {
+      position: relative;
       order: -1;
+      height: 230px;
+    }
+    .said {
+      top: 14px;
+      left: 18px;
+      font-size: 15px;
     }
     .way-in {
       min-height: 0;
