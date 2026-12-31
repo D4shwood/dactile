@@ -7,7 +7,9 @@
 # It brings the history the server keeps of each site (backup.sh) over SSH
 # into ~/Dactile-yedek: `asil.git`, `deneme.git`, a tag for every copy, so
 # that nothing the server does later takes an earlier one away; and beside
-# them `asil/` and `deneme/`, the last copy as plain files.
+# them `asil/` and `deneme/`, the last copy as plain files. Copies older than
+# eighty days are forgotten: what was deleted from the site is to be gone
+# from every backup within ninety.
 
 set -euo pipefail
 umask 077
@@ -47,13 +49,35 @@ fi
 
 . "$conf"
 failed=
+# The newest state from before the line stays, being what the site was on
+# that day. git gc drops the marks of earlier ends by itself.
+forget() {
+  local repo=$1 line tag ref cuts
+  line=$(date -d '80 days ago' +%F)
+  for tag in $(git -C "$repo" tag -l 'kopya-*'); do
+    [[ ! ${tag#kopya-} < $line ]] || git -C "$repo" tag -d "$tag" >/dev/null
+  done
+  cuts=$(for ref in $(git -C "$repo" for-each-ref --format='%(refname)'); do
+    git -C "$repo" rev-list -1 --before='80 days ago' "$ref"
+  done | sort -u)
+  [ -n "$cuts" ] || return 0
+  { cat "$repo/shallow" 2>/dev/null || true; echo "$cuts"; } | sort -u > "$repo/shallow.new"
+  mv "$repo/shallow.new" "$repo/shallow"
+  git -C "$repo" reflog expire --expire=now --all
+  git -C "$repo" gc -q --prune=now
+}
 one() {
   local name=$1 from=$2 repo=$to/$1.git
   [ -d "$repo" ] || git init -q --bare -b main "$repo"
-  # What a server sends is looked at before it is kept, and no old state is
-  # ever thrown away.
-  GIT_SSH_COMMAND="ssh -i $HOME/.ssh/dactile_oracle -o BatchMode=yes -o ConnectTimeout=30" \
-    git -C "$repo" -c transfer.fsckObjects=true fetch -q --no-tags "dactile@$IP:$from" "+main:refs/heads/main" || return 1
+  # What a server sends is looked at before it is kept. Where its history
+  # ends is taken from it only when there is no other way: a first copy, or
+  # one after months away. Git says all went well even when it took nothing;
+  # FETCH_HEAD is empty then.
+  local fetch=(git -C "$repo" -c transfer.fsckObjects=true fetch -q --no-tags)
+  export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/dactile_oracle -o BatchMode=yes -o ConnectTimeout=30"
+  "${fetch[@]}" "dactile@$IP:$from" "+main:refs/heads/main" 2>/dev/null &&
+    [ -s "$repo/FETCH_HEAD" ] ||
+    "${fetch[@]}" --update-shallow "dactile@$IP:$from" "+main:refs/heads/main" || return 1
   git -C "$repo" tag -f "kopya-$(date +%F)" main >/dev/null
   local new
   new=$(mktemp -d "$to/.$name.XXXXXX")
@@ -63,6 +87,7 @@ one() {
   fi
   mv "$new" "$to/$name"
   case $new in "$to/.$name."*) [ ! -d "$new.eski" ] || rm -r -- "$new.eski" ;; esac
+  forget "$repo" || return 1
   echo "$name: $(git -C "$repo" log -1 --format=%cd --date=format:'%d.%m.%Y %H:%M' main) hali, $(find "$to/$name" -name '*.dakt' -o -name '*.tex' | wc -l) oyun dosyası"
 }
 mkdir -p "$to"

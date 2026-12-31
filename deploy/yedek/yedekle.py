@@ -17,6 +17,9 @@ runs as can't read. setup.sh puts it on the machine.
 Each goes only once it is set up. Only what changed is closed again, and the
 names in ~/depo say nothing: a play's title is in its file's name. What each
 one is is in `<site>/icindekiler.age`. geri-yukle.py opens it all.
+
+What was deleted from a site is gone from ~/depo's history, here and in the
+private repository, within ninety days (`forget`).
 """
 
 import datetime
@@ -115,11 +118,59 @@ def git(repo, *args, **more):
     return subprocess.run(["git", "-C", str(repo), *args], **more)
 
 
+def said(repo, *args):
+    return git(repo, *args, capture_output=True, text=True, check=True).stdout.strip()
+
+
+def ref(repo, name):
+    """What `name` is at; nothing when there is no such thing."""
+    return git(repo, "rev-parse", "-q", "--verify", name, capture_output=True, text=True).stdout.strip()
+
+
+# Where the history was before `forget`, until the shorter one is pushed.
+BEFORE = "refs/eski/main"
+
+
+def forget(repo):
+    """Ends the history at the newest state from before eighty days ago,
+    which is what the sites were on that day. The commits after it are made
+    again, as they were but for their parents, since GitHub takes no history
+    that merely stops; so it is done a week at a time, and no state is kept
+    more than 87 days past its end."""
+    if ref(repo, BEFORE) or int(said(repo, "rev-list", "--count", "--before=87 days ago", "main")) < 2:
+        return
+    old = ref(repo, "main")
+    cut = said(repo, "rev-list", "-1", "--before=80 days ago", "main")
+    parent = None
+    for c in [cut, *said(repo, "rev-list", "--reverse", f"{cut}..main").splitlines()]:
+        raw = git(repo, "cat-file", "commit", c, capture_output=True, check=True).stdout
+        head, words = raw.split(b"\n\n", 1)
+        lines = [l for l in head.split(b"\n") if not l.startswith(b"parent ")]
+        if parent:
+            lines.insert(1, b"parent " + parent)
+        made = b"\n".join(lines) + b"\n\n" + words
+        parent = git(repo, "hash-object", "-t", "commit", "-w", "--stdin", input=made, capture_output=True, check=True).stdout.strip()
+    git(repo, "update-ref", BEFORE, old, check=True)
+    git(repo, "update-ref", "refs/heads/main", parent.decode(), old, check=True)
+
+
+def drop(repo):
+    """Lets go of what `forget` left behind."""
+    if ref(repo, BEFORE):
+        git(repo, "update-ref", "-d", BEFORE, check=True)
+        git(repo, "reflog", "expire", "--expire=now", "--all", check=True)
+        git(repo, "gc", "-q", "--prune=now", check=True)
+
+
 def push(repo):
-    """Whether it has gone to the private repository; None with none set."""
+    """Whether it has gone to the private repository; None with none set.
+    What is there is replaced only when it is what this machine last put
+    there: a machine set up anew takes no history away."""
     if git(repo, "remote", "get-url", "origin", capture_output=True).returncode:
         return None
-    return git(repo, "push", "-q", "origin", "main").returncode == 0
+    last = ref(repo, "refs/remotes/origin/main")
+    lease = [f"--force-with-lease=main:{last}"] if last else []
+    return git(repo, "push", "-q", *lease, "origin", "main").returncode == 0
 
 
 def drive(repo):
@@ -196,9 +247,16 @@ def main():
     git(repo, "add", "-A")
     if git(repo, "diff", "--cached", "--quiet").returncode:
         git(repo, "commit", "-q", "-m", time.strftime("Yedek %Y-%m-%d %H:%M"))
+    try:
+        forget(repo)
+    except subprocess.CalledProcessError as e:
+        for name, _ in sites:
+            errors[name].append(f"eskiler silinmedi: {e}")
     gone = {}
     for where, send in (("GitHub", push), ("Drive", drive)):
         gone[where] = send(repo)
+        if where == "GitHub" and gone[where] is not False:
+            drop(repo)
         # Said after each: the second may take long.
         tell(sites, errors, gone)
     return any(any(e) for e in errors.values()) or False in gone.values()
