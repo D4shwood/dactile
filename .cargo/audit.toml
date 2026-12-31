@@ -1,0 +1,11 @@
+# What `cargo audit` (.github/workflows/audit.yml) finds and is no way into
+# Dactile, each with why. Taken off once Typst is on a newer quick-xml.
+[advisories]
+ignore = [
+    # quick-xml 0.38 is only under Typst's citation styles (citationberg). A
+    # play has none, and what Dactile gives Typst reads no file from outside
+    # (`World::file` in app/src-tauri/src/typeset.rs). What reads a Word file
+    # or the like (core/src/import/xml.rs) is on 0.42, where both are mended.
+    "RUSTSEC-2026-0194",
+    "RUSTSEC-2026-0195",
+]
