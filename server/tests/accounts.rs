@@ -323,6 +323,142 @@ async fn passwords_forgotten_addresses_changed() {
 }
 
 #[tokio::test]
+async fn wrong_guesses_of_others_keep_no_one_out_of_a_browser_they_use() {
+    let dir = std::env::temp_dir().join(format!("dactile-known-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let home = dir.canonicalize().unwrap();
+    for (id, name) in [("ada", "Ada"), ("baran", "Baran")] {
+        people::add(&home, id, name, id == "ada", None).unwrap();
+        people::set_password(&home, id, "uzun bir parola").unwrap();
+    }
+    let app = gate::router(
+        Arc::new(gate::Gate::new(home.clone(), "/bin/false".into(), false)),
+        None,
+    );
+    let ask = |from: &str, cookies: &str, who: &str, password: &str| {
+        Request::post("/api/giris")
+            .header(header::CONTENT_TYPE, "application/json")
+            .header("sec-fetch-site", "same-origin")
+            .header("x-forwarded-for", from.to_string())
+            .header(header::COOKIE, cookies.to_string())
+            .body(Body::from(
+                json!({ "who": who, "password": password }).to_string(),
+            ))
+            .unwrap()
+    };
+    // Every cookie an answer sets, and what it said.
+    let go = |r: Request<Body>| {
+        let app = app.clone();
+        async move {
+            let r = app.oneshot(r).await.unwrap();
+            let set: Vec<String> = r
+                .headers()
+                .get_all(header::SET_COOKIE)
+                .iter()
+                .map(|v| v.to_str().unwrap().split(';').next().unwrap().to_string())
+                .collect();
+            (r.status(), set)
+        }
+    };
+    let (ok, wait) = (StatusCode::OK, StatusCode::TOO_MANY_REQUESTS);
+
+    let (s, set) = go(ask("10.0.0.7", "", "ada", "uzun bir parola")).await;
+    assert_eq!((s, set.len()), (ok, 2));
+    let (session, known) = (set[0].clone(), set[1].clone());
+    assert!(session.starts_with("dactile=") && known.starts_with("dactile-taninan="));
+    // It signs no one in, and a browser that has it gets no other.
+    let (s, _) = go(get("/api/me", &known.replace("dactile-taninan", "dactile"))).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+    let (_, set) = go(get("/api/me", &format!("{session}; {known}"))).await;
+    assert!(set.is_empty());
+    let (_, set) = go(get("/api/me", &session)).await;
+    assert_eq!(set.len(), 1, "one signed in since before becomes known");
+
+    // Someone keeps guessing at Ada's: a browser new to her waits, hers not,
+    // from the same address even.
+    for _ in 0..5 {
+        go(ask("10.0.0.66", "", "ada", "yanlış")).await;
+    }
+    let (s, _) = go(ask("10.0.0.8", "", "ada", "uzun bir parola")).await;
+    assert_eq!(s, wait);
+    let (s, _) = go(ask("10.0.0.66", &known, "ada", "uzun bir parola")).await;
+    assert_eq!(s, ok);
+    // Signed in, her own account's page asks her password all the same.
+    let change = json!({ "old": "uzun bir parola", "new": "daha uzun bir parola" });
+    let (s, _) = go(app_post("/api/hesap/parola", &session, change)).await;
+    assert_eq!(s, ok);
+    // A new password: no browser is known any more but the one it was set in.
+    let (s, _) = go(ask("10.0.0.7", &known, "ada", "daha uzun bir parola")).await;
+    assert_eq!(s, wait);
+
+    // Baran's browser is known as Baran's: at Ada's it guesses like anyone's,
+    // and at his own it has five guesses too.
+    let (_, set) = go(ask("10.0.0.9", "", "baran", "uzun bir parola")).await;
+    let his = set[1].clone();
+    let (s, _) = go(ask("10.0.0.9", &his, "ada", "daha uzun bir parola")).await;
+    assert_eq!(s, wait);
+    for _ in 0..5 {
+        let (s, _) = go(ask("10.0.0.9", &his, "baran", "yanlış")).await;
+        assert_eq!(s, StatusCode::UNAUTHORIZED);
+    }
+    let (s, _) = go(ask("10.0.0.9", &his, "baran", "uzun bir parola")).await;
+    assert_eq!(s, wait);
+    // Which count for him alone: he comes in from another.
+    let (s, _) = go(ask("10.0.0.10", "", "baran", "uzun bir parola")).await;
+    assert_eq!(s, ok);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// The routes as they are written: one added later is asked here too.
+#[tokio::test]
+async fn nothing_behind_the_door_answers_one_who_is_not_signed_in() {
+    let dir = std::env::temp_dir().join(format!("dactile-routes-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let home = dir.canonicalize().unwrap();
+    people::add(&home, "ada", "Ada", true, None).unwrap();
+    people::add(&home, "baran", "Baran", false, None).unwrap();
+    people::set_password(&home, "baran", "uzun bir parola").unwrap();
+    let app = gate::router(
+        Arc::new(gate::Gate::new(home.clone(), "/bin/false".into(), false)),
+        None,
+    );
+    let baran = sign_in(&app, "baran", "uzun bir parola").await.unwrap();
+    let routes = |src: &str| -> Vec<String> {
+        src.split(".route(")
+            .skip(1)
+            .filter_map(|r| r.split('"').nth(1))
+            .map(|r| format!("/api{}", r.replace("{id}", "ada").replace("{code}", "abc")))
+            .collect()
+    };
+    let owners = routes(include_str!("../src/gate/owner.rs"));
+    let mut all = routes(include_str!("../src/gate/account.rs"));
+    all.extend(routes(include_str!("../src/gate/plays.rs")));
+    assert!(owners.len() >= 6 && all.len() >= 26, "{owners:?} {all:?}");
+    for uri in all.iter().chain(&owners) {
+        for asked in [get(uri, ""), app_post(uri, "", json!({}))] {
+            let (s, _, _) = send(&app, asked).await;
+            assert!(
+                [StatusCode::UNAUTHORIZED, StatusCode::METHOD_NOT_ALLOWED].contains(&s),
+                "{uri}: {s}"
+            );
+        }
+    }
+    for uri in &owners {
+        for asked in [get(uri, &baran), app_post(uri, &baran, json!({}))] {
+            let (s, _, _) = send(&app, asked).await;
+            assert!(
+                [StatusCode::FORBIDDEN, StatusCode::METHOD_NOT_ALLOWED].contains(&s),
+                "{uri}: {s}"
+            );
+        }
+    }
+    assert!(people::find(&home, "ada").unwrap().leaving.is_none());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[tokio::test]
 async fn without_mail_the_owner_passes_links_on() {
     let dir = std::env::temp_dir().join(format!("dactile-nomail-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);

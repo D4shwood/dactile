@@ -269,13 +269,18 @@ pub fn session(headers: &HeaderMap) -> Option<String> {
     if bearer.is_some() {
         return bearer;
     }
+    cookie(headers, COOKIE)
+}
+
+/// The cookie `name` a browser sent.
+pub fn cookie(headers: &HeaderMap, name: &str) -> Option<String> {
     headers
         .get_all(header::COOKIE)
         .iter()
         .filter_map(|v| v.to_str().ok())
         .flat_map(|v| v.split(';'))
         .filter_map(|c| c.trim().split_once('='))
-        .find(|(k, _)| *k == COOKIE)
+        .find(|(k, _)| *k == name)
         .map(|(_, v)| v.to_string())
 }
 
@@ -591,9 +596,40 @@ fn quota() -> Option<u64> {
     Some(mb << 20)
 }
 
-/// Whether `more` bytes still fit in `root` under a limit of `room`.
-pub fn fits(root: &Path, more: u64, room: u64) -> bool {
-    bytes_under(root).saturating_add(more) <= room
+impl Server {
+    /// Whether `more` bytes still fit under a limit of `room`: beside what
+    /// is in their own folder and in the projects they are the admin of,
+    /// history and all.
+    fn fits(&self, more: u64, room: u64) -> bool {
+        let theirs = self
+            .projects
+            .iter()
+            .filter(|r| r.role == projects::Role::Admin)
+            .filter_map(|r| r.dir.parent())
+            .map(bytes_under);
+        theirs
+            .fold(bytes_under(&self.root), u64::saturating_add)
+            .saturating_add(more)
+            <= room
+    }
+
+    /// Whether a file made at one of `args`, or beside the open play, goes to
+    /// another's project that is full by itself: it is not counted as theirs,
+    /// and must end somewhere too.
+    fn fills_anothers(&self, args: &Value, room: u64) -> bool {
+        let open = self.ctx.lock().open.as_ref().map(|o| o.path.clone());
+        let at: Vec<PathBuf> = ["path", "folder"]
+            .iter()
+            .filter_map(|k| Some(PathBuf::from(args.get(k)?.as_str()?)))
+            .chain(open)
+            .collect();
+        self.projects
+            .iter()
+            .filter(|r| r.role != projects::Role::Admin)
+            .filter(|r| at.iter().any(|p| p.starts_with(&r.dir)))
+            .filter_map(|r| r.dir.parent())
+            .any(|d| bytes_under(d) > room)
+    }
 }
 
 fn too_full() -> Response {
@@ -613,7 +649,7 @@ fn full_says() -> String {
 fn run_in(s: &Server, name: &str, args: Value, room: Option<u64>) -> Result<Value, String> {
     if let Some(room) = room
         && confine::FILLS.contains(&name)
-        && !fits(&s.root, 0, room)
+        && (!s.fits(0, room) || s.fills_anothers(&args, room))
     {
         return Err(full_says());
     }
@@ -651,7 +687,7 @@ async fn upload(
         .map(|n| n.to_string_lossy().chars().take(60).collect::<String>())
         .unwrap_or_default();
     if let Some(room) = quota()
-        && !fits(&s.root, body.len() as u64, room)
+        && !s.fits(body.len() as u64, room)
     {
         return too_full();
     }
@@ -763,8 +799,16 @@ struct Message {
     message: String,
 }
 
+/// What went wrong in the page, for the server's log: a line of it, not as
+/// much as a page may send.
 async fn log(Json(m): Json<Message>) -> Json<Value> {
-    eprintln!("[window] {}", m.message);
+    let line: String = m
+        .message
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .take(500)
+        .collect();
+    eprintln!("[window] {line}");
     Json(Value::Null)
 }
 
@@ -865,8 +909,35 @@ mod tests {
         // A link to something large elsewhere counts for nothing.
         std::os::unix::fs::symlink("/usr", dir.join("elsewhere")).unwrap();
         assert_eq!(bytes_under(&dir), 1000);
-        assert!(fits(&dir, 24, 1024));
-        assert!(!fits(&dir, 25, 1024));
+        let mut s = Server::behind(dir.clone(), "söz".into());
+        assert!(s.fits(24, 1024));
+        assert!(!s.fits(25, 1024));
+        // A project of theirs is their space; one they only write in is its
+        // admin's, and ends by itself.
+        let project = |id: &str, role| {
+            let plays = dir.with_extension(id).join("plays");
+            std::fs::create_dir_all(&plays).unwrap();
+            std::fs::write(plays.join("ortak.dakt"), vec![0u8; 2000]).unwrap();
+            projects::Reach {
+                id: id.into(),
+                name: id.into(),
+                dir: plays,
+                role,
+                mode: Default::default(),
+                single: false,
+            }
+        };
+        s.projects = vec![project("baska", projects::Role::Writer)];
+        assert!(s.fits(24, 1024));
+        let there = json!({ "folder": s.projects[0].dir });
+        assert!(s.fills_anothers(&there, 1024));
+        assert!(!s.fills_anothers(&there, 4096));
+        assert!(!s.fills_anothers(&json!({ "folder": dir }), 1024));
+        s.projects.push(project("kendi", projects::Role::Admin));
+        assert!(!s.fits(24, 1024) && s.fits(0, 3000));
+        for id in ["baska", "kendi"] {
+            std::fs::remove_dir_all(dir.with_extension(id)).unwrap();
+        }
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

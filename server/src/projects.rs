@@ -134,6 +134,13 @@ fn keep(home: &Path, all: &[Project]) -> Result<(), String> {
     people::write(&file(home), &text, false).map_err(|e| e.to_string())
 }
 
+/// Held from reading the list to keeping it changed: of two changes at
+/// once, the second would be made to the list as it was before the first.
+fn one_at_a_time() -> std::sync::MutexGuard<'static, ()> {
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    ONE.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 pub fn find(home: &Path, id: &str) -> Option<Project> {
     list(home).into_iter().find(|p| p.id == id)
 }
@@ -208,15 +215,28 @@ pub fn create(home: &Path, name: &str, by: &str) -> Result<Project, String> {
 
 /// The project kept on the list.
 pub fn add(home: &Path, p: Project) -> Result<(), String> {
+    let _one = one_at_a_time();
     let mut all = list(home);
     all.push(p);
     keep(home, &all)
 }
 
+/// Projects one person may be the admin of, plays they shared by themselves
+/// among them. No one comes near it writing plays: it is there for a script.
+/// How much is in them is counted with the rest of their space (`lib.rs`).
+pub const MOST: usize = 200;
+
 /// A project with its folder made, not on the list yet.
 pub fn blank(home: &Path, name: &str, by: &str) -> Result<Project, String> {
     let name = clean(name)?;
     let all = list(home);
+    let theirs = |p: &&Project| p.members.get(by) == Some(&Role::Admin);
+    if all.iter().filter(theirs).count() >= MOST {
+        return Err(lang(
+            "Çok fazla ortak oyunun ve projen var: yenisinden önce birini sil ya da birinden ayrıl.",
+            "You have too many shared plays and projects: erase or leave one before another.",
+        ));
+    }
     let base = slug(&name);
     let mut id = base.clone();
     let mut n = 2;
@@ -238,6 +258,7 @@ pub fn blank(home: &Path, name: &str, by: &str) -> Result<Project, String> {
 /// owner: nothing is left of them, who they were shared with included.
 /// Which ones.
 pub fn sweep(home: &Path, who: &str) -> Result<Vec<Project>, String> {
+    let _one = one_at_a_time();
     let mut all = list(home);
     let (gone, stay): (Vec<Project>, Vec<Project>) = all.drain(..).partition(|p| {
         p.single && p.members.get(who) == Some(&Role::Admin) && !has_play(&folder(home, &p.id), 3)
@@ -278,6 +299,7 @@ fn change(
     by: &str,
     change: impl FnOnce(&mut Project) -> Result<(), String>,
 ) -> Result<Project, String> {
+    let _one = one_at_a_time();
     let mut all = list(home);
     let Some(p) = all.iter_mut().find(|p| p.id == id) else {
         return Err(lang("Böyle bir proje yok.", "There is no such project."));
@@ -347,6 +369,7 @@ pub fn set_member(
 /// `who` comes into the project with `role`: put in by a writer, or by a
 /// link its admin opened. One who may do more already keeps that.
 pub fn let_in(home: &Path, id: &str, who: &str, role: Role) -> Result<Project, String> {
+    let _one = one_at_a_time();
     let mut all = list(home);
     let Some(p) = all.iter_mut().find(|p| p.id == id) else {
         return Err(lang("Böyle bir proje yok.", "There is no such project."));
@@ -395,6 +418,7 @@ pub fn rename(home: &Path, id: &str, by: &str, name: &str) -> Result<Project, St
 
 /// `who` leaves the project; the last admin can't.
 pub fn leave(home: &Path, id: &str, who: &str) -> Result<Project, String> {
+    let _one = one_at_a_time();
     let mut all = list(home);
     let Some(p) = all
         .iter_mut()
@@ -412,6 +436,7 @@ pub fn leave(home: &Path, id: &str, who: &str) -> Result<Project, String> {
 /// `who` out of every project, and the projects in `go` off the list. One
 /// left with no admin gets the first of those who write in it as its admin.
 pub fn without(home: &Path, who: &str, go: &[Project]) -> Result<(), String> {
+    let _one = one_at_a_time();
     let mut all = list(home);
     all.retain(|p| !go.iter().any(|g| g.id == p.id));
     for p in &mut all {
@@ -445,6 +470,46 @@ mod tests {
         assert_eq!(slug("Kar Masalı Provası"), "kar-masali-provasi");
         assert_eq!(slug("  Şölen / Ünlü! "), "solen-unlu");
         assert_eq!(slug("…"), "proje");
+    }
+
+    #[test]
+    fn changes_at_once_are_all_kept_and_no_one_starts_projects_without_end() {
+        let h = home("many");
+        std::thread::scope(|s| {
+            for n in 0..8 {
+                let h = &h;
+                s.spawn(move || {
+                    for k in 0..5 {
+                        let id = format!("p-{n}-{k}");
+                        add(
+                            h,
+                            Project {
+                                id: id.clone(),
+                                name: id,
+                                members: BTreeMap::from([("ada".into(), Role::Admin)]),
+                                mode: Mode::Turns,
+                                single: false,
+                            },
+                        )
+                        .unwrap();
+                    }
+                });
+            }
+        });
+        assert_eq!(list(&h).len(), 40);
+        let mut all = list(&h);
+        for n in 40..MOST {
+            all.push(Project {
+                id: format!("q-{n}"),
+                ..all[0].clone()
+            });
+        }
+        keep(&h, &all).unwrap();
+        assert!(create(&h, "Bir Tane Daha", "ada").is_err());
+        assert!(!h.join("projects/bir-tane-daha").exists());
+        // Another's are not theirs.
+        assert!(create(&h, "Kar Masalı", "baran").is_ok());
+        std::fs::remove_dir_all(h).unwrap();
     }
 
     #[test]

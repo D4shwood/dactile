@@ -40,7 +40,7 @@ impl Mail {
     /// Runs a program and waits for the network.
     pub fn send(&self, to: &str, subject: &str, text: &str) -> Result<(), String> {
         if to.contains(|c: char| c.is_whitespace() || c.is_control() || c == '<' || c == '>') {
-            return Err(format!("{to}: not an address to send to"));
+            return Err("not an address to send to".into());
         }
         let message = message(&self.from, to, subject, text);
         if let Some(dir) = self.url.strip_prefix("file://") {

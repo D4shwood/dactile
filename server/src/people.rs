@@ -241,6 +241,14 @@ pub fn find_by_either(home: &Path, who: &str) -> Option<Person> {
     }
 }
 
+/// Held from reading the list, or the passwords, to keeping them changed: of
+/// two changes at once, the second would be made to what was there before
+/// the first. Never both at once.
+fn one_at_a_time() -> std::sync::MutexGuard<'static, ()> {
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    ONE.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 fn keep(home: &Path, people: &[Person]) -> Result<(), String> {
     let text = serde_json::to_string_pretty(people).map_err(|e| e.to_string())?;
     write(&people_file(home), &text, false).map_err(|e| e.to_string())?;
@@ -274,6 +282,7 @@ pub fn add(
             "{id}: small letters, digits and hyphens only, 32 at the most"
         ));
     }
+    let _one = one_at_a_time();
     let mut people = list(home);
     let had = people.iter().find(|p| p.id == id).cloned();
     let (mail, checked) = match mail.map(str::trim) {
@@ -329,6 +338,7 @@ pub(crate) fn change(
     id: &str,
     f: impl FnOnce(&mut Person) -> Result<(), String>,
 ) -> Result<Person, String> {
+    let _one = one_at_a_time();
     let mut people = list(home);
     let p = people
         .iter_mut()
@@ -343,6 +353,7 @@ pub(crate) fn change(
 /// Off the list, with their password and their codes; what they wrote is
 /// erased before this (`leave::erase`).
 pub fn remove(home: &Path, id: &str) -> Result<(), String> {
+    let one = one_at_a_time();
     let mut people = list(home);
     let before = people.len();
     people.retain(|p| p.id != id);
@@ -350,7 +361,9 @@ pub fn remove(home: &Path, id: &str) -> Result<(), String> {
         return Err(format!("{id} is not on the list"));
     }
     keep(home, &people)?;
+    drop(one);
     forget_password(home, id)?;
+    let _one = codes_alone();
     let left: Vec<Code> = codes(home)
         .into_iter()
         .filter(|c| match &c.errand {
@@ -437,6 +450,7 @@ pub fn set_password(home: &Path, id: &str, password: &str) -> Result<(), String>
             .map(|h| h.to_string())
     })
     .map_err(|e| e.to_string())?;
+    let _one = one_at_a_time();
     let mut all = hashes(home);
     all.retain(|(who, _)| who != id);
     all.push((id.to_string(), hash));
@@ -444,6 +458,7 @@ pub fn set_password(home: &Path, id: &str, password: &str) -> Result<(), String>
 }
 
 fn forget_password(home: &Path, id: &str) -> Result<(), String> {
+    let _one = one_at_a_time();
     let mut all = hashes(home);
     let before = all.len();
     all.retain(|(who, _)| who != id);
@@ -456,6 +471,7 @@ fn forget_password(home: &Path, id: &str) -> Result<(), String> {
 /// Everyone on the list of `from`, another site's folder, with the password
 /// they had there. Who is here already keeps their name, role and password.
 pub fn take_in(home: &Path, from: &Path) -> Result<(), String> {
+    let _one = one_at_a_time();
     let mut people = list(home);
     let mut all = hashes(home);
     let theirs = hashes(from);
@@ -730,6 +746,7 @@ fn open_account(
             "A user name is small letters, digits and hyphens, 32 at the most.",
         ));
     }
+    let one = one_at_a_time();
     let mut people = list(home);
     if people.iter().any(|p| p.id == a.id) || folder(home, a.id).exists() {
         return Err(lang(
@@ -778,6 +795,7 @@ fn open_account(
     };
     people.push(person.clone());
     keep(home, &people)?;
+    drop(one);
     if let Some(p) = a.password {
         set_password(home, a.id, p)?;
     }
@@ -830,6 +848,7 @@ pub fn checked(home: &Path, code: &str) -> Result<Person, String> {
     else {
         return Err(no());
     };
+    let _one = one_at_a_time();
     let mut people = list(home);
     free_address(&people, &mail, &id)?;
     let p = people.iter_mut().find(|p| p.id == id).ok_or_else(no)?;
@@ -848,6 +867,29 @@ mod tests {
         let d = std::env::temp_dir().join(format!("dactile-people-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         d
+    }
+
+    #[test]
+    fn changes_at_once_are_all_kept() {
+        let h = home("once");
+        std::thread::scope(|s| {
+            for n in 0..6 {
+                let h = &h;
+                s.spawn(move || {
+                    let id = format!("kisi-{n}");
+                    add(h, &id, "Ad", false, None).unwrap();
+                    set_password(h, &id, "uzun bir parola").unwrap();
+                    rename(h, &id, "Yeni Ad").unwrap();
+                });
+            }
+        });
+        let all = list(&h);
+        assert_eq!(all.len(), 6);
+        assert!(
+            all.iter()
+                .all(|p| p.name == "Yeni Ad" && has_password(&h, &p.id))
+        );
+        std::fs::remove_dir_all(h).unwrap();
     }
 
     fn mode(f: &Path) -> u32 {

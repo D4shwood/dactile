@@ -1,6 +1,6 @@
 //! A Dactile site this desktop is linked to: its plays and projects open
 //! here as they do in a browser, sent to the site's gate with a token of
-//! this computer's own (server/src/gate.rs, "linking a desktop").
+//! this computer's own (server/src/gate/outside.rs, "Linking a desktop").
 //!
 //! The link is a file beside the settings (`site.toml`), readable by the
 //! person alone: the site's address, the token, and whose it is. No

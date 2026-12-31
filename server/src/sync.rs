@@ -7,7 +7,7 @@
 //!   `x-had`; a new one goes to `x-at` among the plays.
 //! - `POST /api/esle/{id}/arsiv` `{"on": bool}`, `POST /api/esle/{id}/sil`.
 
-use crate::{Server, fail, fits, quota, too_full};
+use crate::{Server, fail, quota, too_full};
 use axum::body::Bytes;
 use axum::extract::{Path as Url, State};
 use axum::http::{HeaderMap, StatusCode};
@@ -78,7 +78,7 @@ async fn give(
     body: Bytes,
 ) -> Response {
     if let Some(room) = quota()
-        && !fits(&s.root, body.len() as u64, room)
+        && !s.fits(body.len() as u64, room)
     {
         return too_full();
     }

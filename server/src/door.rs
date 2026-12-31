@@ -22,6 +22,8 @@ const WAIT: Duration = Duration::from_secs(15 * 60);
 /// Addresses remembered at once: a flood of them forgets the oldest waits
 /// rather than filling the memory.
 const ADDRESSES: usize = 10_000;
+/// Browsers known as one person's, at the most: past it the oldest goes.
+const KNOWN: usize = 20;
 
 /// 64 hex digits no one can guess.
 pub fn random() -> std::io::Result<String> {
@@ -69,7 +71,7 @@ pub struct Device {
 }
 
 /// How much of a token names a device.
-const SHORT: usize = 12;
+pub const SHORT: usize = 12;
 
 pub struct Door {
     file: PathBuf,
@@ -155,6 +157,24 @@ impl Door {
             .collect();
         let name = name.trim();
         self.start(who, if name.is_empty() { "?" } else { name }, DEVICE)
+    }
+
+    /// A token that says this browser is one `who` has signed in from.
+    pub fn know(&self, who: &str) -> std::io::Result<String> {
+        {
+            let mut all = self.sessions();
+            let mut theirs: Vec<(u64, String)> = all
+                .iter()
+                .filter(|(_, s)| s.who == who)
+                .map(|(t, s)| (s.ends, t.clone()))
+                .collect();
+            theirs.sort();
+            let over = (theirs.len() + 1).saturating_sub(KNOWN);
+            for (_, t) in &theirs[..over] {
+                all.remove(t);
+            }
+        }
+        self.start(who, "", DEVICE)
     }
 
     fn start(&self, who: &str, device: &str, life: Duration) -> std::io::Result<String> {
@@ -294,6 +314,17 @@ mod tests {
         assert!(!door.waiting("10.0.0.1"), "the addresses went");
         door.right("@ada");
         assert!(door.guess("@ada"));
+    }
+
+    #[test]
+    fn a_person_is_known_in_so_many_browsers_and_no_more() {
+        let door = Door::open(file("known"));
+        let baran = door.know("baran").unwrap();
+        let all: Vec<String> = (0..KNOWN + 5).map(|_| door.know("ada").unwrap()).collect();
+        let still = all.iter().filter(|t| door.who(t).is_some()).count();
+        assert_eq!(still, KNOWN);
+        assert!(door.who(all.last().unwrap()).is_some());
+        assert_eq!(door.who(&baran).as_deref(), Some("baran"));
     }
 
     fn file(name: &str) -> PathBuf {
