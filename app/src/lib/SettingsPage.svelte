@@ -1,6 +1,7 @@
 <script lang="ts">
   // The settings on the start screen. Nothing to save: each is
   // kept as it is changed, and a piece of a page beside them shows it.
+  import { touch } from "./pointer";
   import { api, type Look, type Settings } from "./api";
   import AccountForm from "./AccountForm.svelte";
   import LookLines from "./LookLines.svelte";
@@ -49,7 +50,7 @@
   ] as const;
 
   let wrong = $state("");
-  async function keep(key: "author" | "plays_dir" | "lang", value: string) {
+  async function keep(key: "author" | "plays_dir" | "lang" | "write_bar", value: string | boolean) {
     wrong = "";
     try {
       await api.set(key, value);
@@ -84,6 +85,19 @@
         {/each}
       </span>
     </div>
+    {#if !touch()}
+      <div class="row">
+        <span class="name">{l("Yazı düğmeleri", "Writing buttons")}</span>
+        <span class="box">
+          <span class="set" role="group" aria-label={l("Yazı düğmeleri", "Writing buttons")}>
+            {#each [[true, l("Göster", "Show")], [false, l("Gizle", "Hide")]] as const as [on, name] (name)}
+              <button type="button" aria-pressed={settings.write_bar === on} onclick={() => keep("write_bar", on)}>{name}</button>
+            {/each}
+          </span>
+          <small>{l("Kişilerin adları, yönerge ve sahne, sayfanın altında.", "The characters' names, a direction and a scene, under the page.")}</small>
+        </span>
+      </div>
+    {/if}
     {#if wrong}<p class="error" role="alert">{wrong}</p>{/if}
   </section>
 

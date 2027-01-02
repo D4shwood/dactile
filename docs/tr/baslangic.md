@@ -29,8 +29,11 @@ Türkçe sözlük ve PDF'leri dizen program uygulamanın içindedir. **XeLaTeX**
 Henüz oyunun yoksa üç yol var:
 
 - **Üç dakikada öğren:** Kısa bir oyun açılır. Sen bir satır yazarsın, karakterler
-  cevap verir. Yarıda bırakırsan kaldığı yerden sürer.
-- **Yeni bir oyuna başla:** Boş bir sayfa ya da hazır bir iskelet.
+  cevap verir. Hiçbir işaret bilmen gerekmez: kim konuşuyor, yönerge ve sahne sayfanın
+  altındaki düğmelerdedir. Takılırsan **Benim yerime yap** çıkar. Yarıda bırakırsan
+  kaldığı yerden sürer; **Eğitimi bırak** dersen bir daha sorulmaz.
+- **Yeni bir oyuna başla:** Boş bir sayfa. İlk oyununda sırayla adı, kişileri, sahneyi
+  ve ilk sözü sorar; **Atla** ile geçersin.
 - **İçe aktar:** Elindeki Word, PDF, Markdown ya da düz metin.
 
 ![Başlangıç ekranı](../start.png)
@@ -60,6 +63,10 @@ BARAN — Yeğeni
 ADA: Kapıyı kim açık bıraktı?
 BARAN: (üşüyerek) Rüzgâr açtı, kar getirdi.
 ```
+
+Bunları ezberlemeden de olur: sayfanın altındaki düğmeler aynı işi yapar. Adsız bir satır
+yazıp bir ada basarsan söz onun olur, **Yönerge**'ye basarsan parantezini alır. Düğmeler
+ilk oyununda açıktır; **Kapat** ile gider, **Ayarlar › Yazı düğmeleri** ile döner.
 
 Sayfada gördüğün, dosyada olandır. Dactile kendiliğinden kaydeder ve eski hâlleri
 saklar.

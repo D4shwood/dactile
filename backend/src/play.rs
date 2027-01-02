@@ -107,6 +107,8 @@ pub struct Settings {
     pub cover_last: std::collections::BTreeMap<String, String>,
     /// The rehearsal is behind them.
     pub rehearsed: bool,
+    /// The writing bar is there with a mouse too.
+    pub write_bar: bool,
     pub viewer: config::Viewer,
     /// Plays opened lately, newest first.
     pub recent: Vec<String>,
@@ -156,6 +158,7 @@ pub fn settings(cfg: &Config) -> Settings {
         pdf_width: cfg.pdf_width,
         cover_last: cfg.cover_last.clone(),
         rehearsed: cfg.rehearsed,
+        write_bar: cfg.write_bar,
         viewer: cfg.viewer.clone(),
         recent: cfg.recent.clone(),
     }
@@ -724,6 +727,7 @@ fn change(cfg: &mut Config, key: &str, value: &serde_json::Value) -> anyhow::Res
             cfg.cover_last = serde_json::from_value(value.clone()).unwrap_or_default();
         }
         "rehearsed" => cfg.rehearsed = value.as_bool().unwrap_or(false),
+        "write_bar" => cfg.write_bar = value.as_bool().unwrap_or(false),
         "author" => cfg.author = value.as_str().unwrap_or("").to_string(),
         "plays_dir" => cfg.plays_dir = value.as_str().unwrap_or("~/Oyunlar").to_string(),
         "lang" => cfg.lang = value.as_str().unwrap_or("auto").to_string(),
@@ -827,6 +831,10 @@ mod tests {
         assert!(!settings(&c).animations);
         change(&mut c, "character_colors", &json!(false)).unwrap();
         assert!(!settings(&c).character_colors);
+        // The writing bar is there with a mouse only once it is asked for.
+        assert!(!settings(&c).write_bar);
+        change(&mut c, "write_bar", &json!(true)).unwrap();
+        assert!(settings(&c).write_bar);
         let mut v = serde_json::to_value(config::Viewer::default()).unwrap();
         v["columns"] = json!(0);
         change(&mut c, "viewer", &v).unwrap();

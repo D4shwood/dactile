@@ -755,7 +755,7 @@ test("someone with no plays learns it inside the rehearsal", async ({ site }) =>
   await page.keyboard.press("Enter");
 
   // Tab until Cem; Baran's own line would not do.
-  await expect(asked).toContainText("Cem'in adı çıkana kadar Tab", { timeout: 20_000 });
+  await expect(asked).toContainText("Klavyede Tab", { timeout: 20_000 });
   for (let i = 0; i < 3 && !(await asked.textContent())?.includes("Işıkçı Cem"); i++) {
     await page.keyboard.press("Tab");
     await page.waitForTimeout(400);
@@ -769,7 +769,7 @@ test("someone with no plays learns it inside the rehearsal", async ({ site }) =>
   await page.keyboard.type("(Baran kapıyı zorlar.");
   await page.keyboard.press("Enter");
 
-  await expect(asked).toContainText("## yaz", { timeout: 20_000 });
+  await expect(asked).toContainText("Klavyede ##", { timeout: 20_000 });
   await page.keyboard.type("## deniz kıyısı");
   await page.keyboard.press("Enter");
   await expect(sheet(page).getByText("Deniz kıyısı. Şaka yapıyorsun.")).toBeVisible({ timeout: 20_000 });

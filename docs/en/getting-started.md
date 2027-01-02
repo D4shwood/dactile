@@ -29,8 +29,11 @@ commands of their own in them.
 With no plays yet, there are three ways to begin:
 
 - **Learn it in three minutes:** a short play opens. You write a line and the characters
-  answer it. Left midway, it goes on from there.
-- **Start a new play:** a blank page, or a skeleton to fill.
+  answer it. There are no marks to know: who speaks, a direction and a scene are buttons
+  under the page. If you are stuck, **Do it for me** comes up. Left midway, it goes on
+  from there; **Leave the rehearsal** and it isn't brought up again.
+- **Start a new play:** a blank page. Your first one is asked for a part at a time: its
+  name, its people, the scene and the first words. **Skip** leaves that.
 - **Import** a Word file, a PDF, Markdown or plain text you have.
 
 ![The start screen](../start.png)
@@ -61,6 +64,11 @@ BARAN — Her nephew
 ADA: Who left the door open?
 BARAN: (shivering) The wind did, and brought the snow in.
 ```
+
+None of it has to be learnt by heart: the buttons under the page do the same. Write a
+line with no name, press a name, and the words are theirs; press **Direction** and they
+get their parentheses. The buttons are there in your first play; **Close** puts them
+away, **Settings › Writing buttons** brings them back.
 
 What you see on the page is what is in the file. Dactile saves by itself and keeps
 earlier versions.

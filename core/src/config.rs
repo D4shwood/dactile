@@ -80,6 +80,9 @@ pub struct Config {
     pub cover_last: std::collections::BTreeMap<String, String>,
     /// The rehearsal was played through or left: no more offered or guided.
     pub rehearsed: bool,
+    /// The writing bar's buttons with a mouse too: on for who begins with no
+    /// plays, until they close it. Under fingers it is always there.
+    pub write_bar: bool,
     /// The desktop app's page, in percent: the text grows, the window doesn't.
     pub page_zoom: u16,
     /// The keyboard drawn on the help screen: "q" (Turkish Q), "f" (Turkish
@@ -168,6 +171,7 @@ impl Default for Config {
             pdf_width: 0,
             cover_last: Default::default(),
             rehearsed: false,
+            write_bar: false,
             page_zoom: 100,
             keyboard: "q".into(),
             recent: Vec::new(),

@@ -331,6 +331,24 @@ export function speakerIsNow(view: EditorView, name: string) {
   view.focus();
 }
 
+/// Words in a scene that are nobody's and on a line of their own become what
+/// the button says: `before` and `after` go round them.
+export function wordsInto(view: EditorView, before: string, after = ""): boolean {
+  const { state } = view;
+  const v = fresh(state);
+  const b = blockAt(v, state.selection.main.head);
+  if (!v || !b || state.readOnly || !["prose", "asks"].includes(b.cls) || state.sliceDoc(b.from, b.to).includes("\n")) return false;
+  const under = v.blocks.filter((o) => o.from < b.from && ["scene", "act", "section"].includes(o.cls)).at(-1);
+  if (under?.cls !== "scene") return false;
+  const changes = [
+    { from: b.from, insert: before },
+    { from: b.to, insert: after },
+  ];
+  edit(view, changes, b.to + before.length);
+  view.focus();
+  return true;
+}
+
 /// A direction by its button: within what is said, or on its own line.
 export function directionNow(view: EditorView) {
   const { state } = view;

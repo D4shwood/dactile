@@ -19,6 +19,7 @@
   import { applyLook, lookSeed, pickLook } from "./look";
   import Plays from "./Plays.svelte";
   import { isDakt } from "./dakt";
+  import { beginFirst } from "./beginning.svelte";
   import FirstTime from "./FirstTime.svelte";
   import Temporary from "./Temporary.svelte";
 
@@ -156,11 +157,20 @@
     await api.launch(home.folder.path).catch((e) => (error = String(e)));
   }
 
+  /// No play of their own yet: the rehearsal and the example aren't.
+  const isNew = $derived(!everyPlay.some((p) => !/[\\/](prova|rehearsal|ornek-oyun)\.dakt$/.test(p.path)) && !all.length);
+  /// Someone new: the writing bar's buttons, and a hand in their first play.
+  async function welcome() {
+    await api.set("write_bar", true);
+    beginFirst();
+  }
+
   /// A new play, in the open tab's project if there is one: its page at
   /// once, and the name it is given there.
   async function begin() {
     error = "";
     try {
+      if (isNew) await welcome();
       open(await api.begin(into?.folder ?? null));
     } catch (e) {
       error = String(e);
@@ -179,6 +189,7 @@
   async function rehearse() {
     try {
       await api.set("rehearsed", false);
+      if (isNew) await api.set("write_bar", true);
       open(await api.rehearsal());
     } catch (e) {
       error = String(e);

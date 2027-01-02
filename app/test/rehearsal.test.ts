@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { LAST, OPENS, answered, asks, beat, playedIn, theirs, type Said } from "../src/lib/rehearsal.ts";
+import { INSTEAD, LAST, OPENS, answered, asks, beat, playedIn, strayed, theirs, type Said } from "../src/lib/rehearsal.ts";
 
 /// The play as the screen has it: a block a line.
 function read(text: string) {
@@ -9,7 +9,7 @@ function read(text: string) {
     const from = at;
     at += line.length + 1;
     const name = /^(ADA|BARAN|CEM):/.exec(line)?.[1] ?? null;
-    const cls = line.startsWith("#") ? "scene" : line.startsWith("(") ? "direction" : name ? "line" : "text";
+    const cls = line.startsWith("#") ? "scene" : line.startsWith("(") ? "direction" : name ? "line" : line ? "prose" : "blank";
     return { from, to: from + line.length, cls, marks: [], alias: cls === "line" ? name : null, number: null };
   });
   return { blocks };
@@ -52,7 +52,30 @@ test("Ada hears how the first line was said", () => {
 test("a phone is told of no key it hasn't got", () => {
   for (let n = 0; n <= LAST; n++)
     for (const tr of [true, false]) {
-      const { text } = asks(n, tr, true, { speaker: "BARAN", line: "" });
+      const { text } = asks(n, tr, true, { speaker: "BARAN", line: "", inside: false, stray: null, here: false });
       assert.doesNotMatch(text, /Tab\b|F5|#/);
     }
+});
+
+test("what is written for them answers every beat", () => {
+  for (const tr of [true, false]) {
+    let text = "";
+    for (let n = 0; n < LAST; n++) {
+      text += source(beat(n, tr, theirs(read(text), text, tr)));
+      // Words that are nobody's answer nothing, and are seen.
+      const astray = text + "gel buraya\n";
+      assert.equal(answered(n, read(astray), astray, tr), null);
+      assert.deepEqual([strayed(n, read(astray), astray, tr)?.kind, strayed(n, read(text), text, tr)], ["words", null]);
+      text += INSTEAD[n][tr ? 0 : 1] + "\n";
+      assert.ok(answered(n, read(text), text, tr));
+    }
+  }
+});
+
+test("something done within a speech is something done", () => {
+  const text = source(beat(2, true, { first: "", place: "", how: "" })) + "BARAN: (kapıyı zorlar)\n";
+  assert.ok(answered(2, read(text), text, true));
+  const said = text.replace("(kapıyı zorlar)", "Kapı kilitli.");
+  assert.equal(answered(2, read(said), said, true), null);
+  assert.equal(strayed(2, read(said), said, true)?.kind, "line");
 });

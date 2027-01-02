@@ -23,7 +23,7 @@
   import { direction, speakerAt, speakerIs, extensions, insertSnippet, typeBackslash, coverClicked, openCover, pasteText, wrapSelection, unwrapSelection, setNumbers, setSource } from "./editor";
   import { centre } from "./band";
   import { arrived } from "./opening";
-  import { between, daktExtensions, directionNow, headingNow, insertNow, isDakt, openNames, plainNow, speakerIsNow, speakerOf } from "./dakt";
+  import { between, daktExtensions, directionNow, headingNow, insertNow, isDakt, openNames, plainNow, speakerIsNow, speakerOf, wordsInto } from "./dakt";
   import { blockAt, currentView, setView } from "./pageView";
   import type { Act } from "./commands";
   import { closeMenu, nextWord, recheck, showMenu, spelling } from "./spelling";
@@ -65,6 +65,7 @@
   import Backstage from "./Backstage.svelte";
   import WriteBar from "./WriteBar.svelte";
   import { isRehearsal } from "./rehearsal";
+  import { beginFirst, Beginning, isFirst } from "./beginning.svelte";
   import { rehearsal, Rehearsing } from "./rehearsing.svelte";
   import { backTo, touch } from "./pointer";
   import StatusBar from "./StatusBar.svelte";
@@ -344,7 +345,7 @@
       if (b.cls === "scene") scene = label;
     }
     if (bar) lately = sceneSpeakers(v, head);
-    rehearsing?.look();
+    guide?.look();
     where = [act, scene].filter(Boolean).join(" · ");
   }
 
@@ -482,7 +483,7 @@
         spots = made.spots;
         preview = made.shown === pdf ? null : { path: made.shown, copies: made.copies };
         built = { kind, pdf, pages, seconds };
-        rehearsing?.printed();
+        guide?.printed();
         if (made.left) say(l(`Typst şunları bilmiyor, yazıldığı gibi bastı: ${made.left}`, `Typst doesn't know these and printed them as written: ${made.left}`), true);
         return;
       }
@@ -492,7 +493,7 @@
       preview = null;
       built = result;
       if (built.kind === "failed") say(l("PDF çıkmadı.", "No PDF."), true);
-      else rehearsing?.printed();
+      else guide?.printed();
     } catch (e) {
       say(String(e), true);
     } finally {
@@ -1053,20 +1054,32 @@
           lights: look.lit,
           build: () => key("build"),
           done: () => void api.set("rehearsed", true),
-          begin: () => void leave(undefined, "new"),
+          begin: () => (beginFirst(), void leave(undefined, "new")),
         })
       : null,
   );
+  /// Who leads someone new through this play: the rehearsal, or what asks for
+  /// the parts of their first one.
+  const guide = untrack(() => rehearsing ?? (isFirst(opened.text) && dakt && !opened.live ? new Beginning({ view: () => view, tr, bar: () => bar }) : null));
 
   // ------------------------------------------------------- the writing bar
 
-  /// With fingers: over the screen's keyboard.
-  const bar = touch();
+  /// With fingers always, over the screen's keyboard; with a mouse in the
+  /// rehearsal, and for who began here until they close it.
+  const fingers = touch();
+  let bar = $state(untrack(() => fingers || settings.write_bar || !!rehearsing));
+  let left = $state(false);
+  function closeBar() {
+    bar = false;
+    void api.set("write_bar", false);
+    guide?.look();
+    view.focus();
+  }
 
   /// The screen's keyboard takes half the page as it opens: the line being
   /// written stays in sight.
   $effect(() => {
-    if (!bar || !paper) return;
+    if (!fingers || !paper) return;
     const desk = paper;
     let tall = desk.clientHeight;
     const size = new ResizeObserver(() => {
@@ -1266,7 +1279,7 @@
               }),
           summaries,
           focus,
-          rehearsing ? rehearsal : [],
+          guide ? rehearsal : [],
           mouse,
           spelling({
             tr: () => tr,
@@ -1332,7 +1345,7 @@
     unclose?.();
     unstep?.();
     window.removeEventListener("focus", catchUp);
-    rehearsing?.stop();
+    guide?.stop();
     if (view) keepPlace(opened.path, view.state.selection.main.head);
     document.removeEventListener("visibilitychange", saveHidden);
     window.removeEventListener("beforeunload", unsentWarning);
@@ -1596,10 +1609,12 @@
       cast={who}
       {lately}
       now={speaking}
-      asked={rehearsing?.button}
-      speaker={(alias) => (dakt ? speakerIsNow : speakerIs)(view, alias)}
-      direction={() => (dakt ? directionNow : direction)(view)}
-      scene={() => (dakt ? headingNow(view, "##") : run({ do: "insert", snippet: tr ? "#sahne ‸" : "#scene ‸", block: true }))}
+      asked={guide?.button}
+      speaker={(alias) => (dakt && wordsInto(view, `${alias}: `)) || (dakt ? speakerIsNow : speakerIs)(view, alias)}
+      direction={() => (dakt && wordsInto(view, "(", ")")) || (dakt ? directionNow : direction)(view)}
+      quit={rehearsing && !left ? () => ((left = true), rehearsing.quit(), (bar = fingers || settings.write_bar), void leave()) : null}
+      close={fingers ? null : closeBar}
+      scene={() => (dakt ? (guide && wordsInto(view, "## ")) || headingNow(view, "##") : run({ do: "insert", snippet: tr ? "#sahne ‸" : "#scene ‸", block: true }))}
     />
   {/if}
 

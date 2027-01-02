@@ -5,7 +5,11 @@ export type Settings = { plays_dir: string, author: string, lang: "tr" | "en", p
 /**
  * The rehearsal is behind them.
  */
-rehearsed: boolean, viewer: Viewer, 
+rehearsed: boolean, 
+/**
+ * The writing bar is there with a mouse too.
+ */
+write_bar: boolean, viewer: Viewer, 
 /**
  * Plays opened lately, newest first.
  */
