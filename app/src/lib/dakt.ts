@@ -257,7 +257,7 @@ function edit(view: EditorView, changes: ChangeSpec, anchor: number, userEvent =
 /// Enter: at the end of what is said, the turn of the one who answers; with
 /// nothing said, the end of the talk. In an empty play's places, on to the
 /// next of them.
-function enter(view: EditorView): boolean {
+export function enter(view: EditorView): boolean {
   const so = understood(view);
   if (so) return true;
   const { state } = view;

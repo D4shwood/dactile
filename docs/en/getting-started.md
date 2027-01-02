@@ -26,14 +26,13 @@ commands of their own in them.
 
 ## The first run
 
-With no plays yet, there are three ways to begin:
+With no plays yet, one thing stands first:
 
-- **Learn it in three minutes:** a short play opens. You write a line and the characters
-  answer it. You write as you would anywhere; there are no marks to learn. If you are
-  stuck, **Do it for me** comes up. Left midway, it goes on from there; **Leave the
-  rehearsal** and it isn't brought up again.
-- **Start a new play:** a blank page. Your first one asks for its name, the scene and the
-  first words in turn. **Skip** leaves that.
+- **Start writing:** your own play, on a blank page. Boxes show what to write, in turn:
+  its name, a scene, who speaks, who answers, what happens. If you are stuck, **Write it
+  for me** comes up. Then they point at the parts of the screen: the buttons, the scenes,
+  the characters, the PDF, sharing. **Skip** puts them all away; **Settings › Start a new
+  play with the boxes** brings them back.
 - **Bring in from Word or PDF:** a play you have. It asks a few questions and does the
   rest. Under it are a sample Word file and a sample PDF to try it on first.
 

@@ -9,9 +9,6 @@ export class PlayLook {
   /// The rest of the look.
   private rest: Look;
 
-  /// The rehearsal's light, over the one chosen and never kept.
-  private light = $state<"day" | "night" | null>(null);
-
   constructor(
     private d: Desk,
     first: Settings,
@@ -26,19 +23,7 @@ export class PlayLook {
   }
 
   /// The look put on.
-  apply = (slow = false) => applyLook({ ...this.settings, tone: this.tone }, slow);
-
-  /// Day or night chosen by hand stays, whatever the lights do.
-  private get tone(): Look["tone"] {
-    return this.rest.tone === "auto" ? (this.light ?? "auto") : this.rest.tone;
-  }
-
-  /// The house lights up or down; null, as they were.
-  lit = (light: "day" | "night" | null) => {
-    if (light === this.light) return;
-    this.light = light;
-    this.apply(light !== null);
-  };
+  apply = (slow = false) => applyLook(this.settings, slow);
 
   /// The editor measures its lines again, their size having changed.
   private measure() {
@@ -53,7 +38,7 @@ export class PlayLook {
 
   /// The look is a dark one now.
   get dark(): boolean {
-    return lookSeed({ ...this.settings, tone: this.tone }).mode === "dark";
+    return lookSeed(this.settings).mode === "dark";
   }
 
   /// From day to night and back.

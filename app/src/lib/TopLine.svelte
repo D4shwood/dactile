@@ -112,11 +112,11 @@
 <svelte:window {onkeydown} {onkeyup} onpointerdown={(e) => open && !more?.contains(e.target as Node) && (open = false)} />
 
 <header class={["line", { open }]} data-tauri-drag-region="deep">
-  <button class="play" title={l("Bütün oyunlar", "All the plays")} onclick={() => key("home")}>{name}{dirty ? " *" : ""}</button>
+  <button class="play" data-tour="home" title={l("Bütün oyunlar", "All the plays")} onclick={() => key("home")}>{name}{dirty ? " *" : ""}</button>
   <nav class="places" aria-label={l("Oyunun bölümleri", "The play's parts")}>
     <button aria-current={section === "text"} onclick={() => key("text")}>{l("Metin", "Text")}</button>
     <button aria-current={section === "board"} onclick={() => section !== "board" && key("board")}>{l("Pano", "Board")}</button>
-    <button aria-current={section === "casting"} onclick={() => section !== "casting" && key("casting")}>{l("Karakterler", "Characters")}</button>
+    <button data-tour="people" aria-current={section === "casting"} onclick={() => section !== "casting" && key("casting")}>{l("Karakterler", "Characters")}</button>
   </nav>
   <div class="tools">
     {#if section === "text"}
@@ -125,9 +125,9 @@
       <button aria-pressed={side === "look"} onclick={() => key("look")}>{l("Görünüm", "Look")}</button>
       <button title="Ctrl+F" onclick={() => key("find")}>{l("Bul", "Find")}</button>
       <button aria-pressed={side === "notes"} title="Ctrl+N" onclick={() => key("notes")}>{l("Notlar", "Notes")}{notes ? ` (${notes})` : ""}</button>
-      <button aria-pressed={side === "pdf"} title="F5" onclick={() => key("build")}>PDF</button>
+      <button data-tour="pdf" aria-pressed={side === "pdf"} title="F5" onclick={() => key("build")}>PDF</button>
     {/if}
-    {#if share}<button aria-pressed={sharing} onclick={share}>{l("Paylaş", "Share")}</button>{/if}
+    {#if share}<button data-tour="share" aria-pressed={sharing} onclick={share}>{l("Paylaş", "Share")}</button>{/if}
     <button title="F6" onclick={() => key("theme")}>{dark ? l("Gündüz", "Day") : l("Gece", "Night")}</button>
   </div>
   <div class="more" bind:this={more}>

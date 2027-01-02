@@ -19,7 +19,7 @@
     renamed,
     reload,
     keys,
-    rehearse,
+    guided,
     learn,
     site,
     toSite,
@@ -38,7 +38,8 @@
     /// The keys worth knowing.
     keys: () => void;
     /// The play that shows how Dactile is written in; null where no play is kept.
-    rehearse: (() => void) | null;
+    /// A new play with its boxes, once more.
+    guided: () => void;
     /// Bringing in from Word or a PDF, tried on a sample.
     learn: (pdf: boolean) => void;
     /// This computer, to a Dactile site; null where there is nothing to link.
@@ -149,9 +150,7 @@
       <button type="button" onclick={() => learn(true)}>{l("Örnek PDF'i getir", "Bring in a sample PDF")}</button>
       <small>{l("Word'den ve PDF'ten oyun almayı, örnek bir dosyayla adım adım gösterir.", "Shows how a play is brought in from Word and PDF, step by step.")}</small>
     </p>
-    {#if rehearse}
-      <p><button type="button" onclick={rehearse}>{l("Tanıtma oyununu aç", "Open the rehearsal")}</button><small>{l("Dactile'ı kısa bir oyunun içinde, yazarak gösterir.", "Shows Dactile inside a short play, by writing.")}</small></p>
-    {/if}
+    <p><button type="button" onclick={guided}>{l("Yol göstererek yeni oyun aç", "Start a new play with the boxes")}</button><small>{l("İlk oyundaki kutucuklar: ne yazacağını ve neyin nerede olduğunu gösterir.", "The boxes of a first play: what to write, and what is where.")}</small></p>
   </section>
 </div>
 

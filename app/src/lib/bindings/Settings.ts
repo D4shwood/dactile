@@ -3,10 +3,6 @@ import type { Viewer } from "./Viewer";
 
 export type Settings = { plays_dir: string, author: string, lang: "tr" | "en", page_size: number, line_spacing: number, page_width: number, animations: boolean, character_colors: boolean, page_zoom: number, tone: "auto" | "day" | "night", day_theme: string, night_theme: string, app_font: "sans" | "literata", page_face: string, names: "side" | "top", board: "cork" | "plain", band: "ruler" | "grey" | "lines", scene_list: boolean, scene_list_width: number, line_numbers: boolean, pdf_width: number, cover_last: { [key in string]: string }, 
 /**
- * The rehearsal is behind them.
- */
-rehearsed: boolean, 
-/**
  * The writing bar is there with a mouse too.
  */
 write_bar: boolean, viewer: Viewer, 

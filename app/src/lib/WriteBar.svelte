@@ -14,7 +14,6 @@
     speaker,
     direction,
     scene,
-    quit = null,
     close = null,
   }: {
     tr: boolean;
@@ -23,13 +22,11 @@
     lately: string[];
     /// Who speaks where the cursor is.
     now: string | null;
-    /// The one the rehearsal asks for: an alias, "direction" or "scene".
+    /// The one a first play asks for: an alias, "direction" or "scene".
     asked?: string;
     speaker: (alias: string) => void;
     direction: () => void;
     scene: () => void;
-    /// Out of the rehearsal, while in it.
-    quit?: (() => void) | null;
     /// The bar closed: with a mouse.
     close?: (() => void) | null;
   } = $props();
@@ -46,7 +43,7 @@
   const keep = (e: Event) => e.preventDefault();
 </script>
 
-<div class="writebar" role="toolbar" tabindex="-1" aria-label={l("Yazı çubuğu", "Writing bar")} onmousedown={keep}>
+<div class="writebar" data-tour="bar" role="toolbar" tabindex="-1" aria-label={l("Yazı çubuğu", "Writing bar")} onmousedown={keep}>
   <div class="names">
     {#each names as c (c.alias)}
       <button type="button" style:--c="var(--who-{c.i % WHO})" class={{ asked: asked === c.alias && now !== c.alias }} aria-pressed={now === c.alias} title={l("Klavyede: ad ve iki nokta; sözün başında Tab", "On the keyboard: the name and a colon; Tab before the words")} onclick={() => speaker(c.alias)}>{c.name}</button>
@@ -54,9 +51,7 @@
   </div>
   <button type="button" class={{ asked: asked === "direction" }} title={l("Klavyede: (", "On the keyboard: (")} onclick={direction}>{l("Yönerge", "Direction")}</button>
   <button type="button" class={{ asked: asked === "scene" }} title={l("Klavyede: ## ve boşluk", "On the keyboard: ## and a space")} onclick={scene}>{l("Sahne", "Scene")}</button>
-  {#if quit}
-    <button type="button" class="out" aria-label={l("Eğitimi bırak", "Leave the rehearsal")} onclick={quit}><span class="long">{l("Eğitimi bırak", "Leave the rehearsal")}</span><span class="short">{l("Bırak", "Leave")}</span></button>
-  {:else if close}
+  {#if close}
     <button type="button" class="out" title={l("Ayarlar'dan geri açılır", "The settings bring it back")} onclick={close}>{l("Kapat", "Close")}</button>
   {/if}
 </div>
@@ -104,9 +99,6 @@
     color: var(--chrome-muted);
     border-left: 1px solid var(--chrome-line);
   }
-  .short {
-    display: none;
-  }
   /* With a mouse they stand together; under a thumb at the two sides. */
   @media (pointer: fine) {
     .writebar {
@@ -119,14 +111,6 @@
     }
     .out {
       margin-left: auto;
-    }
-  }
-  @media (max-width: 720px) {
-    .long {
-      display: none;
-    }
-    .short {
-      display: inline;
     }
   }
   [aria-pressed="true"] {

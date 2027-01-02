@@ -1,24 +1,15 @@
-// What someone new is told under the line it is about, with its buttons: in
-// the rehearsal (rehearsing.svelte.ts) and in the first play of their own
-// (beginning.svelte.ts).
+// What someone new is told in their first play (beginning.svelte.ts): a box
+// under the line it is about, pointing at it, with its buttons.
 import { StateEffect, StateField } from "@codemirror/state";
 import { Decoration, EditorView, WidgetType, type DecorationSet } from "@codemirror/view";
 
 export interface Asked {
   /// Words between * are the ones to press or write.
   text: string;
+  /// How far they are: `2 / 6`.
+  count: string;
   /// The buttons after the words.
   does: { label: string; run: () => void }[];
-}
-
-/// What guides someone new through a play, as the writing screen has it.
-export interface Guide {
-  /// The button of the writing bar that is asked for: an alias, "direction"
-  /// or "scene".
-  readonly button: string;
-  look: () => void;
-  printed: () => void;
-  stop: () => void;
 }
 
 class Hint extends WidgetType {
@@ -26,16 +17,21 @@ class Hint extends WidgetType {
     super();
   }
   eq(o: Hint) {
-    return o.asked.text === this.asked.text && o.asked.does.map((d) => d.label).join() === this.asked.does.map((d) => d.label).join();
+    return o.asked.count === this.asked.count && o.asked.text === this.asked.text && o.asked.does.map((d) => d.label).join() === this.asked.does.map((d) => d.label).join();
   }
   toDOM() {
-    const d = document.createElement("div");
-    d.className = "cm-asked";
+    const row = document.createElement("div");
+    row.className = "cm-asked";
+    row.contentEditable = "false";
+    const d = row.appendChild(document.createElement("div"));
+    d.className = "coach";
     d.setAttribute("role", "status");
-    d.contentEditable = "false";
+    const n = d.appendChild(document.createElement("small"));
+    n.textContent = this.asked.count;
+    const words = d.appendChild(document.createElement("p"));
     this.asked.text.split("*").forEach((part, i) => {
       if (!part) return;
-      const k = i % 2 ? d.appendChild(document.createElement("b")) : d;
+      const k = i % 2 ? words.appendChild(document.createElement("b")) : words;
       k.append(part);
     });
     for (const does of this.asked.does) {
@@ -45,9 +41,9 @@ class Hint extends WidgetType {
       // The cursor stays where it was.
       b.onmousedown = (e) => e.preventDefault();
       b.onclick = does.run;
-      d.append(" ", b);
+      d.append(b);
     }
-    return d;
+    return row;
   }
   ignoreEvent() {
     return true;

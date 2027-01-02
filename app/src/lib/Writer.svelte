@@ -64,9 +64,9 @@
   import { shortcut } from "./shortcuts";
   import Backstage from "./Backstage.svelte";
   import WriteBar from "./WriteBar.svelte";
-  import { isRehearsal } from "./rehearsal";
-  import { beginFirst, Beginning, isFirst } from "./beginning.svelte";
-  import { rehearsal, Rehearsing } from "./rehearsing.svelte";
+  import { Beginning, isFirst } from "./beginning.svelte";
+  import Coach from "./Coach.svelte";
+  import { hints } from "./hint";
   import { backTo, touch } from "./pointer";
   import StatusBar from "./StatusBar.svelte";
 
@@ -483,7 +483,6 @@
         spots = made.spots;
         preview = made.shown === pdf ? null : { path: made.shown, copies: made.copies };
         built = { kind, pdf, pages, seconds };
-        guide?.printed();
         if (made.left) say(l(`Typst şunları bilmiyor, yazıldığı gibi bastı: ${made.left}`, `Typst doesn't know these and printed them as written: ${made.left}`), true);
         return;
       }
@@ -493,7 +492,7 @@
       preview = null;
       built = result;
       if (built.kind === "failed") say(l("PDF çıkmadı.", "No PDF."), true);
-      else guide?.printed();
+      
     } catch (e) {
       say(String(e), true);
     } finally {
@@ -1042,33 +1041,15 @@
     close(at);
   }
 
-  // ------------------------------------------------------- the rehearsal
-
-  /// The play that is written together with someone new, until its end.
-  const rehearsing = untrack(() =>
-    dakt && isRehearsal(opened.text) && !settings.rehearsed && !opened.read_only && !opened.live
-      ? new Rehearsing({
-          view: () => view,
-          tr,
-          refresh: () => refresh(true),
-          lights: look.lit,
-          build: () => key("build"),
-          done: () => void api.set("rehearsed", true),
-          begin: () => (beginFirst(), void leave(undefined, "new")),
-        })
-      : null,
-  );
-  /// Who leads someone new through this play: the rehearsal, or what asks for
-  /// the parts of their first one.
-  const guide = untrack(() => rehearsing ?? (isFirst(opened.text) && dakt && !opened.live ? new Beginning({ view: () => view, tr, bar: () => bar }) : null));
+  /// Who leads someone new through their first play.
+  const guide = untrack(() => (isFirst(opened.text) && dakt && !opened.live ? new Beginning({ view: () => view, tr, bar: () => bar }) : null));
 
   // ------------------------------------------------------- the writing bar
 
-  /// With fingers always, over the screen's keyboard; with a mouse in the
-  /// rehearsal, and for who began here until they close it.
+  /// With fingers always, over the screen's keyboard; with a mouse for
+  /// who began here until they close it.
   const fingers = touch();
-  let bar = $state(untrack(() => fingers || settings.write_bar || !!rehearsing));
-  let left = $state(false);
+  let bar = $state(untrack(() => fingers || settings.write_bar));
   function closeBar() {
     bar = false;
     void api.set("write_bar", false);
@@ -1279,7 +1260,7 @@
               }),
           summaries,
           focus,
-          guide ? rehearsal : [],
+          guide ? hints : [],
           mouse,
           spelling({
             tr: () => tr,
@@ -1338,7 +1319,7 @@
     }).then((off) => (unstep = off));
     // For trying the app out from a script (DACTILE_DEV_EVAL).
     if (import.meta.env.DEV) (window as any).__dactile = { view, key, run, move, openBoard, build, setZoom: look.setZoom };
-    if (!opened.live && !rehearsing) toFirst();
+    if (!opened.live) toFirst();
   });
 
   onDestroy(() => {
@@ -1371,12 +1352,13 @@
       asked={guide?.button}
       speaker={(alias) => (dakt && wordsInto(view, `${alias}: `)) || (dakt ? speakerIsNow : speakerIs)(view, alias)}
       direction={() => (dakt && wordsInto(view, "(", ")")) || (dakt ? directionNow : direction)(view)}
-      quit={rehearsing && !left ? () => ((left = true), rehearsing.quit(), (bar = fingers || settings.write_bar), void leave()) : null}
       close={fingers ? null : closeBar}
       scene={() => (dakt ? (guide && wordsInto(view, "## ")) || headingNow(view, "##") : run({ do: "insert", snippet: tr ? "#sahne ‸" : "#scene ‸", block: true }))}
     />
   {/if}
 {/snippet}
+
+{#if guide?.spot}<Coach spot={guide.spot} quit={guide.quit} />{/if}
 
 <div class="writer">
     <TopLine

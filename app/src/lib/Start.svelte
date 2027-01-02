@@ -157,7 +157,7 @@
     await api.launch(home.folder.path).catch((e) => (error = String(e)));
   }
 
-  /// No play of their own yet: the rehearsal and the example aren't.
+  /// No play of their own yet: the example isn't, nor the play that taught before.
   const isNew = $derived(!everyPlay.some((p) => !/[\\/](prova|rehearsal|ornek-oyun)\.dakt$/.test(p.path)) && !all.length);
   /// Someone new: the writing bar's buttons, and a hand in their first play.
   async function welcome() {
@@ -168,9 +168,12 @@
   /// A new play, in the open tab's project if there is one: its page at
   /// once, and the name it is given there.
   async function begin() {
+    if (isNew) await welcome();
+    await start();
+  }
+  async function start() {
     error = "";
     try {
-      if (isNew) await welcome();
       open(await api.begin(into?.folder ?? null));
     } catch (e) {
       error = String(e);
@@ -185,15 +188,10 @@
     }
   }
 
-  /// The play that shows how it is done, from its beginning.
-  async function rehearse() {
-    try {
-      await api.set("rehearsed", false);
-      if (isNew) await api.set("write_bar", true);
-      open(await api.rehearsal());
-    } catch (e) {
-      error = String(e);
-    }
+  /// A new play with a hand in it, for who asks for it again.
+  async function guided() {
+    await welcome();
+    await start();
   }
 
   // ------------------------------------------------------------ importing
@@ -506,7 +504,6 @@
       {#if !everyPlay.length && !all.length}
         <FirstTime
           {tr}
-          rehearse={home.settings.rehearsed ? null : () => void rehearse()}
           begin={() => void begin()}
           bring={() => void importFile()}
           learn={(pdf) => void importSample(pdf)}
@@ -738,7 +735,7 @@
         keys={() => (section = "keys")}
         site={door || !local ? null : linked ? "linked" : "alone"}
         toSite={() => (section = "site")}
-        rehearse={local ? () => void rehearse() : null}
+        guided={() => void guided()}
         learn={(pdf) => void importSample(pdf)}
       />
     {/if}

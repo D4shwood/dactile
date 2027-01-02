@@ -743,31 +743,13 @@
   .page :global(.cm-c-closes) {
     margin-left: 0.3em;
   }
-  /* What the rehearsal asks for, under the line it is asked for on. */
+  /* What someone new is told, under the line it is about. */
   .page :global(.cm-asked) {
-    max-width: calc(8.5em / 0.88 + 30em);
     box-sizing: border-box;
-    padding: 0.5em 0 1.5em calc(8.5em / 0.88);
-    color: var(--muted);
-    font: 0.88em/1.5 var(--sans);
+    padding: 14px 0 20px calc(8.5em / 0.88);
+    font-size: 0.88em;
     cursor: default;
     user-select: none;
-  }
-  .page :global(.cm-asked :is(b, button)) {
-    color: var(--fg);
-  }
-  .page :global(.cm-asked button) {
-    padding: 0;
-    font: inherit;
-    text-decoration: underline;
-    text-underline-offset: 3px;
-    background: none;
-    border: 0;
-    cursor: pointer;
-  }
-  .page :global(.cm-asked button:focus-visible) {
-    outline: 2px solid var(--fg);
-    outline-offset: 2px;
   }
   :global(:root[data-names="top"]) .page:not(.source) :global(.cm-b-line) {
     text-indent: 0;

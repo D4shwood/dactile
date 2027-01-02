@@ -21,8 +21,8 @@ BARAN: (shivering) The wind did, and brought the snow in.
 
 ## What it does
 
-- **Writes with you.** Grey words show what goes where on a blank page; a rehearsal teaches
-  the app in three minutes, inside a short play.
+- **Writes with you.** Grey words show what goes where on a blank page; in your
+  first play, boxes point at what to do next.
 - **Keeps the whole play in sight.** The scenes as a strip, each as tall as it is long; a
   board of cards; a page for every character.
 - **Prints.** F5 sets the play as a PDF beside the writing, with nothing else to install.

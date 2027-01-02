@@ -72,7 +72,6 @@ pub fn writes(name: &str) -> bool {
         "leave",
         "close",
         "example",
-        "rehearsal",
         "create",
         "begin",
         "import_write",

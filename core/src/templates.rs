@@ -14,27 +14,6 @@ use std::path::{Path, PathBuf};
 /// The example play, fictional, that shows what the class does.
 pub const EXAMPLE: &str = include_str!("../../examples/ornek-oyun.tex");
 
-/// The play that shows someone new how Dactile is written in, in Turkish
-/// and in English: a stage and no more, for the screen writes the rest with
-/// them (app/src/lib/rehearsal.ts). Its first scene says which play it is.
-const REHEARSAL: [&str; 2] = [
-    include_str!("../../examples/prova.txt"),
-    include_str!("../../examples/rehearsal.txt"),
-];
-
-/// Its last words: with them in it, it was written to its end.
-const REHEARSED: [&str; 2] = ["(Işık söner.)", "(The light goes out.)"];
-
-/// What the class prints in Turkish, for a play in English.
-const ENGLISH: [(&str, &str); 6] = [
-    ("casttitlename", "CAST"),
-    ("acttitlename", "Act"),
-    ("scenetitlename", "Scene"),
-    ("curtainlocalizedtext", "Curtain"),
-    ("scriptendlocalizedtext", "The End"),
-    ("draftlocalizedtext", "DRAFT"),
-];
-
 /// The first line of a template of one's own, before its name.
 const MARK: &str = "% Dactile şablonu: ";
 
@@ -362,42 +341,6 @@ pub fn copy_example(dir: &Path) -> anyhow::Result<PathBuf> {
     let path = library::new_home(dir, "ornek-oyun.dakt")?;
     let (pack, _) = dakt::Pack::from_tex(EXAMPLE, &Default::default(), &Default::default());
     dakt::disk::begin(&path, pack)?;
-    Ok(path)
-}
-
-/// The rehearsal in `dir`: the one begun and not finished, or a new one, by
-/// `author`.
-pub fn copy_rehearsal(dir: &Path, lang: Lang, author: &str) -> anyhow::Result<PathBuf> {
-    let i = usize::from(lang != Lang::Tr);
-    let (stem, name) = [("prova", "prova.dakt"), ("rehearsal", "rehearsal.dakt")][i];
-    let scene = REHEARSAL[i].lines().find(|l| l.starts_with('#'));
-    let begun = std::iter::once(dir.join(stem))
-        .chain((2..100).map(|n| dir.join(format!("{stem}-{n}"))))
-        .map(|d| d.join(name))
-        .filter(|p| p.is_file())
-        .find(|p| {
-            crate::file::read(p).is_ok_and(|t| {
-                t.lines().find(|l| l.starts_with('#')) == scene && !t.contains(REHEARSED[i])
-            })
-        });
-    if let Some(path) = begun {
-        return Ok(path);
-    }
-    let path = library::new_home(dir, name)?;
-    let mut text = REHEARSAL[i].to_string();
-    if !author.trim().is_empty() {
-        text = dakt::set_field(&text, "author", author);
-    }
-    dakt::disk::change(&path, |p| {
-        p.set_text(&text);
-        if lang == Lang::Tr {
-            // Right, but not in every Turkish dictionary.
-            p.data.play.add_word("ışıkçı");
-        } else {
-            p.data.look.words = ENGLISH.map(|(n, w)| (n.to_string(), w.to_string())).into();
-        }
-        Ok(())
-    })?;
     Ok(path)
 }
 

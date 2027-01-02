@@ -182,12 +182,6 @@ pub fn example(app: &Shared) -> Res<String> {
         .map_err(err)
 }
 
-pub fn rehearsal(app: &Shared) -> Res<String> {
-    play::rehearsal(&app.lock().cfg)
-        .map(|p| p.display().to_string())
-        .map_err(err)
-}
-
 pub fn open(app: &Shared, path: String) -> Res<Opened> {
     let mut a = app.lock();
     // The play open before goes first, and its lock with it.
@@ -1293,7 +1287,6 @@ commands! {
         left_off(path: String, at: Option<usize>);
         create(template: usize, title: String, details: std::collections::BTreeMap<String, String>, folder: Option<String>);
         example();
-        rehearsal();
         open(path: String);
         close();
         leave();

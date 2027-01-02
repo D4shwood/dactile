@@ -354,7 +354,6 @@ export const api = {
   playCover: (text: string) => invoke<CoverForm>("play_cover", { text }),
   playCoverSet: (text: string, form: CoverForm) => invoke<Made>("play_cover_set", { text, form }),
   example: () => invoke<string>("example"),
-  rehearsal: () => invoke<string>("rehearsal"),
   open: (path: string) => invoke<Opened>("open", { path }),
   close: () => invoke<void>("close"),
   /// `close`, with nothing written: a play only begun goes. A site older

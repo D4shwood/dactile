@@ -105,8 +105,6 @@ pub struct Settings {
     pub line_numbers: bool,
     pub pdf_width: u16,
     pub cover_last: std::collections::BTreeMap<String, String>,
-    /// The rehearsal is behind them.
-    pub rehearsed: bool,
     /// The writing bar is there with a mouse too.
     pub write_bar: bool,
     pub viewer: config::Viewer,
@@ -157,7 +155,6 @@ pub fn settings(cfg: &Config) -> Settings {
         line_numbers: cfg.line_numbers,
         pdf_width: cfg.pdf_width,
         cover_last: cfg.cover_last.clone(),
-        rehearsed: cfg.rehearsed,
         write_bar: cfg.write_bar,
         viewer: cfg.viewer.clone(),
         recent: cfg.recent.clone(),
@@ -331,11 +328,6 @@ pub fn begin(cfg: &Config, folder: Option<&Path>) -> anyhow::Result<PathBuf> {
 /// The example play, copied into the plays folder.
 pub fn example(cfg: &Config) -> anyhow::Result<PathBuf> {
     templates::copy_example(&cfg.plays_dir())
-}
-
-/// The rehearsal in the plays folder: the one left unfinished, or a new one.
-pub fn rehearsal(cfg: &Config) -> anyhow::Result<PathBuf> {
-    templates::copy_rehearsal(&cfg.plays_dir(), lang_of(cfg), &cfg.author)
 }
 
 /// The play being written.
@@ -728,7 +720,6 @@ fn change(cfg: &mut Config, key: &str, value: &serde_json::Value) -> anyhow::Res
         "cover_last" => {
             cfg.cover_last = serde_json::from_value(value.clone()).unwrap_or_default();
         }
-        "rehearsed" => cfg.rehearsed = value.as_bool().unwrap_or(false),
         "write_bar" => cfg.write_bar = value.as_bool().unwrap_or(false),
         "author" => cfg.author = value.as_str().unwrap_or("").to_string(),
         "plays_dir" => cfg.plays_dir = value.as_str().unwrap_or("~/Oyunlar").to_string(),

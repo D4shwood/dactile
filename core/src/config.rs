@@ -78,8 +78,6 @@ pub struct Config {
     pub pdf_width: u16,
     /// The cover details last filled in, offered for the next play.
     pub cover_last: std::collections::BTreeMap<String, String>,
-    /// The rehearsal was played through or left: no more offered or guided.
-    pub rehearsed: bool,
     /// The writing bar's buttons with a mouse too: on for who begins with no
     /// plays, until they close it. Under fingers it is always there.
     pub write_bar: bool,
@@ -170,7 +168,6 @@ impl Default for Config {
             line_numbers: true,
             pdf_width: 0,
             cover_last: Default::default(),
-            rehearsed: false,
             write_bar: false,
             page_zoom: 100,
             keyboard: "q".into(),

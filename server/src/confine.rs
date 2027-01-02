@@ -206,7 +206,6 @@ pub const FILLS: &[&str] = &[
     "begin",
     "create",
     "example",
-    "rehearsal",
     "import_write",
     "import_write_all",
     "book_gather",
@@ -238,7 +237,6 @@ pub const READS: &[&str] = &[
     "left_off",
     "create",
     "example",
-    "rehearsal",
     "open",
     "close",
     "save_template",
@@ -613,7 +611,6 @@ mod tests {
         for n in [
             "create",
             "example",
-            "rehearsal",
             "import_write",
             "import_write_all",
             "book_gather",

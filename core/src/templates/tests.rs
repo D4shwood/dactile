@@ -92,22 +92,3 @@ fn skeletons_to() {
         }
     }
 }
-
-#[test]
-fn the_rehearsal_is_gone_on_with_until_its_end() {
-    let dir = std::env::temp_dir().join(format!("dactile-prova-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    for (lang, end) in [(Lang::Tr, REHEARSED[0]), (Lang::En, REHEARSED[1])] {
-        let a = copy_rehearsal(&dir, lang, "B. Yazar").unwrap();
-        let text = crate::file::read(&a).unwrap();
-        let doc = Doc::new(&dakt::disk::load(&a).unwrap().tex().text);
-        assert_eq!(doc.outline.scenes.len(), 1);
-        assert_eq!(doc.cast.characters.len(), 3);
-        assert_eq!(dakt::get_field(&text, "author"), "B. Yazar");
-        // Left in the middle, it is the same one again.
-        assert_eq!(copy_rehearsal(&dir, lang, "").unwrap(), a);
-        crate::file::write_play(&a, &format!("{text}{end}\n")).unwrap();
-        assert_ne!(copy_rehearsal(&dir, lang, "").unwrap(), a);
-    }
-    let _ = std::fs::remove_dir_all(&dir);
-}

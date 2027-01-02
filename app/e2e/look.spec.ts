@@ -564,7 +564,7 @@ test("a character's page opens from the chart and stays beside the play", async 
 test("a play is started and set up", async ({ site }) => {
   const page = await site.enter("ada");
   await wear(page, { tone: "day" });
-  await page.getByRole("button", { name: "Yeni bir oyuna başla" }).click();
+  await page.getByRole("button", { name: "Yazmaya başla" }).click();
   await expect(sheet(page)).toBeFocused();
   await page.keyboard.type("Kar Masalı");
   await expect(sheet(page)).toContainText("Kar Masalı");
@@ -743,70 +743,6 @@ test("the settings are kept as they are changed, on the start screen and beside 
   await expect.poll(() => style(page, "--page-size")).toBe(`${size + 1}px`);
   await beside.getByRole("button", { name: "Kapat" }).click();
   await expect(beside).toHaveCount(0);
-});
-
-test("someone with no plays learns it inside the rehearsal", async ({ site }) => {
-  const page = await site.enter("ada");
-  await wear(page, { tone: "day" });
-  await page.getByRole("button", { name: "Üç dakikada öğren" }).click();
-  const asked = page.locator(".cm-asked");
-  await expect(asked).toContainText("Baran konuşacak", { timeout: 20_000 });
-  await expect(sheet(page).getByText("Yazar? Orada mısın?")).toBeInViewport();
-  await page.keyboard.type("Buradayım, geç kaldım.");
-  await page.keyboard.press("Enter");
-
-  // Tab until Cem; Baran's own line would not do.
-  await expect(asked).toContainText("ışıkçı Cem", { timeout: 20_000 });
-  for (let i = 0; i < 3 && !(await asked.textContent())?.includes("Işıkçı Cem"); i++) {
-    await page.keyboard.press("Tab");
-    await page.waitForTimeout(400);
-  }
-  await expect(asked).toContainText("Işıkçı Cem bu");
-  await page.keyboard.type("Merdiven bendeydi.");
-  await page.keyboard.press("Enter");
-
-  await expect(asked).toContainText("hareket", { timeout: 20_000 });
-  // Something else written there stops nothing: it waits.
-  await page.keyboard.type("(Baran kapıyı zorlar.");
-  await page.keyboard.press("Enter");
-
-  await expect(asked).toContainText("Sahne 2 yaz", { timeout: 20_000 });
-  await page.keyboard.type("## deniz kıyısı");
-  await page.keyboard.press("Enter");
-  await expect(sheet(page).getByText("Deniz kıyısı. Şaka yapıyorsun.")).toBeVisible({ timeout: 20_000 });
-
-  // Left midway, it is gone on with from there.
-  await expect(asked).toContainText("nasıl söylüyor", { timeout: 20_000 });
-  await page.getByRole("button", { name: "Prova", exact: true }).click();
-  await page.getByRole("button", { name: "Oyunlar", exact: true }).click();
-  await page.getByRole("button", { name: "Üç dakikada öğren" }).or(page.getByRole("button", { name: /Prova.*Yazmaya devam/ })).first().click();
-  await expect(asked).toContainText("nasıl söylüyor");
-  // The cursor is on the line that waits.
-  await page.keyboard.type("(gülerek) Ayağım ıslandı.");
-  await page.keyboard.press("Enter");
-  await expect(sheet(page).getByText("Gördün mü, gülerek dedi.")).toBeVisible({ timeout: 20_000 });
-  await expect(asked).toContainText("Bitti", { timeout: 30_000 });
-  await expect(sheet(page).getByText("Buradayım, geç kaldım.")).toHaveCount(2);
-  await asked.getByRole("button", { name: "oyununu kâğıtta gör" }).click();
-  await asked.getByRole("button", { name: "Kendi oyunuma başla" }).click({ timeout: 60_000 });
-  await expect(sheet(page)).toBeFocused();
-  await expect(page.locator(".cm-ghost").first()).toHaveText("Başlık ya da proje adı");
-
-  // Behind them: opened again, nothing is asked; from the settings a new one is.
-  await page.locator("header .play").click();
-  // Nothing was written in it: it isn't kept.
-  await expect(page.getByRole("button", { name: /Prova/ }).first()).toBeVisible();
-  await expect(page.getByText("Adsız oyun")).toHaveCount(0);
-  await page.getByRole("button", { name: /Prova/ }).first().click();
-  await expect(sheet(page)).toContainText("Buradayım, geç kaldım.");
-  await expect(asked).toHaveCount(0);
-  await page.getByRole("button", { name: "Prova", exact: true }).click();
-  await page.getByRole("button", { name: "Ayarlar" }).click();
-  await page.getByRole("button", { name: "Tuşları göster" }).click();
-  await expect(page.getByRole("heading", { name: "Tuşlar" })).toBeVisible();
-  await page.getByRole("main").getByRole("button", { name: "Ayarlar" }).click();
-  await page.getByRole("button", { name: "Tanıtma oyununu aç" }).click();
-  await expect(asked).toContainText("Baran konuşacak", { timeout: 20_000 });
 });
 
 // A tablet held upright, with fingers: no Tab, no F5, no wheel.

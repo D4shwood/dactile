@@ -26,14 +26,13 @@ Türkçe sözlük ve PDF'leri dizen program uygulamanın içindedir. **XeLaTeX**
 
 ## İlk açılış
 
-Henüz oyunun yoksa üç yol var:
+Henüz oyunun yoksa ekranda tek bir iş öne çıkar:
 
-- **Üç dakikada öğren:** Kısa bir oyun açılır. Sen bir satır yazarsın, karakterler
-  cevap verir. Bildiğin gibi yazarsın, öğrenilecek işaret yoktur. Takılırsan
-  **Benim yerime yap** çıkar. Yarıda bırakırsan kaldığı yerden sürer; **Eğitimi bırak**
-  dersen bir daha sorulmaz.
-- **Yeni bir oyuna başla:** Boş bir sayfa. İlk oyununda sırayla adını, sahneyi ve ilk
-  sözleri sorar; **Atla** ile geçersin.
+- **Yazmaya başla:** Kendi oyunun, boş bir sayfada. Kutucuklar ne yazacağını sırayla
+  gösterir: adı, sahne, kim konuşuyor, kim cevap veriyor, ne oluyor. Takılırsan
+  **Benim yerime yaz** çıkar. Sonra ekrandaki yerleri tek tek gösterir: düğmeler,
+  sahneler, karakterler, PDF, paylaşmak. **Atla** hepsini kapatır; **Ayarlar › Yol
+  göstererek yeni oyun aç** geri getirir.
 - **Word ya da PDF'ten getir:** Elindeki oyun. Birkaç soru sorar, gerisini kendi yapar.
   Altındaki **örnek Word** ve **örnek PDF** ile önce deneyebilirsin.
 
