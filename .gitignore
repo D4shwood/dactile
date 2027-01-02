@@ -4,6 +4,7 @@
 *.aux
 *.log
 *.pdf
+!/examples/import/*.pdf
 *.out
 *.toc
 *.synctex.gz
