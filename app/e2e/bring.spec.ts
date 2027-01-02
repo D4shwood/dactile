@@ -51,6 +51,8 @@ test("a PDF's foreword stays out, and the start is put right with a click", asyn
   await expect(page.locator(".para.on")).toHaveText("SAHNE 1");
   await press("Evet, burada");
   await expect(page.locator(".shows")).not.toContainText("Oynayacak olanlara");
+  // The name is a while on its way: the play waits for it.
+  await page.route(/import_edit/, async (r) => (await new Promise((done) => setTimeout(done, 1500)), r.continue()));
   await page.getByLabel("Oyunun adı").fill("Şemsiye");
   await press("Oyunu oluştur");
   await expect(page.locator(".cm-d-title")).toHaveText("Şemsiye");

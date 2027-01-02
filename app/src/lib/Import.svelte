@@ -104,6 +104,7 @@
   }
 
   async function writeAll() {
+    await sent;
     writing = true;
     try {
       const picked = chosen.flatMap((on, i) => (on ? [i] : []));
@@ -134,17 +135,23 @@
     }
   }
 
-  async function edit(e: ImportEdit) {
-    try {
-      s = await api.importEdit(e);
-      error = "";
-    } catch (err) {
-      error = String(err);
-    }
-    round++;
+  /// The changes on their way, one after the other: over a slow line a later
+  /// one could arrive first, and the play be written without the last.
+  let sent: Promise<void> = Promise.resolve();
+  function edit(e: ImportEdit): Promise<void> {
+    return (sent = sent.then(async () => {
+      try {
+        s = await api.importEdit(e);
+        error = "";
+      } catch (err) {
+        error = String(err);
+      }
+      round++;
+    }));
   }
 
   async function write() {
+    await sent;
     try {
       open(await api.importWrite());
     } catch (err) {

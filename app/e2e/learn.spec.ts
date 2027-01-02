@@ -65,6 +65,7 @@ test("the first play of one's own is asked for a part at a time, then the screen
   await page.getByRole("button", { name: "Pano", exact: true }).click();
   await expect(spot(page)).toBeHidden();
   await page.getByRole("button", { name: "Metin", exact: true }).click();
+  await expect(spot(page)).toBeVisible();
   await around(page, ["basabilirsin", "Sahnelerin", "kişilerin", "kâğıttaki", "bağlantı", "oyunlarına"], "tur");
   await expect(sheet(page)).toContainText("DENİZ: Uyumadın mı?");
   await expect(sheet(page)).toContainText("ECE: Sen uyudun mu?");
