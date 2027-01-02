@@ -199,6 +199,18 @@
   // ------------------------------------------------------------ importing
 
   let importing = $state<Shown | null>(null);
+  let learning = $state(false);
+
+  /// The document to learn it on.
+  async function importSample(pdf: boolean) {
+    error = "";
+    try {
+      learning = true;
+      importing = await api.importSample(pdf);
+    } catch (e) {
+      error = String(e);
+    }
+  }
   let reading = $state("");
   /// Pages read of how many, in a book read from its images.
   let ocr = $state<[number, number] | null>(null);
@@ -213,6 +225,7 @@
     reading = fileName(f);
     const off = await api.onOcr((done, total) => (ocr = [done, total]));
     try {
+      learning = false;
       importing = await api.importRead(f);
     } catch (e) {
       error = String(e);
@@ -496,6 +509,7 @@
           rehearse={home.settings.rehearsed ? null : () => void rehearse()}
           begin={() => void begin()}
           bring={() => void importFile()}
+          learn={(pdf) => void importSample(pdf)}
         />
       {:else}
       <Plays
@@ -725,6 +739,7 @@
         site={door || !local ? null : linked ? "linked" : "alone"}
         toSite={() => (section = "site")}
         rehearse={local ? () => void rehearse() : null}
+        learn={(pdf) => void importSample(pdf)}
       />
     {/if}
 
@@ -756,7 +771,7 @@
 </div>
 
 {#if importing}
-  <Import {tr} start={importing} {open} close={() => (importing = null)} />
+  <Import {tr} start={importing} steps={learning || !importedCount} sample={learning} {open} close={() => (importing = null)} own={() => void importFile()} />
 {/if}
 
 {#if menu && chosen}

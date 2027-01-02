@@ -851,6 +851,14 @@ pub fn memo(app: &Shared, text: String, role: String, at: usize) -> Res<casting:
     Ok(casting::memo(&c.tex.tex, &role, c.tex.there(at), &c.side))
 }
 
+pub fn import_sample(app: &Shared, printed: bool) -> Res<importing::Shown> {
+    let mut a = app.lock();
+    let (file, draft) = importing::sample(printed, play::lang_of(&a.cfg))?;
+    let shown = importing::shown(&file, &draft);
+    a.importing = Some((file, draft));
+    Ok(shown)
+}
+
 pub fn import_stop(_app: &Shared) {
     importing::STOP.store(true, std::sync::atomic::Ordering::Relaxed);
 }
@@ -1329,6 +1337,7 @@ commands! {
         casting_pdf(text: String);
         casting_copies(text: String, kind: casting::Kind);
         memo(text: String, role: String, at: usize);
+        import_sample(printed: bool);
         import_stop();
         import_edit(edit: importing::Edit);
         import_doc();

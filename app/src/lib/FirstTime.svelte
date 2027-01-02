@@ -6,12 +6,15 @@
     rehearse,
     begin,
     bring,
+    learn,
   }: {
     tr: boolean;
     /// Not offered twice: null once it was played or left.
     rehearse: (() => void) | null;
     begin: () => void;
     bring: () => void;
+    /// Bringing in tried on a sample.
+    learn: (pdf: boolean) => void;
   } = $props();
 
   const l = (t: string, e: string) => (tr ? t : e);
@@ -30,9 +33,14 @@
     <span>{l("Boş bir sayfa ya da hazır bir iskelet.", "A blank page, or a skeleton to fill.")}</span>
   </button>
   <button onclick={bring}>
-    <b>{l("İçe aktar", "Import")}</b>
-    <span>{l("Elindeki oyun: Word, PDF, Markdown ya da düz metin.", "A play you have: Word, PDF, Markdown or plain text.")}</span>
+    <b>{l("Word ya da PDF'ten getir", "Bring in from Word or PDF")}</b>
+    <span>{l("Elindeki oyun. Birkaç soru sorar, gerisini kendi yapar.", "A play you have. It asks a few questions and does the rest.")}</span>
   </button>
+  <p>
+    {l("Önce örnekle dene:", "Try it on a sample first:")}
+    <button class="try" onclick={() => learn(false)}>{l("örnek Word", "a Word file")}</button>
+    <button class="try" onclick={() => learn(true)}>{l("örnek PDF", "a PDF")}</button>
+  </p>
 </section>
 
 <style>
@@ -58,8 +66,21 @@
     border-top: 1px solid var(--chrome-line);
     cursor: pointer;
   }
-  button:last-child {
-    border-bottom: 1px solid var(--chrome-line);
+  p {
+    margin: 0;
+    padding: 12px 0;
+    color: var(--chrome-muted);
+    font: 15px/1.45 var(--sans);
+    border-block: 1px solid var(--chrome-line);
+  }
+  button.try {
+    display: inline;
+    margin-left: 10px;
+    padding: 0;
+    color: var(--chrome-fg);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    border: 0;
   }
   b {
     font-size: 20px;

@@ -15,7 +15,7 @@ mod xml;
 mod tests;
 
 use anyhow::{Context, Result, bail};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// A piece of a paragraph in one style. A line break inside a paragraph
 /// (Shift+Enter in a word processor) is a `'\n'` in the text.
@@ -209,15 +209,46 @@ fn read_with(path: &Path, job: Option<&ocr::Job>) -> Result<Source> {
     };
     let bytes = std::fs::read(path)
         .with_context(|| crate::lang::f("{} okunamadı", "Couldn't read {}", &[&path.display()]))?;
+    of_bytes(path, format, &bytes, job)
+}
+
+/// A document to learn the import on, as Word or a printed PDF has one; its
+/// name, and what it says. In no folder.
+pub fn sample(pdf: bool) -> Result<(PathBuf, Source)> {
+    let tr = crate::lang::is_tr();
+    let (format, bytes): (_, &[u8]) = match (pdf, tr) {
+        (false, true) => (
+            Format::Docx,
+            include_bytes!("../../../examples/import/tr.docx"),
+        ),
+        (false, false) => (
+            Format::Docx,
+            include_bytes!("../../../examples/import/en.docx"),
+        ),
+        (true, true) => (
+            Format::Pdf,
+            include_bytes!("../../../examples/import/tr.pdf"),
+        ),
+        (true, false) => (
+            Format::Pdf,
+            include_bytes!("../../../examples/import/en.pdf"),
+        ),
+    };
+    let name = crate::lang::l("ornek", "sample");
+    let path = PathBuf::from(format!("{name}.{}", if pdf { "pdf" } else { "docx" }));
+    Ok((path.clone(), of_bytes(&path, format, bytes, None)?))
+}
+
+fn of_bytes(path: &Path, format: Format, bytes: &[u8], job: Option<&ocr::Job>) -> Result<Source> {
     let mut src = match format {
-        Format::Docx => docx::read(&bytes),
-        Format::Odt => odt::read(&bytes),
+        Format::Docx => docx::read(bytes),
+        Format::Odt => odt::read(bytes),
         Format::Pdf => match job {
             Some(job) => ocr::text(path, job).map(|t| pdf::of_text(&t, &[])),
-            None => pdf::read(path, &bytes),
+            None => pdf::read(path, bytes),
         },
-        Format::Markdown => Ok(plain::read(&text_of(&bytes), true)),
-        Format::Text => Ok(plain::read(&text_of(&bytes), false)),
+        Format::Markdown => Ok(plain::read(&text_of(bytes), true)),
+        Format::Text => Ok(plain::read(&text_of(bytes), false)),
     }
     .with_context(|| crate::lang::f("{} okunamadı", "Couldn't read {}", &[&path.display()]))?;
     src.paras = src

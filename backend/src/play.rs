@@ -319,9 +319,11 @@ pub fn create(
 pub fn begin(cfg: &Config, folder: Option<&Path>) -> anyhow::Result<PathBuf> {
     let home = folder.map_or_else(|| cfg.plays_dir(), Path::to_path_buf);
     let path = library::new_home(&home, &library::named_after(""))?;
-    let (by, people) = (lang::l("Yazan", "By"), lang::l("Kişiler", "Characters"));
-    let author = cfg.author.trim();
-    let text = format!("\n{by}: {author}\n\n{people}:\n\n# \n## \n\n");
+    // A page and no form: the people come onto it as they are written.
+    let text = match cfg.author.trim() {
+        "" => "\n\n".to_string(),
+        author => format!("\n{}: {author}\n\n", lang::l("Yazan", "By")),
+    };
     file::write_play(&path, &text)?;
     Ok(path)
 }

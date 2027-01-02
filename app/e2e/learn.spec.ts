@@ -19,7 +19,6 @@ test(`the rehearsal is played with ${finger ? "a finger" : "the mouse"} and plai
     page = await (await browser.newContext({ locale: "tr-TR", viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true, storageState })).newPage();
     await page.goto(site.url);
   }
-  const bas = finger ? "dokun" : "bas";
   await page.getByRole("button", { name: "Üç dakikada öğren" }).click();
   const on = () => asked(page).getByRole("button", { name: "devam et" }).click();
 
@@ -27,7 +26,7 @@ test(`the rehearsal is played with ${finger ? "a finger" : "the mouse"} and plai
   await page.keyboard.type("Buradayım, geç kaldım.");
   await on();
 
-  await expect(asked(page)).toContainText(`Aşağıdan Cem'e ${bas}`, LONG);
+  await expect(asked(page)).toContainText("ışıkçı Cem", LONG);
   await press(page, "CEM");
   await expect(asked(page)).toContainText("Işıkçı Cem bu");
   await page.keyboard.type("Merdiven bendeydi.");
@@ -42,7 +41,7 @@ test(`the rehearsal is played with ${finger ? "a finger" : "the mouse"} and plai
   await expect(page.locator(".cm-d-direction", { hasText: "Baran kapıyı" })).toHaveText("(Baran kapıyı zorlar.)");
   await on();
 
-  await expect(asked(page)).toContainText(`Aşağıdan Sahne'ye ${bas}`, LONG);
+  await expect(asked(page)).toContainText("Sahne 2 yaz", LONG);
   await press(page, "Sahne");
   await expect(asked(page)).toContainText("Burası neresi?");
   await page.keyboard.type("deniz kıyısı");
@@ -72,7 +71,7 @@ test("who is stuck is told what went wrong, and it is done for them", async ({ s
   await expect(sheet(page)).toContainText("Buradayım. Geç kaldım", LONG);
 
   // Somebody else's words, twice.
-  await expect(asked(page)).toContainText("Aşağıdan Cem'e bas", LONG);
+  await expect(asked(page)).toContainText("ışıkçı Cem", LONG);
   await page.keyboard.type("Ben miyim?");
   await page.keyboard.press("Enter");
   await expect(help).toHaveCount(0);
@@ -100,33 +99,30 @@ test("the first play of one's own is asked for a part at a time", async ({ site 
   await page.getByRole("button", { name: "Yeni bir oyuna başla" }).click();
   await expect(asked(page)).toContainText("Oyununun adı ne?");
   await shot(page, "oyunum-ad");
-  await page.keyboard.type("Kar Masalı");
-  await page.keyboard.press("Enter");
-  await expect(asked(page)).toContainText("Yazan sensin");
-  await page.keyboard.type("Örnek Yazar");
-  await page.keyboard.press("Enter");
-  await expect(asked(page)).toContainText("Oyununda kim var?");
-  await page.keyboard.type("Deniz");
-  await page.keyboard.press("Enter");
-  await expect(asked(page)).toContainText("Bir ad daha yaz");
-  await shot(page, "oyunum-kisi");
-  await page.keyboard.type("Ece");
-  await page.keyboard.press("Enter");
-  await asked(page).getByRole("button", { name: "sahneye geç" }).click();
-  await expect(asked(page)).toContainText("İlk sahne nerede");
-  await page.keyboard.type("Mutfak, gece");
-  await page.keyboard.press("Enter");
+  const type = (words: string) => page.keyboard.type(words);
+  const enter = () => page.keyboard.press("Enter");
+  await type("Kar Masalı");
+  await enter();
+  await expect(asked(page)).toContainText("bildiğin gibi yaz");
+  await shot(page, "oyunum-sahne");
+  await type("Sahne 1");
+  await enter();
+  await expect(asked(page)).toContainText("Burası neresi?");
+  await type("Mutfak, gece");
+  await enter();
   await expect(asked(page)).toContainText("Kim konuşuyor?");
+  await type("Deniz: Uyumadın mı?");
   await shot(page, "oyunum-soz");
-  await bar(page).getByRole("button", { name: /^Deniz$/i }).click();
-  await page.keyboard.type("Uyumadın mı?");
-  await page.keyboard.press("Enter");
-  await expect(asked(page)).toContainText("İşte oyunun başladı");
-  await page.keyboard.type("Sen uyudun mu?");
+  await enter();
+  await expect(asked(page)).toContainText("Kim cevap veriyor?");
+  await type("Ece: Sen uyudun mu?");
+  await enter();
+  await expect(asked(page)).toContainText("İşte oyunun");
+  await shot(page, "oyunum-bitti");
   await asked(page).getByRole("button", { name: "Tamam" }).click();
   await expect(asked(page)).toHaveCount(0);
-  await expect(sheet(page)).toContainText(/Deniz: Uyumadın mı\?/i);
-  await expect(sheet(page)).toContainText(/Ece: Sen uyudun mu\?/i);
+  await expect(sheet(page)).toContainText("DENİZ: Uyumadın mı?");
+  await expect(sheet(page)).toContainText("ECE: Sen uyudun mu?");
 
   // The bar closes with one click and stays closed; the settings bring it back.
   await press(page, "Kapat");

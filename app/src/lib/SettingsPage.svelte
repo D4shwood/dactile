@@ -20,6 +20,7 @@
     reload,
     keys,
     rehearse,
+    learn,
     site,
     toSite,
   }: {
@@ -38,6 +39,8 @@
     keys: () => void;
     /// The play that shows how Dactile is written in; null where no play is kept.
     rehearse: (() => void) | null;
+    /// Bringing in from Word or a PDF, tried on a sample.
+    learn: (pdf: boolean) => void;
     /// This computer, to a Dactile site; null where there is nothing to link.
     site: "linked" | "alone" | null;
     toSite: () => void;
@@ -94,7 +97,7 @@
               <button type="button" aria-pressed={settings.write_bar === on} onclick={() => keep("write_bar", on)}>{name}</button>
             {/each}
           </span>
-          <small>{l("Kişilerin adları, yönerge ve sahne, sayfanın altında.", "The characters' names, a direction and a scene, under the page.")}</small>
+          <small>{l("Kişilerin adları, yönerge ve sahne, sayfanın üstünde.", "The characters' names, a direction and a scene, over the page.")}</small>
         </span>
       </div>
     {/if}
@@ -141,6 +144,11 @@
   <section class="help">
     <h2>{l("Yardım", "Help")}</h2>
     <p><button type="button" onclick={keys}>{l("Tuşları göster", "Show the keys")}</button><small>{l("Yazarken F1 de açar.", "F1 does too, while writing.")}</small></p>
+    <p>
+      <button type="button" onclick={() => learn(false)}>{l("Örnek Word'ü getir", "Bring in a sample Word file")}</button>
+      <button type="button" onclick={() => learn(true)}>{l("Örnek PDF'i getir", "Bring in a sample PDF")}</button>
+      <small>{l("Word'den ve PDF'ten oyun almayı, örnek bir dosyayla adım adım gösterir.", "Shows how a play is brought in from Word and PDF, step by step.")}</small>
+    </p>
     {#if rehearse}
       <p><button type="button" onclick={rehearse}>{l("Tanıtma oyununu aç", "Open the rehearsal")}</button><small>{l("Dactile'ı kısa bir oyunun içinde, yazarak gösterir.", "Shows Dactile inside a short play, by writing.")}</small></p>
     {/if}

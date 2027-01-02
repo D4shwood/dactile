@@ -1361,6 +1361,23 @@
 
 <svelte:window onkeydown={onkey} />
 
+{#snippet writing()}
+  {#if bar && !locked && !board && !casting && !memo && !backstage}
+    <WriteBar
+      {tr}
+      cast={who}
+      {lately}
+      now={speaking}
+      asked={guide?.button}
+      speaker={(alias) => (dakt && wordsInto(view, `${alias}: `)) || (dakt ? speakerIsNow : speakerIs)(view, alias)}
+      direction={() => (dakt && wordsInto(view, "(", ")")) || (dakt ? directionNow : direction)(view)}
+      quit={rehearsing && !left ? () => ((left = true), rehearsing.quit(), (bar = fingers || settings.write_bar), void leave()) : null}
+      close={fingers ? null : closeBar}
+      scene={() => (dakt ? (guide && wordsInto(view, "## ")) || headingNow(view, "##") : run({ do: "insert", snippet: tr ? "#sahne ‸" : "#scene ‸", block: true }))}
+    />
+  {/if}
+{/snippet}
+
 <div class="writer">
     <TopLine
       bind:this={line}
@@ -1398,6 +1415,7 @@
     />
   {/if}
 
+  {#if !fingers}{@render writing()}{/if}
   <main class={["body", { split: side !== "" || backstage, noted: backstage || ["notes", "cover", "look", "keys"].includes(side) }]} style={side === "pdf" && pdfShown && !backstage ? `--pdf-col:${pdfShown}` : ""}>
     <div class={["left", { listed: listed && sceneList, railed: listed && !sceneList, mapped }]} style:--list-w="{sceneListWidth || 220}px">
       {#if listed}
@@ -1603,20 +1621,7 @@
     resetZoom={() => look.setZoom(100)}
   />
 
-  {#if bar && !locked && !board && !casting && !memo && !backstage}
-    <WriteBar
-      {tr}
-      cast={who}
-      {lately}
-      now={speaking}
-      asked={guide?.button}
-      speaker={(alias) => (dakt && wordsInto(view, `${alias}: `)) || (dakt ? speakerIsNow : speakerIs)(view, alias)}
-      direction={() => (dakt && wordsInto(view, "(", ")")) || (dakt ? directionNow : direction)(view)}
-      quit={rehearsing && !left ? () => ((left = true), rehearsing.quit(), (bar = fingers || settings.write_bar), void leave()) : null}
-      close={fingers ? null : closeBar}
-      scene={() => (dakt ? (guide && wordsInto(view, "## ")) || headingNow(view, "##") : run({ do: "insert", snippet: tr ? "#sahne ‸" : "#scene ‸", block: true }))}
-    />
-  {/if}
+  {#if fingers}{@render writing()}{/if}
 
   {#if cast.form}
     <CharacterFormView

@@ -601,9 +601,10 @@ test("a text is brought in on the import screen", async ({ site }) => {
   const page = await site.enter("ada");
   await wear(page, { tone: "day" });
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "İçe aktar" }).click();
+  await page.getByRole("button", { name: "Word ya da PDF'ten getir" }).click();
   const text = "KAR MASALI\n\nSAHNE 1\n\nADA: Kapıyı kim açık bıraktı?\nBARAN: Rüzgâr açtı.\nADA: Kilidi de mi?\nBARAN: Kilidi de.\n";
   await (await chooser).setFiles({ name: "kar.txt", mimeType: "text/plain", buffer: Buffer.from(text) });
+  await page.getByRole("button", { name: "Bütün ayarlar" }).click();
   await expect(page.getByLabel("Başlık", { exact: true })).toHaveValue("KAR MASALI");
   await page.getByRole("button", { name: "Oyunu oluştur" }).click();
   await expect(sheet(page)).toContainText("Rüzgâr açtı.");
@@ -755,7 +756,7 @@ test("someone with no plays learns it inside the rehearsal", async ({ site }) =>
   await page.keyboard.press("Enter");
 
   // Tab until Cem; Baran's own line would not do.
-  await expect(asked).toContainText("Klavyede Tab", { timeout: 20_000 });
+  await expect(asked).toContainText("ışıkçı Cem", { timeout: 20_000 });
   for (let i = 0; i < 3 && !(await asked.textContent())?.includes("Işıkçı Cem"); i++) {
     await page.keyboard.press("Tab");
     await page.waitForTimeout(400);
@@ -769,7 +770,7 @@ test("someone with no plays learns it inside the rehearsal", async ({ site }) =>
   await page.keyboard.type("(Baran kapıyı zorlar.");
   await page.keyboard.press("Enter");
 
-  await expect(asked).toContainText("Klavyede ##", { timeout: 20_000 });
+  await expect(asked).toContainText("Sahne 2 yaz", { timeout: 20_000 });
   await page.keyboard.type("## deniz kıyısı");
   await page.keyboard.press("Enter");
   await expect(sheet(page).getByText("Deniz kıyısı. Şaka yapıyorsun.")).toBeVisible({ timeout: 20_000 });

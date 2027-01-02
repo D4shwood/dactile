@@ -156,7 +156,7 @@ test("a new play of a project is written together from its first word", async ({
   await ada.getByRole("button", { name: "Yeni oyun", exact: true }).click();
   await expect(ada.locator("footer.status")).toContainText("canlı");
   await expect(sheet(ada)).toBeFocused();
-  for (const line of ["Kar Masalı", "Ada Yıldız", "ADA — Köy öğretmeni", "BARAN", "", "Kar Yağarken", "Değirmen", "ADA: Kapıyı kim açık bıraktı?"]) {
+  for (const line of ["Kar Masalı", "Yazan: Ada Yıldız", "", "Kişiler", "ADA — Köy öğretmeni", "BARAN", "", "1. Perde: Kar Yağarken", "Sahne 1", "Değirmen", "ADA: Kapıyı kim açık bıraktı?"]) {
     await ada.keyboard.type(line);
     await ada.keyboard.press("Enter");
   }

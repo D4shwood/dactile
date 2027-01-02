@@ -5,7 +5,7 @@
 // said in grey, and is neither saved nor printed.
 
 import "./dakt.css";
-import { type ChangeSpec, EditorSelection, EditorState, type Extension, type Range, StateField } from "@codemirror/state";
+import { type ChangeSpec, EditorSelection, EditorState, type Extension, type Range, StateEffect, StateField } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, WidgetType, drawSelection, keymap } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { highlightSelectionMatches, search, searchKeymap } from "@codemirror/search";
@@ -15,6 +15,7 @@ import { type Hooks, noteDots, noteMarks, setNumbers } from "./editor";
 import { blockAt, currentView, playView, setView } from "./pageView";
 import { WHO } from "./color";
 import { findPanel } from "./find";
+import { headingOf, inCapitals, isNobody, isPeople, nameOf, pasted, speechOf } from "./natural";
 import { PAIRS, pairKeys } from "./pairs";
 import { readNow } from "./reader";
 import { taken } from "./shortcuts";
@@ -137,6 +138,9 @@ function places(state: EditorState, v: View): Place[] {
   const { blocks } = v;
   const first = blocks[0];
   if (first && !blocks.some((b) => b.cls === "title") && isBlank(state, first)) out.push({ at: first.to, text: l("Başlık ya da proje adı", "A title, or a working name"), cls: "title" });
+  // Nothing yet but what is at its head: the play goes here.
+  const body = blocks.at(-1);
+  if (blocks.length > 1 && body?.cls === "blank" && blocks.every((b) => ["blank", "title", "author", "field"].includes(b.cls))) out.push({ at: body.to, text: l("Yazmaya başla", "Start writing"), cls: "" });
   // The words a heading or a field has after its marks.
   const words = (b: Block) => state.sliceDoc(Math.max(b.from, ...b.marks.filter((m) => m.cls === "sign" || m.cls === "key").map((m) => m.to)), b.to).trim();
   blocks.forEach((b, i) => {
@@ -180,18 +184,25 @@ function decorate(state: EditorState): DecorationSet {
       if (lead) {
         led = true;
         // In the margin where the names are: the words keep their place.
-        if (open) out.push(Decoration.mark({ class: "cm-lead" }).range(m.from, m.to));
+        // Its marks only for who goes into them; else which scene it is.
+        if (open && (!count || state.selection.main.head < m.to)) out.push(Decoration.mark({ class: "cm-lead" }).range(m.from, m.to));
         else out.push(Decoration.replace({ widget: new Words(count?.label ?? "", "cm-lead cm-count") }).range(m.from, m.to));
       } else if (m.cls === "sign" && !open) out.push(Decoration.replace({}).range(m.from, m.to));
       else out.push(Decoration.mark({ class: "cm-m-" + m.cls }).range(m.from, m.to));
       if (m.cls === "name" && b.cls === "line") out.push(Decoration.mark({ class: "cm-colon" }).range(m.to - 1, m.to));
     }
     if (count && !led) out.push(Decoration.widget({ widget: new Words(count.label ?? "", "cm-lead cm-count"), side: -1 }).range(b.from));
+    // `BARAN: Kemal: …`: perhaps Kemal says it.
+    const again = open && b.cls === "line" ? speechOf(state.sliceDoc(b.marks.find((m) => m.cls === "name")?.to ?? b.from, b.to)) : null;
+    const kemal = again && !v.cast.some((c) => upper(c.name) === upper(again.name)) ? nameOf(again.name) : null;
+    if (kemal && !refused.has(kemal) && !state.readOnly) out.push(Decoration.widget({ widget: new NewName(kemal, tr), side: 1 }).range(b.to));
     if (b.cls === "asks") {
       const name = b.marks.find((m) => m.cls === "asks");
       if (name && !state.readOnly) out.push(Decoration.widget({ widget: new NewName(state.sliceDoc(name.from, name.to), tr), side: 1 }).range(b.to));
     }
   }
+  const j = state.field(joined, false);
+  if (j && j.at <= doc.length) out.push(Decoration.widget({ widget: new Joins(j), side: 2 }).range(doc.lineAt(j.at).to));
   for (const p of empty) out.push(Decoration.widget({ widget: new Words(p.text, "cm-ghost"), side: 1 }).range(p.at));
   return Decoration.set(out, true);
 }
@@ -201,7 +212,7 @@ const decorations = StateField.define<DecorationSet>({
   update(deco, t) {
     const [a, b] = [t.startState.field(sheet), t.state.field(sheet)];
     if (b.stale) return t.docChanged ? deco.map(t.changes) : deco;
-    return a !== b || t.selection || t.docChanged ? decorate(t.state) : deco;
+    return a !== b || t.selection || t.docChanged || t.effects.some((e) => e.is(setJoined)) ? decorate(t.state) : deco;
   },
   provide: (f) => EditorView.decorations.from(f),
 });
@@ -247,6 +258,8 @@ function edit(view: EditorView, changes: ChangeSpec, anchor: number, userEvent =
 /// nothing said, the end of the talk. In an empty play's places, on to the
 /// next of them.
 function enter(view: EditorView): boolean {
+  const so = understood(view);
+  if (so) return true;
   const { state } = view;
   const { head, empty } = state.selection.main;
   const v = fresh(state);
@@ -274,7 +287,9 @@ function enter(view: EditorView): boolean {
     }
     const left = state.sliceDoc(head, s.block.to);
     if (/^[)\]"”»]*\s*$/.test(left)) {
-      const insert = `\n${other(state, s.block.alias, s.block.from)}: `;
+      const next = other(state, s.block.alias, s.block.from);
+      // Nobody else is in it yet.
+      const insert = next === s.block.alias ? "\n" : `\n${next}: `;
       return edit(view, { from: s.block.to, insert }, s.block.to + insert.length);
     }
     return false;
@@ -416,14 +431,13 @@ export function plainNow(view: EditorView) {
   view.focus();
 }
 
-/// Someone new at the end of the cast list; a play without one gets it,
-/// before what is played.
-export function addPerson(view: EditorView, name: string): boolean {
-  const { state } = view;
+/// What puts someone new at the end of the cast list; a play without one gets
+/// it, before what is played. Null if they are in it.
+function joins(state: EditorState, name: string): { from: number; insert: string } | null {
   const v = fresh(state);
-  if (!v || state.readOnly) return false;
+  if (!v || state.readOnly) return null;
   const who = upper(name);
-  if (!who || v.cast.some((c) => upper(c.name) === who)) return false;
+  if (!who || v.cast.some((c) => upper(c.name) === who)) return null;
   const list = v.blocks.filter((b) => b.cls === "people" || b.cls === "person");
   // Not a member of the last group: on a line of its own at the edge.
   const last = list.at(-1);
@@ -432,10 +446,226 @@ export function addPerson(view: EditorView, name: string): boolean {
     if (["title", "author", "field"].includes(b.cls)) front = i;
     else if (b.cls !== "blank") break;
   }
-  const change = last ? { from: last.to, insert: `\n${who}` } : front >= 0 ? { from: v.blocks[front].to, insert: `\n\n${l("Kişiler", "Characters")}:\n${who}` } : { from: 0, insert: `${l("Kişiler", "Characters")}:\n${who}\n\n` };
-  view.dispatch({ changes: change, userEvent: "input.cast" });
+  return last ? { from: last.to, insert: `\n${who}` } : front >= 0 ? { from: v.blocks[front].to, insert: `\n\n${l("Kişiler", "Characters")}:\n${who}` } : { from: 0, insert: `${l("Kişiler", "Characters")}:\n${who}\n\n` };
+}
+
+export function addPerson(view: EditorView, name: string): boolean {
+  const changes = joins(view.state, name);
+  if (!changes) return false;
+  refused.delete(upper(name));
+  // `BARAN: KEMAL: …`: the words after it are theirs, with the line.
+  const s = speechAt(view.state);
+  const again = s && speechOf(view.state.sliceDoc(s.words, s.block.to));
+  if (s && again && upper(again.name) === upper(name)) says(view, s.block.from, s.block.to, upper(name), again.words);
+  else view.dispatch({ changes, userEvent: "input.cast" });
   return true;
 }
+
+// ------------------------------------------------------------------ as they write it
+
+/// Who joined the cast by being written, where, and as it was written; until
+/// a few more lines are.
+interface Joined {
+  who: string;
+  was: string;
+  at: number;
+  lines: number;
+}
+const setJoined = StateEffect.define<Joined | null>();
+const joined = StateField.define<Joined | null>({
+  create: () => null,
+  update(j, t) {
+    for (const e of t.effects) if (e.is(setJoined)) return e.value;
+    if (!j || !t.docChanged) return j;
+    const lines = j.lines + Math.max(0, t.newDoc.lines - t.startState.doc.lines);
+    return lines > 3 || t.isUserEvent("undo") ? null : { ...j, lines, at: t.changes.mapPos(j.at, 1) };
+  },
+});
+/// Taken out again: words with a colon, and nobody.
+const refused = new Set<string>();
+
+class Joins extends WidgetType {
+  constructor(readonly j: Joined) {
+    super();
+  }
+  eq(o: Joins) {
+    return o.j.who === this.j.who;
+  }
+  toDOM(view: EditorView) {
+    const s = document.createElement("span");
+    s.className = "cm-new-name";
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = l("Geri al", "Undo");
+    b.onmousedown = (e) => {
+      e.preventDefault();
+      leaves(view);
+    };
+    s.append(l("Kişilere eklendi. ", "Added to the characters. "), b);
+    return s;
+  }
+  ignoreEvent() {
+    return true;
+  }
+}
+
+/// Not somebody after all: off the list, and the line as it was written.
+function leaves(view: EditorView) {
+  const { state } = view;
+  const j = state.field(joined);
+  const v = fresh(state);
+  if (!j || !v) return;
+  refused.add(j.who);
+  const changes: { from: number; to: number; insert?: string }[] = [];
+  const persons = v.blocks.filter((b) => b.cls === "person");
+  const person = persons.find((b) => upper(state.sliceDoc(b.from, b.to)) === j.who);
+  const list = v.blocks.find((b) => b.cls === "people");
+  if (person) changes.push(persons.length === 1 && list ? { from: Math.max(0, list.from - 1), to: person.to } : { from: person.from - 1, to: person.to });
+  const line = state.doc.lineAt(j.at);
+  if (upper(line.text).startsWith(j.who)) changes.push({ from: line.from, to: line.from + j.who.length, insert: j.was });
+  view.dispatch({ changes, effects: setJoined.of(null), userEvent: "input.cast" });
+  view.focus();
+}
+
+/// The line from `from` to `to` is what `who` says; they join the cast if
+/// they aren't in it.
+function says(view: EditorView, from: number, to: number, who: string, words: string, colon = `: `) {
+  const { state } = view;
+  const name = currentView(state)?.cast.find((c) => upper(c.name) === upper(who))?.name ?? upper(who);
+  const join = joins(state, who);
+  // What is right under a list of people is one of them.
+  const changes = state.changes([...(join ? [join] : []), { from, to, insert: `${name}${colon}${words}` }]);
+  const anchor = changes.mapPos(to, 1);
+  const at = anchor - words.length - colon.length - name.length;
+  view.dispatch({ changes, selection: { anchor }, effects: join ? setJoined.of({ who: name, was: who, at, lines: 0 }) : [], userEvent: "input", scrollIntoView: true });
+}
+
+/// Written where the play goes, as far as the page knows: what comes first is
+/// taken for the title, but not with the title's own line left empty.
+const loose = (b: Block) => b.cls === "prose" || (b.cls === "title" && b.from > 0);
+
+/// Enter on a line written as it would be anywhere else: a scene, an act, a
+/// name. True when that is all Enter does here; what is said with a name goes
+/// on to the next turn.
+function understood(view: EditorView): boolean {
+  const { state } = view;
+  const { head, empty } = state.selection.main;
+  const v = fresh(state);
+  const b = blockAt(v, head);
+  const line = state.doc.lineAt(head);
+  const rest = state.sliceDoc(head, line.to).trim();
+  if (!v || !b || !empty || state.readOnly || (rest && rest !== ")")) return false;
+  const inCast = (name: string) => v.cast.some((c) => upper(c.name) === upper(name));
+  const s = speechAt(state);
+  /// The first line of a speech has a name already; more of it hasn't.
+  const first = s && line.from === s.block.from ? s : null;
+  const from = line.from;
+  const text = state.sliceDoc(first ? first.words : from, line.to).trim();
+  if (!text) return false;
+  // A whole sentence in parentheses is something seen, not how it is said.
+  if (first && /^\(\p{Lu}[^()]*[.!?…]\)$/u.test(text)) return edit(view, { from, to: line.to, insert: `${text}\n` }, from + text.length + 1);
+  if (rest) return false;
+
+  if (loose(b) && isPeople(text)) {
+    const insert = `${l("Kişiler", "Characters")}:\n`;
+    return edit(view, { from, to: line.to, insert }, from + insert.length);
+  }
+  if (["prose", "asks", "line", "person", "title"].includes(b.cls)) {
+    const h = headingOf(text);
+    // `Sahne` alone may be a word somebody says.
+    if (h && (h.number !== null || loose(b))) {
+      // Right under an act is its first scene's place.
+      const above = from > 0 && !/^\s*$|^# /.test(state.doc.lineAt(from - 1).text);
+      // Counted by itself; another number than that is kept.
+      const before = v.blocks.filter((o) => o.to < from && (o.cls === "scene" || o.cls === "act"));
+      const all = before.filter((o) => o.cls === (h.act ? "act" : "scene")).length;
+      const here = before.slice(before.map((o) => o.cls).lastIndexOf("act") + 1).length;
+      const own = !h.act && h.number !== null && ![all + 1, here + 1].includes(h.number) ? `[${h.number}] ` : "";
+      const done = h.act || !!h.rest;
+      // A second act: what is before it was the first.
+      const opening = v.blocks.find((o) => o.cls === "scene");
+      if (h.act && h.number === 2 && !all && opening && opening.from < from) {
+        const insert = `${above ? "\n" : ""}# ${h.rest}\n`;
+        return edit(view, [{ from: opening.from, insert: "# \n" }, { from, to: line.to, insert }], from + 3 + insert.length);
+      }
+      const insert = `${above ? "\n" : ""}${h.act ? "#" : "##"} ${own}${h.rest}${done ? "\n" : ""}`;
+      return edit(view, { from, to: line.to, insert }, from + insert.length);
+    }
+  }
+  // Under a scene's number, where its place goes, something already said or done.
+  if (b.cls === "scene" || b.cls === "act") {
+    const sign = b.marks.find((m) => m.cls === "sign" && m.from === b.from);
+    const at = sign?.to ?? b.from;
+    const words = state.sliceDoc(at, b.to).trim();
+    const said = speechOf(words);
+    const speech = said && (inCast(said.name) || (nameOf(said.name) && /[.?!…]["”»)]*$/.test(said.words)));
+    if (!speech && !/^\(.*\)$/.test(words)) return false;
+    view.dispatch({ changes: { from: at, to: b.to, insert: `\n${words}` }, selection: { anchor: at + 1 + words.length }, userEvent: "input" });
+    return understood(view) || enter(view);
+  }
+  const said = speechOf(text);
+  if (first && said && isNobody(said.name) && said.words) {
+    // The name Enter wrote isn't for it.
+    return edit(view, { from, to: line.to, insert: `\n${text}\n` }, from + text.length + 2);
+  }
+  if (!first && (loose(b) || ["asks", "line"].includes(b.cls)) && said && !inCast(said.name)) {
+    const who = nameOf(said.name);
+    if (!who || refused.has(who)) return false;
+    says(view, from, line.to, said.name, said.words);
+    return !said.words;
+  }
+  if (!said && (loose(b) || b.cls === "line")) {
+    const name = inCast(text) ? text : !first && inCapitals(text) && !refused.has(upper(text)) ? nameOf(text) : null;
+    if (!name) return false;
+    says(view, from, line.to, text, "");
+    return true;
+  }
+  return false;
+}
+
+/// A whole play, or a piece of one, pasted in from Word: as the page has it.
+const pasting = EditorView.domEventHandlers({
+  paste(e, view) {
+    const text = e.clipboardData?.getData("text/plain");
+    const { state } = view;
+    const v = fresh(state);
+    if (!text || !v || state.readOnly) return false;
+    const { from, to } = state.selection.main;
+    const line = state.doc.lineAt(from);
+    // Into the middle of what is written, it is only words.
+    if (line.text.trim() && !(from === line.from && to >= line.to)) return false;
+    const play = pasted(text, v.cast.map((c) => c.name));
+    if (!play) return false;
+    e.preventDefault();
+    const { lines } = play;
+    const nothing = !state.doc.toString().trim();
+    const head: string[] = [];
+    if (nothing) {
+      // What stands before its first scene or words: its title, its author.
+      while (lines.length && !lines[0]) lines.shift();
+      if (lines.length && !/^#|^\(|^(kişiler|characters):$/i.test(lines[0]) && !speechOf(lines[0])) head.push(lines.shift()!);
+      else head.push("");
+      while (lines.length && /^(yazan|yazar|by|author|çeviren)\s*:/i.test(lines[0])) head.push(lines.shift()!);
+      head.push("");
+    }
+    const list = lines.findIndex((s) => /^(kişiler|characters):$/i.test(s));
+    if (play.names.length && nothing && list < 0) head.push(`${l("Kişiler", "Characters")}:`, ...play.names, "");
+    else if (play.names.length && list >= 0) {
+      let end = list + 1;
+      while (lines[end]?.trim() && !lines[end].startsWith("#")) end++;
+      lines.splice(end, 0, ...play.names, ...(lines[end]?.trim() ? [""] : []));
+    }
+    while (lines.length && !lines[0]) lines.shift();
+    const insert = [...head, ...lines].join("\n");
+    const people = v.blocks.filter((b) => b.cls === "people" || b.cls === "person").at(-1);
+    const join = !nothing && list < 0 && play.names.length ? (people ? { from: people.to, insert: play.names.map((n) => `\n${n}`).join("") } : null) : null;
+    const first = !nothing && list < 0 && !people && play.names.length ? joins(state, play.names[0]) : null;
+    const cast = join ?? (first && { from: first.from, insert: first.insert.replace(play.names[0], play.names.join("\n")) });
+    const changes = state.changes([...(cast ? [cast] : []), nothing ? { from: 0, to: state.doc.length, insert } : { from, to, insert }]);
+    view.dispatch({ changes, selection: { anchor: changes.mapPos(nothing ? state.doc.length : to, 1) }, userEvent: "input.paste", scrollIntoView: true });
+    return true;
+  },
+});
 
 /// Backspace right after `ADA: `: the name goes, whole; with nothing said,
 /// the line with it. After a heading's marks: they are words and no more.
@@ -480,6 +710,11 @@ const typing = EditorView.inputHandler.of((view, from, to, text) => {
     const before = view.state.sliceDoc(blockAt(fresh(view.state), from)?.from ?? view.state.doc.lineAt(from).from, from);
     if (before.split("(").length > before.split(")").length) return edit(view, [], from + 1, "select");
   }
+  const at = blockAt(fresh(view.state), from);
+  if (text === "(" && (at?.cls === "scene" || at?.cls === "act") && from === at.to && !view.state.sliceDoc(at.marks.find((m) => m.cls === "sign" && m.from === at.from)?.to ?? at.from, at.to).trim()) {
+    // A place doesn't begin so: it is what is seen there.
+    return edit(view, { from, insert: "\n()" }, from + 2, "input.type");
+  }
   if (text !== ":") return false;
   // `ada:` is ADA, as the cast has them.
   const { state } = view;
@@ -493,7 +728,14 @@ const typing = EditorView.inputHandler.of((view, from, to, text) => {
   }
   const who = currentView(state)?.cast.find((c) => upper(c.name) === upper(line.text));
   const b = blockAt(fresh(state), from);
-  if (!who || (b && !["prose", "line", "blank"].includes(b.cls))) return false;
+  // Someone new, by being written.
+  if (!who && b && !state.readOnly && (loose(b) || (b.cls === "line" && line.from > b.from))) {
+    const name = nameOf(line.text);
+    if (!name || refused.has(name)) return false;
+    says(view, line.from, to, line.text, "", ":");
+    return true;
+  }
+  if (!who || (b && !loose(b) && !["line", "blank"].includes(b.cls))) return false;
   const insert = `${who.name}:`;
   return edit(view, { from: line.from, to, insert }, line.from + insert.length, "input.type");
 });
@@ -585,6 +827,7 @@ export function daktExtensions(hooks: Hooks & { tr: boolean }): Extension {
   tr = hooks.tr;
   return [
     sheet,
+    joined,
     decorations,
     noteMarks,
     noteDots,
@@ -594,6 +837,7 @@ export function daktExtensions(hooks: Hooks & { tr: boolean }): Extension {
     highlightSelectionMatches(),
     touched,
     typing,
+    pasting,
     PAIRS,
     autocompletion({ override: [offers], icons: false, interactionDelay: 0, tooltipClass: () => "dactile-menu" }),
     EditorView.lineWrapping,

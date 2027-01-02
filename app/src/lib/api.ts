@@ -457,6 +457,7 @@ export const api = {
   onOcr: (f: (done: number, total: number) => void) =>
     listen<[number, number]>("ocr", (e) => f(e.payload[0], e.payload[1])),
   importEdit: (edit: ImportEdit) => invoke<Shown>("import_edit", { edit }),
+  importSample: (pdf: boolean) => invoke<Shown>("import_sample", { printed: pdf }),
   importDoc: () => invoke<{ text: string; page: string | null }[]>("import_doc"),
   importWrite: () => invoke<string>("import_write"),
   importVolume: () => invoke<PlayLine[]>("import_volume"),

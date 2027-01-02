@@ -29,25 +29,30 @@ commands of their own in them.
 With no plays yet, there are three ways to begin:
 
 - **Learn it in three minutes:** a short play opens. You write a line and the characters
-  answer it. There are no marks to know: who speaks, a direction and a scene are buttons
-  under the page. If you are stuck, **Do it for me** comes up. Left midway, it goes on
-  from there; **Leave the rehearsal** and it isn't brought up again.
-- **Start a new play:** a blank page. Your first one is asked for a part at a time: its
-  name, its people, the scene and the first words. **Skip** leaves that.
-- **Import** a Word file, a PDF, Markdown or plain text you have.
+  answer it. You write as you would anywhere; there are no marks to learn. If you are
+  stuck, **Do it for me** comes up. Left midway, it goes on from there; **Leave the
+  rehearsal** and it isn't brought up again.
+- **Start a new play:** a blank page. Your first one asks for its name, the scene and the
+  first words in turn. **Skip** leaves that.
+- **Bring in from Word or PDF:** a play you have. It asks a few questions and does the
+  rest. Under it are a sample Word file and a sample PDF to try it on first.
 
 ![The start screen](../start.png)
 
 ## Your first play
 
-On a blank page, grey words say what goes where. They leave as you write, and never
-reach paper.
+Write as you would in Word. Dactile sees what it is and sets it out:
 
-1. Write the play's name and press Enter. Then the author, then the characters.
-2. In the list of characters, write one name a line.
-3. `##` and a space open a scene. Beside it, write the place and the time.
-4. Write `ada:` and Ada speaks. Enter gives the turn to the one who answers; Tab changes
-   who speaks.
+1. Write the play's name and press Enter.
+2. Write `Scene 1`, press Enter, write the place. `Scene 2: The garden` and `Act 1` do too.
+3. Write `Deniz: Still awake?` and Deniz speaks, and joins the characters. If it got that
+   wrong, press **Undo** beside it. A name in capitals on a line of its own does as well.
+4. Enter gives the turn to the one who answers; Tab changes who speaks.
+5. What somebody does goes in parentheses: `(A knock at the door.)`
+
+A play copied from Word can be pasted onto the page too.
+
+It comes to a play like this; in the file a scene has `##` before it:
 
 ```text
 A Tale of Snow
@@ -65,7 +70,7 @@ ADA: Who left the door open?
 BARAN: (shivering) The wind did, and brought the snow in.
 ```
 
-None of it has to be learnt by heart: the buttons under the page do the same. Write a
+The buttons over the page do the same (on a phone they are under it). Write a
 line with no name, press a name, and the words are theirs; press **Direction** and they
 get their parentheses. The buttons are there in your first play; **Close** puts them
 away, **Settings › Writing buttons** brings them back.

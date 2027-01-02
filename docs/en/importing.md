@@ -5,6 +5,19 @@ Press **Import** on the start screen.
 
 **Files:** Word `.docx`, LibreOffice `.odt`, PDF, Markdown, plain text.
 
+## Step by step
+
+The first time, you are asked one thing at a time:
+
+1. Who speaks in the play? Where something is nobody, or a name is written two ways,
+   Dactile asks and you press a button.
+2. Where does the play start? Asked when a cover or a foreword stands before it; if the
+   line is wrong, click the right one.
+3. You see how the play will be and press **Make the play**. Your document stays as it is.
+
+To try it first, there is a sample Word file and a sample PDF on the first screen and in
+**Settings**. **All the settings** opens the preview described below.
+
 ## What is found
 
 - The title and author

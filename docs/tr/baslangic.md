@@ -29,24 +29,30 @@ Türkçe sözlük ve PDF'leri dizen program uygulamanın içindedir. **XeLaTeX**
 Henüz oyunun yoksa üç yol var:
 
 - **Üç dakikada öğren:** Kısa bir oyun açılır. Sen bir satır yazarsın, karakterler
-  cevap verir. Hiçbir işaret bilmen gerekmez: kim konuşuyor, yönerge ve sahne sayfanın
-  altındaki düğmelerdedir. Takılırsan **Benim yerime yap** çıkar. Yarıda bırakırsan
-  kaldığı yerden sürer; **Eğitimi bırak** dersen bir daha sorulmaz.
-- **Yeni bir oyuna başla:** Boş bir sayfa. İlk oyununda sırayla adı, kişileri, sahneyi
-  ve ilk sözü sorar; **Atla** ile geçersin.
-- **İçe aktar:** Elindeki Word, PDF, Markdown ya da düz metin.
+  cevap verir. Bildiğin gibi yazarsın, öğrenilecek işaret yoktur. Takılırsan
+  **Benim yerime yap** çıkar. Yarıda bırakırsan kaldığı yerden sürer; **Eğitimi bırak**
+  dersen bir daha sorulmaz.
+- **Yeni bir oyuna başla:** Boş bir sayfa. İlk oyununda sırayla adını, sahneyi ve ilk
+  sözleri sorar; **Atla** ile geçersin.
+- **Word ya da PDF'ten getir:** Elindeki oyun. Birkaç soru sorar, gerisini kendi yapar.
+  Altındaki **örnek Word** ve **örnek PDF** ile önce deneyebilirsin.
 
 ![Başlangıç ekranı](../start.png)
 
 ## İlk oyun
 
-Boş sayfada neyin nereye yazılacağı gri yazıyla söylenir. Yazınca kaybolur, kâğıda
-da çıkmaz.
+Word'de nasıl yazıyorsan öyle yaz. Dactile ne olduğunu anlar ve dizer:
 
-1. Oyunun adını yaz, Enter'a bas. Sonra yazar, sonra kişiler.
-2. Kişiler listesine her satıra bir ad yaz.
-3. `##` ve bir boşluk sahne açar. Yanına yeri ve zamanı yaz.
-4. `ada:` yaz: söz Ada'nındır. Enter sözü karşısındakine verir, Tab konuşanı değiştirir.
+1. Oyunun adını yaz, Enter'a bas.
+2. `Sahne 1` yaz, Enter'a bas, yerini yaz. `2. Sahne: Bahçe` ve `1. Perde` de olur.
+3. `Deniz: Uyumadın mı?` yaz: söz Deniz'indir ve Deniz kişilere eklenir. Yanlış anladıysa
+   yanındaki **Geri al**'a bas. Adı ayrı satırda, büyük harfle yazmak da olur.
+4. Enter sözü karşısındakine verir, Tab konuşanı değiştirir.
+5. Birinin yaptığını parantez içinde yaz: `(Kapı çalar.)`
+
+Word'den kopyaladığın bir oyunu da sayfaya yapıştırabilirsin.
+
+Sayfa dolunca şöyle bir oyun olur; dosyada sahnenin başında `##` durur:
 
 ```text
 Kar Masalı
@@ -64,7 +70,7 @@ ADA: Kapıyı kim açık bıraktı?
 BARAN: (üşüyerek) Rüzgâr açtı, kar getirdi.
 ```
 
-Bunları ezberlemeden de olur: sayfanın altındaki düğmeler aynı işi yapar. Adsız bir satır
+Sayfanın üstündeki düğmeler de aynı işi yapar (telefonda altta dururlar). Adsız bir satır
 yazıp bir ada basarsan söz onun olur, **Yönerge**'ye basarsan parantezini alır. Düğmeler
 ilk oyununda açıktır; **Kapat** ile gider, **Ayarlar › Yazı düğmeleri** ile döner.
 

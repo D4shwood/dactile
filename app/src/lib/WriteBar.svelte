@@ -109,6 +109,11 @@
   }
   /* With a mouse they stand together; under a thumb at the two sides. */
   @media (pointer: fine) {
+    .writebar {
+      height: 40px;
+      border-top: 0;
+      border-bottom: 1px solid var(--chrome-line);
+    }
     .names {
       flex: 0 1 auto;
     }

@@ -173,43 +173,42 @@ export interface Now {
 }
 
 /// What is asked for after beat `n`, words between * the ones to press or
-/// write; and which button of the writing bar it is. The button comes first:
-/// its key is said after it, and not to who writes with a finger.
+/// write; and which button of the writing bar it is. It is to be written as
+/// it would be anywhere else; the button does the same.
 export function asks(n: number, tr: boolean, finger: boolean, now: Now): { text: string; button: string } {
   const l = (t: string, e: string) => (tr ? t : e);
-  const [press, Press] = finger ? [l("dokun", "tap"), l("Dokun", "Tap")] : [l("bas", "press"), l("Bas", "Press")];
-  const key = (t: string, e: string) => (finger ? "" : " " + l(t, e));
+  /// The bar is over the page with a mouse, over the keyboard under fingers.
+  const press = (t: string, e: string) => (finger ? l(`Aşağıdan ${t} dokun`, `Tap ${e} below`) : l(`Yukarıdan ${t} bas`, `Press ${e} above`));
   const ask = (text: string, button = "") => ({ text, button });
   const loose = now.stray === "words" && now.here;
-  const name = { ADA: "Ada", BARAN: "Baran", CEM: "Cem" }[now.speaker ?? ""];
+  const baran = press("*Baran*'a", "*Baran*");
+  const direction = press("*Yönerge*'ye", "*Direction*");
   switch (n) {
     case 0:
       if (now.speaker === "BARAN") return ask(l("Baran konuşacak. Ne istersen yaz, sonra *Enter*'a bas.", "Baran is to speak. Write what you like, then press *Enter*."));
-      if (loose) return ask(l(`Kimin sözü bu? Aşağıdan *Baran*'a ${press}, onun olsun.`, `Whose words are these? ${Press} *Baran* below and they are his.`), "BARAN");
-      if (name) return ask(l(`Burada ${name} konuşuyor. Aşağıdan *Baran*'a ${press}, söz ona geçsin.`, `${name} is speaking here. ${Press} *Baran* below and the line is his.`), "BARAN");
-      return ask(l(`Baran konuşacak. Aşağıdan *Baran*'a ${press}, sonra ne istersen yaz.`, `Baran is to speak. ${Press} *Baran* below, then write what you like.`), "BARAN");
+      if (loose) return ask(l(`Kimin sözü bu? ${baran}, onun olsun.`, `Whose words are these? ${baran} and they are his.`), "BARAN");
+      return ask(l("Baran konuşacak. *Baran:* yaz, yanına da sözünü.", "Baran is to speak. Write *Baran:* and his words beside it."), "BARAN");
     case 1:
       if (now.speaker === "CEM") return ask(l("Işıkçı Cem bu. Ona bir söz yaz, sonra *Enter*'a bas.", "This is Cem, who does the lights. Give him a line, then press *Enter*."));
-      if (loose) return ask(l(`Kimin sözü bu? Aşağıdan *Cem*'e ${press}, onun olsun.`, `Whose words are these? ${Press} *Cem* below and they are his.`), "CEM");
-      return ask(l(`Bu Baran değil, ışıkçı Cem. Aşağıdan *Cem*'e ${press}, o konuşsun.`, `That isn't Baran but Cem, who does the lights. ${Press} *Cem* below and let him speak.`) + key("Klavyede *Tab*.", "On the keyboard, *Tab*."), "CEM");
+      if (loose) return ask(l(`Kimin sözü bu? ${press("*Cem*'e", "*Cem*")}, onun olsun.`, `Whose words are these? ${press("", "*Cem*")} and they are his.`), "CEM");
+      return ask(l(`Bu Baran değil, ışıkçı Cem. *Cem:* yaz, yanına da sözünü. ${finger ? "Aşağıdan *Cem*'e dokunmak" : "Yukarıdan *Cem*'e basmak"} da olur.`, `That isn't Baran but Cem, who does the lights. Write *Cem:* and his words. ${press("", "*Cem*")} does it too.`), "CEM");
     case 2:
       if (now.inside) return ask(l("Baran ne yapıyor? Yaz, sonra *Enter*'a bas: *Baran kapıyı zorlar*", "What does Baran do? Write it, then press *Enter*: *Baran tries the door*"));
-      if (loose) return ask(l(`Şimdi aşağıdan *Yönerge*'ye ${press}: yazdığın söz değil, hareket olur.`, `Now ${press} *Direction* below: what you wrote is done, not said.`), "direction");
-      if (now.stray === "line") return ask(l(`Bu bir söz oldu. Aşağıdan *Yönerge*'ye ${press}, Baran'ın ne yaptığını yaz.`, `That was said, not done. ${Press} *Direction* below and write what Baran does.`), "direction");
-      return ask(l(`Bu kez söz değil, hareket. Aşağıdan *Yönerge*'ye ${press}, Baran'ın ne yaptığını yaz.`, `Not words this time, something done. ${Press} *Direction* below and write what Baran does.`) + key("Klavyede *(*.", "On the keyboard, *(*."), "direction");
+      if (loose) return ask(l(`${direction}: yazdığın söz değil, hareket olur.`, `${direction}: what you wrote is done, not said.`), "direction");
+      if (now.stray === "line") return ask(l("Bu bir söz oldu. Baran'ın yaptığını parantez içine yaz: *(Kapıyı zorlar.)*", "That was said, not done. Write what Baran does in parentheses: *(Tries the door.)*"), "direction");
+      return ask(l("Bu kez söz değil, hareket. Parantez içine yaz: *(Baran kapıyı zorlar.)*", "Not words this time, something done. Write it in parentheses: *(Baran tries the door.)*"), "direction");
     case 3:
       if (/^##\s*$/.test(now.line)) return ask(l("Burası neresi? Bir yer yaz, sonra *Enter*'a bas: *Deniz kıyısı*", "Where is this? Write a place, then press *Enter*: *By the sea*"));
       if (/^##/.test(now.line)) return ask(l("Yerini yazınca *Enter*'a bas.", "With the place written, press *Enter*."));
-      if (/^#/.test(now.line)) return ask(l("Tek # perde açar. Sahne için bir tane daha koy.", "One # is an act. Put another for a scene."), "scene");
-      if (loose) return ask(l(`Yeni bir yer mi bu? Aşağıdan *Sahne*'ye ${press}, orası olsun.`, `A new place? ${Press} *Scene* below and there we are.`), "scene");
-      return ask(l(`Başka bir yere gidelim. Aşağıdan *Sahne*'ye ${press}, yanına bir yer yaz. Nereye istersen.`, `Let's go somewhere else. ${Press} *Scene* below and write a place beside it. Anywhere you like.`) + key("Klavyede *##*.", "On the keyboard, *##*."), "scene");
+      if (/^(sahne|scene)\s*\d*$/i.test(now.line.replace(/^\p{L}+:\s*/u, ""))) return ask(l("*Enter*'a bas, yeni sahne açılsın.", "Press *Enter*, and there is a new scene."));
+      if (/^#/.test(now.line)) return ask(l("Bu perde oldu. Alt satıra *Sahne 2* yaz, *Enter*'a bas.", "That is an act. Under it write *Scene 2* and press *Enter*."), "scene");
+      return ask(l("Başka bir yere gidelim. *Sahne 2* yaz, *Enter*'a bas.", "Let's go somewhere else. Write *Scene 2* and press *Enter*."), "scene");
     case 4:
       if (now.speaker === "BARAN" && now.inside) return ask(l("Nasıl söylüyor? *gülerek* gibi bir şey yaz.", "How does he say it? Write something like *laughing*."));
       if (now.speaker === "BARAN" && /\)/.test(now.line)) return ask(l("Şimdi ne dediğini yaz, sonra *Enter*'a bas.", "Now write what he says, then press *Enter*."));
-      if (now.speaker === "BARAN")
-        return ask(l(`Baran bunu nasıl söylüyor? Önce *Yönerge*'ye ${press}, *gülerek* gibi bir şey yaz; sonra sözünü.`, `How does Baran say it? First ${press} *Direction* and write something like *laughing*; then his words.`), "direction");
-      if (loose) return ask(l(`Kimin sözü bu? Aşağıdan *Baran*'a ${press}, onun olsun.`, `Whose words are these? ${Press} *Baran* below and they are his.`), "BARAN");
-      return ask(l(`Söz Baran'da. Aşağıdan *Baran*'a ${press}, sonra yaz.`, `It is Baran's turn. ${Press} *Baran* below, then write.`), "BARAN");
+      if (now.speaker === "BARAN") return ask(l("Baran bunu nasıl söylüyor? Başına parantez içinde yaz: *(gülerek) Ayağım ıslandı.*", "How does Baran say it? Put it first, in parentheses: *(laughing) My feet are wet.*"), "direction");
+      if (loose) return ask(l(`Kimin sözü bu? ${baran}, onun olsun.`, `Whose words are these? ${baran} and they are his.`), "BARAN");
+      return ask(l("Söz Baran'da. *Baran:* yaz, yanına da sözünü.", "It is Baran's turn. Write *Baran:* and his words."), "BARAN");
     default:
       return ask(finger ? l("Bitti.", "The end.") : l("Bitti. *F5*'e bas ya da", "The end. Press *F5*, or"));
   }

@@ -1059,6 +1059,16 @@ fn shape_as(src: &Source, lang: Lang, labels: Vec<Page>) -> Draft {
             }
             continue;
         }
+        // A short line right under a scene's number is its place.
+        if let Some(Item::Scene(place)) = items.last_mut()
+            && place.is_empty()
+            && t.chars().count() <= 60
+            && !t.contains('\n')
+            && !t.ends_with(['?', '!', '…', ','])
+        {
+            *place = t.trim_end_matches('.').to_string();
+            continue;
+        }
         items.push(Item::Plain(p.runs.clone()));
     }
     // Counts and samples.

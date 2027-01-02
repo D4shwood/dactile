@@ -592,11 +592,14 @@ pub fn is_blank(path: &Path) -> anyhow::Result<bool> {
         .map(str::trim)
         .filter(|l| !l.is_empty())
         .collect();
-    let [by, people, "#", "##"] = lines[..] else {
-        return Ok(false);
-    };
-    Ok(["Yazan:", "By:"].iter().any(|b| by.starts_with(b))
-        && ["Kişiler:", "Characters:"].contains(&people))
+    let by = |l: &str| ["Yazan:", "By:"].iter().any(|b| l.starts_with(b));
+    Ok(match lines[..] {
+        [] => true,
+        [one] => by(one),
+        // As they were begun before 2.1.
+        [one, people, "#", "##"] => by(one) && ["Kişiler:", "Characters:"].contains(&people),
+        _ => false,
+    })
 }
 
 /// Takes away a play that was begun and left with nothing written, and the

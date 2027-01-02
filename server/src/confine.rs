@@ -252,6 +252,7 @@ pub const READS: &[&str] = &[
     "summary_here",
     "casting_roles",
     "casting_person",
+    "import_sample",
     "import_stop",
     "import_edit",
     "import_doc",

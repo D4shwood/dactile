@@ -4,16 +4,26 @@
   // starts), and the play as it was read, before anything is written.
   import { onMount, tick, untrack } from "svelte";
   import { fileName } from "./paths";
+  import ImportSteps from "./ImportSteps.svelte";
   import { api, type ImportEdit, type PlayLine, type Shown, type Written } from "./api";
 
   let {
     tr,
     start,
+    steps,
+    sample,
     open,
     close,
+    own,
   }: {
     tr: boolean;
     start: Shown;
+    /// A question at a time, for who hasn't done it before.
+    steps: boolean;
+    /// The document to learn it on.
+    sample: boolean;
+    /// On to a file of their own.
+    own: () => void;
     /// The play is written: on to it.
     open: (path: string) => void;
     close: () => void;
@@ -22,6 +32,9 @@
   const l = (t: string, e: string) => (tr ? t : e);
   let s = $state(untrack(() => start));
   let error = $state("");
+  let asking = $state(untrack(() => steps));
+  /// A volume of several has its list instead.
+  const guided = $derived(asking && s.plays.length < 2);
   /// Remounts the fields: a refused name goes back to what it was.
   let round = $state(0);
 
@@ -329,24 +342,29 @@
     {#if ocr}
       <span class="muted">{l(`OCR ${ocr[0]}/${ocr[1]} sayfa`, `OCR ${ocr[0]}/${ocr[1]} pages`)}</span>
       <button class="ghost" onclick={() => api.importStop()}>{l("Durdur", "Stop")}</button>
-    {:else if s.ocr}
+    {:else if s.ocr && !guided}
       <button
         class="ghost"
         title={l("Sayfa görüntülerini baştan okur; işaretlediğin bölümler sıfırlanır", "Reads the page images afresh; the parts you marked start over")}
         onclick={readAgain}>{l("OCR ile yeniden oku", "Read again with OCR")}</button
       >
     {/if}
+    {#if s.plays.length < 2}
+      <button class="ghost" onclick={() => (asking = !asking)}>{guided ? l("Bütün ayarlar", "All the settings") : l("Adım adım", "Step by step")}</button>
+    {/if}
     <button class="ghost" onclick={drop}>{written ? l("Kapat", "Close") : l("Vazgeç", "Cancel")}</button>
     {#if overview}
       <button class="primary" disabled={!count || writing || !!written} onclick={writeAll}>
         {l(`Seçilenleri oluştur (${count})`, `Make the chosen (${count})`)}
       </button>
-    {:else}
+    {:else if !guided}
       <button class="primary" onclick={write}>{l("Oyunu oluştur", "Make the play")}</button>
     {/if}
   </div>
   {#if error}<div class="error">{error}</div>{/if}
-  {#if overview}
+  {#if guided}
+    <ImportSteps {tr} {s} {doc} {sample} {edit} {write} own={() => (drop(), own())} again={s.ocr && !ocr ? () => void readAgain() : null} />
+  {:else if overview}
     <div class="volume">
       <div class="sheet">
       {#if written}

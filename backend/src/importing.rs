@@ -135,6 +135,12 @@ pub fn read(
         .map_err(|e| format!("{e:#}"))
 }
 
+/// The document the import is learnt on.
+pub fn sample(pdf: bool, lang: Lang) -> Result<(PathBuf, Draft), String> {
+    let (path, src) = dactile::import::sample(pdf).map_err(|e| format!("{e:#}"))?;
+    Ok((path, shape(&src, lang)))
+}
+
 fn joined(runs: &[Run]) -> String {
     runs.iter()
         .map(|r| {
@@ -485,6 +491,30 @@ pub fn write_all(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The samples keep the faults their steps ask about, and no others.
+    #[test]
+    fn the_samples_are_read_as_their_steps_need_them() {
+        for (l, pdf, names) in [
+            (Lang::Tr, false, ["NİL", "KEREM", "SES", "NIL"].as_slice()),
+            (Lang::En, false, &["NELL", "EDGAR", "SOUND", "NEL"]),
+            (Lang::Tr, true, &["LEYLA", "RIZA", "RİZA"]),
+            (Lang::En, true, &["LAURA", "HENRY", "HENRI"]),
+        ] {
+            lang::set(l);
+            let (path, d) = sample(pdf, l).unwrap();
+            let s = shown(&path, &d);
+            let mut found: Vec<&str> = s.people.iter().map(|p| p.name.as_str()).collect();
+            found.sort_unstable();
+            let mut names = names.to_vec();
+            names.sort_unstable();
+            assert_eq!(found, names);
+            assert_eq!(s.scenes, if pdf { 1 } else { 2 }, "{:?}", s.play);
+            // Of the foreword some is left in, to be told where it starts.
+            assert_eq!(s.plain, usize::from(pdf), "{:?}", s.play);
+        }
+        lang::set(Lang::Tr);
+    }
 
     const TEXT: &str = "Kar Masalı\n\nSELİN: Amca, yine mi taş durdu?\n\nOZAN: Durdu.\n\nSELIN: Peki.\n\nNOT: Bu bir not.\n\nOZAN: Gidelim.\n";
 

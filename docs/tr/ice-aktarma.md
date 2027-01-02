@@ -5,6 +5,19 @@ Başlangıç ekranında **İçe aktar**.
 
 **Desteklenen dosyalar:** Word `.docx`, LibreOffice `.odt`, PDF, Markdown, düz metin.
 
+## Adım adım
+
+İlk seferinde her adımda tek bir şey sorulur:
+
+1. Oyunda kimler konuşuyor? Kişi olmayan bir şey ya da iki türlü yazılmış bir ad varsa
+   Dactile kendisi sorar, sen düğmeye basarsın.
+2. Oyun nerede başlıyor? Önünde kapak ya da önsöz varsa sorulur; yanlışsa doğru satıra
+   tıklarsın.
+3. Oyunun nasıl olacağını görür, **Oyunu oluştur**'a basarsın. Belgen olduğu gibi kalır.
+
+Önce denemek için ilk ekranda ve **Ayarlar**'da örnek bir Word ve örnek bir PDF vardır.
+**Bütün ayarlar** aşağıda anlatılan önizlemeyi açar.
+
 ## Ne bulunur
 
 - Başlık ve yazar

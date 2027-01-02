@@ -30,19 +30,24 @@ test("a play is written from its title on, and its file has what is on the page"
   const shot = (name: string) => page.screenshot({ path: info.outputPath(`${name}.png`) });
   const type = (words: string) => page.keyboard.type(words);
   const enter = () => page.keyboard.press("Enter");
-  expect(await ghosts(page)).toEqual(["Başlık ya da proje adı", "adın", "ADA — kim olduğu", "Perdenin adı, varsa", "Yer — Zaman", "(Ne görüyoruz?) ya da ADA: ne diyor"]);
+  expect(await ghosts(page)).toEqual(["Başlık ya da proje adı", "Yazmaya başla"]);
   await shot("1-begun");
 
   await type("Kar Masalı");
   await enter();
-  await type("Ada Yıldız");
+  await type("Yazan: Ada Yıldız");
+  await enter();
+  await enter();
+  await type("Kişiler");
   await enter();
   await type("ADA — Köy öğretmeni");
   await enter();
   await type("BARAN");
   await enter();
   await enter();
-  await type("Kar Yağarken");
+  await type("1. Perde: Kar Yağarken");
+  await enter();
+  await type("Sahne 1");
   await enter();
   await type("Değirmen — Akşam");
   await enter();
@@ -65,10 +70,8 @@ test("a play is written from its title on, and its file has what is on the page"
   // Nothing more to say.
   await enter();
   await type("CEM: Kim var orada?");
-  await expect(page.locator(".cm-new-name")).toHaveText("Kişilerde yok: kişilere ekle");
+  await expect(page.locator(".cm-new-name")).toHaveText("Kişilere eklendi. Geri al");
   await shot("3-new-name");
-  await page.keyboard.press("Tab");
-  await expect(page.locator(".cm-new-name")).toHaveCount(0);
   await page.keyboard.press("Control+s");
   await shot("4-written");
 
@@ -247,7 +250,7 @@ test("the cover's form writes the page's own lines, and its look goes into the f
   };
   await page.keyboard.type("Kar Masalı");
   await page.keyboard.press("Enter");
-  await page.keyboard.type("Ada Yıldız");
+  await page.keyboard.type("Yazan: Ada Yıldız");
   await more("Kapak");
   const panel = page.getByRole("complementary", { name: "Kapak" });
   await expect(panel.getByLabel("Başlık", { exact: true })).toHaveValue("Kar Masalı");
@@ -287,7 +290,7 @@ test("a new play left unwritten isn't kept, and one with no title has a name to 
   await page.getByRole("button", { name: "Yeni oyun", exact: true }).click();
   await expect(sheet(page)).toBeFocused();
   for (let i = 0; i < 2; i++) await page.keyboard.press("ArrowDown");
-  await page.keyboard.type("ADA");
+  await page.keyboard.type("ADA: Kar.");
   await expect(page.locator("footer.status")).toContainText("kaydedildi", { timeout: 15_000 });
   await name.click();
   await expect(page.getByRole("button", { name: /Adsız oyun.*Yazmaya devam/ })).toBeVisible();
@@ -298,11 +301,8 @@ test("a name typed after the one Enter wrote is the speaker, once", async ({ sit
   const page = await begin(site);
   const enter = () => page.keyboard.press("Enter");
   await page.keyboard.type("Kar");
-  for (let i = 0; i < 2; i++) await enter();
-  await page.keyboard.type("ADA");
   await enter();
-  await page.keyboard.type("BARAN");
-  for (let i = 0; i < 4; i++) await enter();
+  await page.keyboard.type("Kişiler:\nADA\nBARAN\n\n");
   await page.keyboard.type("ADA: Kapıyı kim açtı?");
   await enter();
   const said = page.locator(".cm-d-line").last();
@@ -323,9 +323,8 @@ test("a parenthesis opened by its button on a tablet is typed out of", async ({ 
   await page.getByRole("button", { name: "Yeni oyun", exact: true }).tap();
   await expect(sheet(page)).toBeFocused();
   await page.keyboard.type("Kar");
-  for (let i = 0; i < 2; i++) await page.keyboard.press("Enter");
-  await page.keyboard.type("ADA");
-  for (let i = 0; i < 4; i++) await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Kişiler:\nADA\n\n");
   const bar = page.getByRole("toolbar", { name: "Yazı çubuğu" });
   await bar.getByRole("button", { name: "ADA" }).tap();
   await bar.getByRole("button", { name: "Yönerge" }).tap();
@@ -341,9 +340,8 @@ test("the line being written stays in sight as a tablet's keyboard opens", async
   await page.getByRole("button", { name: "Yeni oyun", exact: true }).tap();
   await expect(sheet(page)).toBeFocused();
   await page.keyboard.type("Kar");
-  for (let i = 0; i < 2; i++) await page.keyboard.press("Enter");
-  await page.keyboard.type("ADA");
-  for (let i = 0; i < 4; i++) await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Kişiler:\nADA\n\n");
   // Down to the lower half of the page, which the keyboard will take.
   for (let i = 1; i < 12; i++) {
     await page.keyboard.type(`ADA: Söz ${i}.`);
