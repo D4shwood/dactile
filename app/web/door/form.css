@@ -4,7 +4,7 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  padding: 40px 44px;
+  padding: 34px clamp(36px, 3.4vw, 60px) 30px;
   background: var(--page);
   color: var(--fg);
   font-size: 16px;
@@ -15,42 +15,43 @@
   padding: 36px 0;
 }
 .way-in h1 {
-  margin: 0 0 20px;
-  font: 700 34px/1.12 "Dactile Literata", Georgia, serif;
-  letter-spacing: -0.015em;
+  margin: 0 0 30px;
+  font: 700 40px/1.1 "Dactile Literata", Georgia, serif;
+  letter-spacing: -0.02em;
   text-wrap: balance;
 }
 .way-in p {
   margin: 0 0 14px;
 }
 .way-in .lead {
-  margin: -8px 0 20px;
+  margin: -16px 0 26px;
   color: var(--chrome-muted);
 }
 .way-in form {
   display: grid;
-  gap: 14px;
+  gap: 22px;
 }
 .way-in label {
   display: grid;
-  gap: 5px;
-  font-size: 14px;
+  gap: 2px;
+  font-size: 15px;
   color: var(--chrome-muted);
 }
 .way-in input:not([type="checkbox"]) {
   box-sizing: border-box;
   width: 100%;
-  padding: 11px 13px;
-  border: 1px solid var(--faint);
+  padding: 6px 0 7px;
+  border: 0;
+  border-bottom: 2px solid var(--fg);
   border-radius: 0;
-  background: var(--page);
+  background: none;
   color: var(--fg);
-  font: inherit;
-  font-size: 17px;
+  caret-color: #e63e1e;
+  font: 21px/1.4 "Dactile Literata", Georgia, serif;
 }
 .way-in input:not([type="checkbox"]):focus {
-  outline: 2px solid var(--fg);
-  outline-offset: -1px;
+  outline: none;
+  border-color: #e63e1e;
 }
 .way-in small {
   font-size: 13px;
@@ -67,13 +68,13 @@
   justify-content: center;
   gap: 11px;
   width: 100%;
-  padding: 12px 20px;
-  border: 1px solid var(--faint);
+  padding: 14px 20px;
+  border: 1.5px solid var(--fg);
   border-radius: 0;
   background: var(--page);
   color: var(--fg);
   font: inherit;
-  font-weight: 600;
+  font-weight: 700;
   text-decoration: none;
   cursor: pointer;
 }
@@ -81,14 +82,16 @@
 .way-in .button:hover {
   background: var(--chrome-2);
 }
-.way-in .primary,
-.way-in .primary:hover:not(:disabled) {
+.way-in .primary {
   border-color: var(--fg);
   background: var(--fg);
   color: var(--page);
 }
-.way-in .primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--fg) 85%, var(--page));
+.way-in button.primary:hover:not(:disabled),
+.way-in .button.primary:hover {
+  border-color: #e63e1e;
+  background: #e63e1e;
+  color: #fff;
 }
 .way-in button:disabled {
   opacity: 0.6;
@@ -99,7 +102,7 @@
   outline-offset: 2px;
 }
 .way-in .google {
-  margin-top: 8px;
+  margin-top: 12px;
 }
 .way-in .link,
 .way-in .link:hover:not(:disabled) {
@@ -123,7 +126,7 @@
 }
 @media (max-width: 860px) {
   .way-in {
-    padding: 26px 22px 40px;
+    padding: 24px 20px;
   }
   .way-in .card {
     max-width: 460px;

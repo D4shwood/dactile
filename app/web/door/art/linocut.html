@@ -1,0 +1,122 @@
+<!doctype html><meta charset=utf-8><script>
+// A lino print: shapes stay black and the light is cut out, each cut a pointed
+// stroke that follows a flow. `linocut.mjs` takes the pictures.
+let S=7;const R=()=>{S=(S*1664525+1013904223)>>>0;return S/4294967296};
+const P=Array.from({length:512},()=>R());
+const n2=(x,y)=>{const X=Math.floor(x),Y=Math.floor(y),f=x-X,g=y-Y,u=f*f*(3-2*f),v=g*g*(3-2*g),h=(a,b)=>P[(((a*57+b*131)%512)+512)%512];
+ return (h(X,Y)*(1-u)+h(X+1,Y)*u)*(1-v)+(h(X,Y+1)*(1-u)+h(X+1,Y+1)*u)*v};
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),sm=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x)};
+const PAPER="#ffffff",INK="#111111",RED="#e63e1e";
+// Lines of a flow, evenly apart, each cut in strokes.
+function flow(c,{box:[x0,y0,x1,y1],d,dir,tone,inside,len=[40,130],gap=[5,13],max=.92}){
+ const g=new Map(),key=(x,y)=>((x/d)|0)*100003+((y/d)|0);
+ const near=(x,y,r,own)=>{const a=(x/d)|0,b=(y/d)|0;for(let i=-1;i<2;i++)for(let j=-1;j<2;j++){const q=g.get((a+i)*100003+b+j);if(q)for(const p of q)if(p[2]!==own&&(p[0]-x)**2+(p[1]-y)**2<r*r)return 1}return 0};
+ const put=(x,y,o)=>{const k=key(x,y);g.has(k)?g.get(k).push([x,y,o]):g.set(k,[[x,y,o]])};
+ const ok=(x,y)=>x>=x0&&x<=x1&&y>=y0&&y<=y1&&inside(x,y);
+ const seeds=[];for(let y=y0;y<y1;y+=d*.8)for(let x=x0;x<x1;x+=d*2.2)seeds.push([x+R()*d*2,y+R()*d*.8]);
+ for(let i=seeds.length-1;i>0;i--){const j=(R()*(i+1))|0;[seeds[i],seeds[j]]=[seeds[j],seeds[i]]}
+ let id=0;const st=2.5;
+ for(const [sx,sy] of seeds){if(!ok(sx,sy)||near(sx,sy,d,-1))continue;id++;const line=[[sx,sy]];
+  for(const s of [1,-1]){let x=sx,y=sy,px=null,py;for(let k=0;k<420;k++){let a=dir(x,y),vx=Math.cos(a)*s,vy=Math.sin(a)*s;if(px!==null&&vx*px+vy*py<0){vx=-vx;vy=-vy}px=vx;py=vy;x+=vx*st;y+=vy*st;if(!ok(x,y)||near(x,y,d*.62,id))break;s>0?line.push([x,y]):line.unshift([x,y])}}
+  if(line.length<4)continue;for(const p of line)put(p[0],p[1],id);
+  let i=(R()*8)|0;while(i<line.length-3){const L=((len[0]+R()*(len[1]-len[0]))/st)|0,e=Math.min(line.length-1,i+L);cut(c,line.slice(i,e+1),p=>{const t=tone(p[0],p[1]);return t<.05?0:d*max*clamp(t)});i=e+((gap[0]+R()*(gap[1]-gap[0]))/st|0)+1}}
+}
+// One cut: sharp going in, blunt coming out, as wide as there is light.
+function cut(c,pts,w){const n=pts.length;if(n<3)return;const A=[],B=[],o=R()*99;
+ for(let i=0;i<n;i++){const t=i/(n-1),p=pts[i],q=pts[Math.min(n-1,i+1)],r=pts[Math.max(0,i-1)],a=Math.atan2(q[1]-r[1],q[0]-r[0])+Math.PI/2;
+  const e=Math.min(1,Math.pow(t*3.2,.75),Math.pow((1-t)*6,.6)),h=w(p)*e*(.82+.36*n2(o+i*.22,o))/2;
+  A.push([p[0]+Math.cos(a)*h,p[1]+Math.sin(a)*h]);B.unshift([p[0]-Math.cos(a)*h,p[1]-Math.sin(a)*h])}
+ c.beginPath();[...A,...B].forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));c.fill()}
+// An edge cut by hand.
+function poly(c,p,rough=1.2){c.beginPath();for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,(L/9)|0);for(let k=0;k<n;k++){const t=k/n,j=k?rough:rough*.4;const x=a[0]+(b[0]-a[0])*t+(R()-.5)*2*j,y=a[1]+(b[1]-a[1])*t+(R()-.5)*2*j;i||k?c.lineTo(x,y):c.moveTo(x,y)}}c.closePath();c.fill()}
+const inP=(p,x,y)=>{let r=false;for(let i=0,j=p.length-1;i<p.length;j=i++)if((p[i][1]>y)!=(p[j][1]>y)&&x<(p[j][0]-p[i][0])*(y-p[i][1])/(p[j][1]-p[i][1])+p[i][0])r=!r;return r};
+
+const HUB=[1690,330],DOOR=[1618,640,1732,862];// x0 y0 x1 y1
+const TOWER=[[1572,330],[1608,262],[1690,226],[1772,262],[1808,330],[1868,872],[1512,872]];
+const hor=x=>742+22*Math.sin(x/260+1)+12*Math.sin(x/97)+(x>1900?-(x-1900)*.06:0);
+const grd=x=>846+16*Math.sin(x/330)+6*Math.sin(x/120+2);
+function tree(c,x,y,h,a,w,k){if(h<9||k>7)return;const l=h*(.34+R()*.1),X=x+Math.cos(a)*l,Y=y+Math.sin(a)*l;c.lineWidth=Math.max(1.3,w);c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+Math.cos(a-.1)*l*.5,y+Math.sin(a-.1)*l*.5,X,Y);c.stroke();
+ tree(c,X,Y,h*.72,a+(R()-.5)*.28-.05,w*.72,k+1);tree(c,X,Y,h*.52,a+(R()<.5?-1:1)*(.35+R()*.4)-.16,w*.5,k+1)}
+function plate(c){
+ c.fillStyle=INK;c.fillRect(-50,-50,2500,1300);
+ // The sky: the wind goes round the mill.
+ const wind=(x,y)=>{const dx=x-HUB[0],dy=y-HUB[1],r=Math.hypot(dx,dy),s=Math.exp(-((r/620)**2)),t=Math.atan2(dy,dx)+Math.PI/2;
+   const b=Math.PI+.16+.55*(n2(x/330,y/230)-.5)*2+.25*Math.sin(x/210+y/170);
+   return Math.atan2(Math.sin(t)*s+Math.sin(b)*(1-s),Math.cos(t)*s+Math.cos(b)*(1-s))};
+ const sky=(x,y)=>{const r=Math.hypot(x-HUB[0],y-HUB[1]);const calm=sm(1180,820,x)*sm(20,260,y)*sm(-300,120,x);
+   return clamp((.12+.5*Math.exp(-(((r-330)/210)**2))+.55*sm(470,740,y)+.42*(n2(x/240+9,y/120)-.42))*(1-.93*calm*sm(700,560,y)))};
+ c.fillStyle=PAPER;
+ flow(c,{box:[0,0,2400,780],d:17,dir:wind,tone:(x,y)=>clamp(sky(x,y)*.95-.27),max:.55,inside:(x,y)=>y<hor(x)-3&&!inP(TOWER,x,y),len:[35,150]});
+ // Hills, far off.
+ c.fillStyle=INK;{const p=[];for(let x=-20;x<=2420;x+=14)p.push([x,hor(x)]);p.push([2420,1250],[-20,1250]);poly(c,p,1.4)}
+ c.fillStyle=PAPER;
+ flow(c,{box:[0,690,2400,880],d:12,max:.5,dir:(x,y)=>.25*Math.sin(x/150)+.5*(n2(x/90,y/60)-.5),tone:(x,y)=>clamp(.25+.5*sm(hor(x)+40,hor(x),y)+.3*(n2(x/70,y/40)-.5)),inside:(x,y)=>y>hor(x)+5&&y<grd(x)-5,len:[18,70]});
+ // The village: three roofs, one light.
+ const house=(x,y,s,l)=>{c.fillStyle=INK;poly(c,[[x,y],[x,y-20*s],[x+20*s,y-38*s],[x+46*s,y-22*s],[x+46*s,y]],.8);c.fillStyle=PAPER;poly(c,[[x-3*s,y-21*s],[x+20*s,y-42*s],[x+49*s,y-24*s],[x+46*s,y-19*s],[x+20*s,y-35*s],[x+1*s,y-17*s]],.7);if(l){c.fillStyle=RED;c.fillRect(x+10*s,y-14*s,6*s,7*s)}};
+ house(1090,796,1,0);house(1150,802,1.25,1);house(2120,786,1.1,0);
+ // Snow: the light spreads from the door like furrows.
+ const DX=(DOOR[0]+DOOR[2])/2,DY=DOOR[3]-30;
+ c.fillStyle=PAPER;{const p=[];for(let x=-20;x<=2420;x+=14)p.push([x,grd(x)]);p.push([2420,1250],[-20,1250]);poly(c,p,1.6)}
+ const inkline=(pts,w)=>cut(c,pts,()=>w);
+ c.fillStyle=INK;
+ const path=(x,y)=>{const t=(y-850)/350;return x>1600-170*t-4&&x<1752+250*t+4};
+ flow(c,{box:[-10,840,2410,1210],d:12,dir:(x,y)=>{const a=Math.atan2(y-DY,x-DX),s=Math.exp(-(((x-DX)/330)**2));const b=.16*Math.sin(x/190+y/90)+.22*(n2(x/170,y/50)-.5);const fx=Math.cos(a)*s+Math.sign(x-DX||1)*Math.cos(b)*(1-s),fy=Math.sin(a)*s+Math.sign(x-DX||1)*Math.sin(b)*(1-s);return Math.atan2(fy,fx)},
+  tone:(x,y)=>{const far=Math.abs(x-DX);return .55*clamp(-.1+.62*sm(150,900,far)+.35*sm(930,1200,y)+.5*(n2(x/130+3,y/34)-.5))},inside:(x,y)=>y>grd(x)+7&&!path(x,y),len:[40,190],gap:[9,34],max:.8});
+ // Trees, leaning on the wind.
+ c.strokeStyle=INK;c.lineCap="round";
+ for(const [x,h,w] of [[1275,250,9],[1322,200,7],[2030,330,12],[2092,250,8],[2200,290,10]]){tree(c,x,grd(x)+8,h,-Math.PI/2-.12,w,0);c.fillStyle=INK;poly(c,[[x-w*1.4,grd(x)+10],[x,grd(x)-20],[x+w*1.5,grd(x)+11]],1)}
+ // The mill, in rows of stone.
+ c.fillStyle=PAPER;poly(c,TOWER.map(([x,y])=>[1690+(x-1690)*1.045,y+(y<300?-7:0)]),1.5);
+ c.fillStyle=INK;poly(c,TOWER,1.5);c.fillStyle=PAPER;
+ const mid=1690;
+ flow(c,{box:[1500,344,1880,868],d:9.4,dir:(x,y)=>(x-mid)*-.0011*clamp((y-330)/300)+.02,
+  tone:(x,y)=>{const half=118+(y-330)*.111,u=(x-mid)/half,near=Math.hypot(x-DX,(y-760)*.8);return clamp(.66*sm(.12,-.85,u)+.10+.75*Math.exp(-((near/135)**2))+.25*(n2(x/26,y/13)-.5)-.1*sm(.3,.9,u))},
+  inside:(x,y)=>inP(TOWER,x,y)&&!(x>DOOR[0]-15&&x<DOOR[2]+15&&y>DOOR[1]-22)&&!(x>1664&&x<1716&&y>452&&y<526),len:[16,46],gap:[4,8]});
+ // Its cap, tiled.
+ flow(c,{box:[1560,220,1820,334],d:8,dir:(x,y)=>Math.atan2(y-170,x-1690),tone:(x,y)=>.5*sm(1760,1600,x)+.12,inside:(x,y)=>inP(TOWER,x,y)&&y<322&&y>240,len:[10,26],gap:[4,7]});
+ // A window.
+ poly(c,[[1672,518],[1671,478],[1690,460],[1709,478],[1708,518]],.9);c.fillStyle=INK;c.fillRect(1688,462,4,56);c.fillRect(1671,490,38,4);
+ // The door: bare paper, and the stones round it.
+ c.fillStyle=PAPER;poly(c,[[DOOR[0],DOOR[3]+6],[DOOR[0],DOOR[1]+22],[DOOR[0]+26,DOOR[1]+3],[DX,DOOR[1]-4],[DOOR[2]-26,DOOR[1]+3],[DOOR[2],DOOR[1]+22],[DOOR[2],DOOR[3]+6]],.9);
+ for(let i=0;i<9;i++){const a=Math.PI+.28+i*(Math.PI-.56)/8,x=DX+Math.cos(a)*68,y=DOOR[1]+32+Math.sin(a)*46;c.save();c.translate(x,y);c.rotate(a+Math.PI/2);c.fillStyle=PAPER;poly(c,[[-7,-5],[7,-5],[6,5],[-6,5]],.7);c.restore()}
+ // Its leaf: red, open outward, the boards cut.
+ const leaf=[[DOOR[0]+1,DOOR[1]+20],[DOOR[0]-62,DOOR[1]-4],[DOOR[0]-64,DOOR[3]+34],[DOOR[0]+1,DOOR[3]+4]];
+ c.fillStyle=INK;poly(c,leaf.map(([x,y],i)=>[x-5,y+(i<2?-5:5)]),1);c.fillStyle=RED;poly(c,leaf,.8);
+ c.fillStyle=INK;for(const k of [.22,.44,.66,.86]){const x=DOOR[0]-64*k;inkline(Array.from({length:30},(_,i)=>[x+Math.sin(i/5+k*9)*.7,DOOR[1]+20-24*k+(DOOR[3]-DOOR[1]-16+54*k)*i/29]),3.4)}
+ for(const t of [.2,.78]){inkline(Array.from({length:12},(_,i)=>{const k=i/11;return [DOOR[0]-62*k,DOOR[1]+20-24*k+(DOOR[3]-DOOR[1]-16+54*k)*t]}),9)}
+ c.beginPath();c.arc(DOOR[0]-52,768,4.4,0,7);c.fill();
+ // Someone on the threshold, a hand on the door, their coat in the wind.
+ c.save();c.translate(DX+8,DOOR[3]+2);c.fillStyle=INK;
+ poly(c,[[-9,-112],[10,-113],[20,-98],[23,-62],[31,-20],[37,-8],[9,-11],[8,0],[18,3],[1,4],[-1,-12],[-7,-12],[-9,2],[-20,4],[-16,-2],[-15,-14],[-25,-12],[-19,-60],[-20,-84],[-41,-96],[-58,-94],[-58,-101],[-40,-104],[-20,-104]],.7);
+ c.beginPath();c.ellipse(1,-127,10.5,13,0,0,7);c.fill();poly(c,[[-17,-131],[-10,-134],[-9,-146],[11,-147],[12,-134],[20,-132],[19,-128],[-17,-127]],.5);
+ c.fillStyle=RED;poly(c,[[-12,-117],[12,-118],[14,-108],[30,-103],[52,-110],[60,-103],[40,-94],[27,-94],[12,-101],[-12,-106]],.7);
+ c.fillStyle=PAPER;for(const q of [[[-10,-90],[-13,-60],[-17,-24]],[[-4,-70],[-6,-45],[-9,-22]]]){const p=[];for(let i=0;i<=20;i++){const t=i/20*2,a=q[Math.min(1,t|0)],b=q[Math.min(1,t|0)+1],f=t-Math.min(1,t|0);p.push([a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f])}cut(c,p,()=>2.6)}
+ c.restore();
+ // Their shadow on the snow.
+ c.fillStyle=INK;poly(c,[[DX-4,DOOR[3]+9],[DX+20,DOOR[3]+9],[DX+52,960],[DX+80,1050],[DX+96,1062],[DX+112,1110],[DX+88,1142],[DX+52,1136],[DX+36,1096],[DX+40,1064],[DX+14,960]],2);
+ c.fillStyle=PAPER;flow(c,{box:[DX-10,880,DX+130,1140],d:13,dir:()=>1.18,tone:(x,y)=>.55*sm(880,1120,y)+.1,inside:(x,y)=>y>885,len:[14,40],gap:[8,22],max:.6});
+ // Footprints to the door.
+ c.fillStyle=INK;for(let i=0;i<9;i++){const y=890+i*34+i*i*1.5,k=(y-860)/340,x=DX-26-70*k+(i%2?-1:1)*(6+13*k),s=.6+1.5*k;c.save();c.translate(x,y);c.rotate(.16);poly(c,[[-4*s,-7*s],[3*s,-8*s],[5*s,0],[3*s,7*s],[-3*s,7*s],[-5*s,0]],.6);c.restore()}
+}
+// The sails are a block of their own: they turn.
+function cover(c){plate(c);c.translate(1690,330);c.rotate(.26);arms(c)}
+function sails(c){c.translate(500,500);arms(c)}
+function arms(c){for(let q=0;q<4;q++){c.save();c.rotate(q*Math.PI/2);
+  c.fillStyle=INK;poly(c,[[-13,-20],[-12,-470],[92,-474],[90,-74],[13,-66],[12,0]],1.6);
+  c.fillStyle=PAPER;cut(c,Array.from({length:70},(_,i)=>[0,-12-i*6.5]),()=>9.5);
+  for(let y=-462;y<-80;y+=33)cut(c,Array.from({length:22},(_,i)=>[2+i*4,y+R()*.8]),()=>6.5);
+  for(const x of [30,58,84])cut(c,Array.from({length:60},(_,i)=>[x+Math.sin(i/9)*.8,-464+i*6.5]),()=>x>80?7.5:4.5);
+  // Their cloth, half rolled up.
+  for(let y=-456+q*12;y<-250+q*26;y+=7.5)cut(c,Array.from({length:12},(_,i)=>[9+i*6.4,y+Math.sin(i/3)*2]),()=>4.8);
+  c.restore()}
+  c.fillStyle=INK;c.beginPath();c.arc(0,0,27,0,7);c.fill();c.fillStyle=RED;const p=[];for(let i=0;i<14;i++)p.push([Math.cos(i/14*6.283)*19,Math.sin(i/14*6.283)*19]);poly(c,p,.9)}
+// The roller: ink doesn't take alike everywhere, and runs at the edges.
+function press(cv,salt=1){const c=cv.getContext("2d"),{width:w,height:h}=cv,I=c.getImageData(0,0,w,h),s=I.data,o=new Uint8ClampedArray(s);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4;if(!s[i+3])continue;
+  const jx=clamp(Math.round(x+(n2(x*.19,y*.19)-.5)*3.2),0,w-1),jy=clamp(Math.round(y+(n2(x*.19+40,y*.19+7)-.5)*3.2),0,h-1),k=(jy*w+jx)*4;
+  let r=s[k],g=s[k+1],b=s[k+2],a=s[k+3];const dark=1-(r*.3+g*.59+b*.11)/255;
+  if(dark>.3){const pr=n2(x*.0045,y*.0045)*.55+n2(x*.03,y*.03)*.2+n2(x*.42,y*.42)*.5;const t=sm(1.14,1.24,pr*(.93+.1*salt)+R()*.10);r+=(255-r)*t;g+=(255-g)*t;b+=(255-b)*t;const v=0;r+=v;g+=v;b+=v}
+  o[i]=r;o[i+1]=g;o[i+2]=b;o[i+3]=a}
+ c.putImageData(new ImageData(o,w,h),0,0)}
+window.make=(what,k,x,y,w,h)=>{S=7;const cv=document.createElement("canvas");cv.width=w*k;cv.height=h*k;const c=cv.getContext("2d");c.scale(k,k);c.translate(-x,-y);({plate,sails,cover})[what](c);press(cv);return cv.toDataURL("image/webp",.86)}
+</script>

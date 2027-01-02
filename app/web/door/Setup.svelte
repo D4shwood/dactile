@@ -143,7 +143,7 @@
     animation: in 0.35s;
   }
   .way-in {
-    width: clamp(380px, 32vw, 480px);
+    width: clamp(390px, 32vw, 520px);
     height: 100%;
     overflow: auto;
     border-right: 1px solid var(--chrome-line);

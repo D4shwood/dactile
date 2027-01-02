@@ -3,6 +3,7 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { devices } from "@playwright/test";
 import { expect, test, type Site } from "./site";
 
 /// `who` as one who only ever came by a link: no password, no address.
@@ -16,34 +17,42 @@ function onlyALink(site: Site, who: string) {
 
 test("someone new reads what it is, and goes in from there", async ({ browser, site }) => {
   const page = await (await browser.newContext({ locale: "tr-TR", viewport: { width: 1280, height: 800 } })).newPage();
+  const wrong: string[] = [];
+  page.on("pageerror", (e) => wrong.push(String(e)));
   await page.goto(site.url);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tiyatro oyunu yazmak için");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tiyatro oyunu yazmak için.");
   await expect(page.getByRole("link", { name: "Hesap aç" })).toBeInViewport({ ratio: 1 });
 
-  // In at the door: the scene there is one's own to go on with.
-  await page.getByRole("link", { name: "Neler yapar" }).click();
-  await page.getByPlaceholder("Sıra sende").fill("Belki de biri gelsin istedim.");
-  await page.keyboard.press("Enter");
-  await expect(page.getByLabel("ADA konuşuyor").last()).toBeFocused();
-  await page.keyboard.type("Kim gelecekti ki bu havada, bu saatte, bu değirmene?");
-  // The shares below go with it: 41 of the 116 words.
-  const share = page.locator("#kadro .share").first();
-  await share.scrollIntoViewIfNeeded();
-  await expect(share).toHaveText("%35");
+  // The play beside it is written and goes on to its cards by itself.
+  const state = (name: string) => page.getByRole("button", { name, exact: true });
+  await expect(state("Yaz")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".written.settled")).toContainText("Hepsi kâğıtta.", { timeout: 10_000 });
+  await expect(state("Diz")).toHaveAttribute("aria-pressed", "true", { timeout: 15_000 });
 
-  const card = page.getByRole("button", { name: "Köprü — Gece" });
-  await card.scrollIntoViewIfNeeded();
+  // One chosen stays; the words are all there, and a card goes where it is put.
+  await state("Ölç").click();
+  await expect(page.locator(".shares.settled")).toContainText("%43");
+  await state("Diz").click();
+  const card = page.getByRole("button", { name: /^2\. Köprü/ });
+  await expect(page.locator(".board.settled")).toBeVisible();
   const was = (await card.boundingBox())!;
   await page.mouse.move(was.x + 40, was.y + 40);
   await page.mouse.down();
-  await page.mouse.move(was.x + 100, was.y + 90, { steps: 5 });
+  await page.mouse.move(was.x - 20, was.y + 90, { steps: 5 });
   await page.mouse.up();
-  await expect.poll(async () => Math.round((await card.boundingBox())!.x - was.x)).toBe(60);
+  await expect.poll(async () => Math.round((await card.boundingBox())!.x - was.x)).toBe(-60);
+  await expect(state("Diz")).toHaveAttribute("aria-pressed", "true");
+  await state("Oynat").click();
+  await expect(state("Ölç")).toHaveAttribute("aria-pressed", "true");
+  await state("Durdur").click();
 
-  await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
-  await expect(page.getByRole("link", { name: "Linux ve Windows için indir" })).toBeInViewport();
+  await page.getByRole("link", { name: "Sorular" }).click();
+  await expect(page.getByText("Kaç para?")).toBeInViewport();
+  const load = page.getByRole("link", { name: "Linux için indir" }).last();
+  await load.scrollIntoViewIfNeeded();
+  await load.click({ trial: true });
   await page.getByRole("link", { name: "Kaynak kodu" }).click({ trial: true });
-  for (const width of [1280, 390]) {
+  for (const width of [1920, 1366, 820, 390]) {
     await page.setViewportSize({ width, height: 800 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   }
@@ -51,6 +60,20 @@ test("someone new reads what it is, and goes in from there", async ({ browser, s
   await page.getByRole("link", { name: "Giriş yap" }).click();
   await expect(page).toHaveURL(/\/giris$/);
   await expect(page.getByRole("heading", { name: "Giriş yap" })).toBeVisible();
+  expect(wrong).toEqual([]);
+});
+
+test("nothing to download is offered on a phone, and nothing moves unasked", async ({ browser, site }) => {
+  const phone = await browser.newContext({ ...devices["Pixel 7"], locale: "tr-TR", reducedMotion: "reduce" });
+  const page = await phone.newPage();
+  await page.goto(site.url);
+  await expect(page.getByRole("link", { name: "Hesap aç" }).first()).toBeInViewport();
+  await expect(page.getByText("Tarayıcıda çalışır", { exact: false }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "indir" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Oynat" })).toBeVisible();
+  await expect(page.locator(".written.settled")).toContainText("Hepsi kâğıtta.");
+  await page.getByRole("button", { name: "Bas", exact: true }).click();
+  await expect(page.locator(".printed.settled")).toContainText("Kar Masalı");
 });
 
 test("a password, then an address, are asked for before anything else", async ({ site }) => {

@@ -1,0 +1,350 @@
+/* The states of the play on the first page (Show.svelte), beside it because
+   what is written and moved there is moved by hand. */
+.show {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+}
+.show .stage {
+  position: relative;
+  flex: 1;
+  min-height: 430px;
+}
+.show .pane {
+  position: absolute;
+  inset: 0 0 14px;
+  opacity: 0;
+  visibility: hidden;
+  font-family: var(--display);
+}
+.show .pane.on {
+  visibility: visible;
+}
+.show .w {
+  display: inline-block;
+  white-space: pre;
+  line-height: 1.2;
+}
+/* On their way the words are the flying ones. */
+.show .pane:not(.settled) .w {
+  visibility: hidden;
+}
+.show :is(h3, h4, p) {
+  margin: 0;
+}
+
+/* Written */
+.show .written {
+  --p: min(2.35vh, 1.5vw, 25px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  font-size: var(--p);
+}
+.show .scene {
+  margin: calc(var(--p) * 1.15) 0 calc(var(--p) * 0.35) calc(var(--p) * 5.2);
+  font-weight: 700;
+  line-height: 1.3;
+}
+.show .scene em {
+  font-weight: 400;
+}
+.show .scene:first-child {
+  margin-top: 0;
+}
+.show .said {
+  display: grid;
+  grid-template-columns: calc(var(--p) * 4.5) minmax(0, 1fr);
+  column-gap: calc(var(--p) * 0.7);
+  min-height: calc(var(--p) * 1.44);
+  padding: calc(var(--p) * 0.12) 0;
+  line-height: 1.2;
+}
+.show .said > b {
+  color: var(--c);
+  font: 700 calc(var(--p) * 0.68) / calc(var(--p) * 1.35) var(--sans);
+  text-align: right;
+}
+.show .cursor {
+  position: relative;
+  display: inline-block;
+  width: 2px;
+  height: 1.2em;
+  background: var(--c);
+  vertical-align: bottom;
+}
+.show .cursor[data-who]::after {
+  content: attr(data-who);
+  position: absolute;
+  top: 0;
+  left: 2px;
+  z-index: 4;
+  padding: 2px 7px;
+  background: var(--c);
+  color: #fff;
+  font: 600 12px/1.35 var(--sans);
+  white-space: nowrap;
+}
+
+/* On the corkboard */
+.show .board {
+  --wide: 46%;
+}
+.show .card {
+  position: absolute;
+  box-sizing: border-box;
+  width: var(--wide);
+  min-height: 36%;
+  padding: clamp(12px, 1.3vw, 24px);
+  border: 1.5px solid var(--ink);
+  background: #fff;
+  font-size: clamp(12.5px, 1.12vw, 19px);
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+}
+.show .card.moving {
+  transition:
+    left 0.9s cubic-bezier(0.6, 0, 0.2, 1),
+    top 0.9s cubic-bezier(0.6, 0, 0.2, 1);
+}
+.show .card.held {
+  z-index: 2;
+  cursor: grabbing;
+}
+.show .card::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  width: 11px;
+  height: 11px;
+  margin-left: -6px;
+  border-radius: 50%;
+  background: var(--red);
+}
+.show .card h3 {
+  margin-bottom: 0.5em;
+  font: 700 1em/1.3 var(--sans);
+}
+.show .card p {
+  margin-bottom: 0.3em;
+  line-height: 1.2;
+}
+.show .board svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.show .board path {
+  fill: none;
+  stroke: var(--red);
+  stroke-width: 2;
+}
+
+/* Counted */
+.show .shares {
+  display: grid;
+  align-content: center;
+  gap: min(3.6vh, 34px);
+  overflow: hidden;
+  font-size: var(--bar, 12px);
+}
+.show .share {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 6px 14px;
+}
+.show .share > b {
+  color: var(--c);
+  font: 700 15px/1.2 var(--sans);
+}
+.show .share > span {
+  font: 700 clamp(24px, 2.3vw, 40px) / 1 var(--display);
+}
+.show .bar {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 2px;
+}
+.show .bar .w {
+  padding: 0.75em 0;
+  background: var(--c);
+  color: transparent;
+}
+
+/* Printed */
+.show .printed {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.show .leaf {
+  position: relative;
+  box-sizing: border-box;
+  height: 100%;
+  max-width: 50%;
+  aspect-ratio: 0.68;
+  overflow: hidden;
+  border: 1.5px solid var(--ink);
+  background: #fff;
+}
+.show .leaf + .leaf {
+  border-left: 0;
+}
+.show .leaf img {
+  display: block;
+  width: 100%;
+  height: 68%;
+  object-fit: cover;
+  object-position: 50% 78%;
+}
+.show .leaf h3 {
+  margin: 7% 8% 0;
+  font: 700 clamp(22px, 2.6vw, 48px) / 1 var(--display);
+  letter-spacing: -0.02em;
+}
+.show .leaf h3 + p {
+  margin: 3% 8%;
+  font: italic 400 clamp(13px, 1vw, 18px) var(--display);
+}
+.show .text {
+  --p: min(1.62vh, 1.02vw, 18px);
+  padding: 9% 8%;
+  font-size: var(--p);
+}
+.show .text h4 {
+  margin: 1.3em 0 0.5em;
+  font: 700 1em/1.3 var(--display);
+  text-align: center;
+}
+.show .text h4:first-child {
+  margin-top: 0;
+}
+.show .text p {
+  padding: 0.15em 0 0.15em 1.4em;
+  line-height: 1.2;
+  text-indent: -1.4em;
+}
+.show .text p > b {
+  display: inline-block;
+  margin-right: 0.6em;
+  font: 700 0.82em/1 var(--sans);
+  text-indent: 0;
+}
+.show .text .w {
+  text-indent: 0;
+}
+
+/* On their way */
+.show .flying {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  font: 400 40px/1.2 var(--display);
+  pointer-events: none;
+}
+.show .flying span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  white-space: pre;
+}
+.show .flying i {
+  position: absolute;
+  inset: -0.75em 0;
+  background: var(--c);
+  opacity: 0;
+}
+
+.show .states {
+  display: flex;
+  gap: clamp(14px, 1.9vw, 34px);
+  border-top: 1.5px solid var(--ink);
+}
+.show .states button {
+  position: relative;
+  padding: 12px 0 8px;
+  border: 0;
+  background: none;
+  color: var(--soft);
+  font: 600 clamp(16px, 1.25vw, 21px) / 1.3 var(--sans);
+  cursor: pointer;
+}
+.show .states button:hover,
+.show .states button[aria-pressed="true"] {
+  color: var(--ink);
+}
+.show .states i {
+  position: absolute;
+  top: -3px;
+  right: 0;
+  left: 0;
+  height: 5px;
+  background: var(--red);
+  transform-origin: 0 0;
+}
+.show .states .stop {
+  margin-left: auto;
+  font-size: 14px;
+  font-weight: 400;
+}
+.show :focus-visible {
+  outline: 3px solid var(--red);
+  outline-offset: 3px;
+}
+.show .says {
+  min-height: 3em;
+  color: #333;
+  font-size: clamp(16px, 1.15vw, 19px);
+}
+
+@media (max-width: 900px) {
+  .show .stage {
+    flex: none;
+    height: clamp(300px, 43vh, 560px);
+    min-height: 0;
+  }
+  .show .written {
+    --p: min(1.68vh, 3.9vw, 21px);
+  }
+  .show .said {
+    grid-template-columns: calc(var(--p) * 3.9) minmax(0, 1fr);
+  }
+  .show .scene {
+    margin-left: calc(var(--p) * 4.6);
+  }
+  .show .board {
+    --wide: 48.5%;
+  }
+  .show .card {
+    min-height: 40%;
+    padding: 12px 10px 8px;
+    font-size: clamp(12px, 1.9vw, 17px);
+  }
+  .show .states {
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .show .states .stop {
+    margin: 0;
+    font-size: 13px;
+  }
+  .show .leaf {
+    width: 50%;
+    height: auto;
+  }
+  .show .text {
+    --p: min(1.95vw, 1.3vh);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .show .card.moving {
+    transition: none;
+  }
+}
